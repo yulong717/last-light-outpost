@@ -1,0 +1,45 @@
+{
+ "character": "brute2",
+ "profile": "zombie",
+ "canvas": [
+  72,
+  69,
+  66
+ ],
+ "face_ref": "art/ai/raw/pilot/brute2_walk0.png",
+ "out_dir": "art/ai/out/zombie_new",
+ "name": "zombie_brute_death_stills",
+ "frames": 3,
+ "kind": "stills",
+ "fps": 10,
+ "loop": false,
+ "stills": [
+  {
+   "layout": "walk0",
+   "prompt": "Redraw the zombie from <Picture 2> (a huge hulking brute zombie: pale grey-green skin, dark messy hair, off-white torn tank top, blue denim jeans, dark brown boots) in exactly the position and size of <Picture 1>: shot by an invisible bullet from the right, its head snaps back, chin up, the chest pushed forward, the arms jerk out to the sides, it takes a step backward to the left. The brute is huge and massive, far bulkier than a normal man: barrel chest, thick neck, enormous arms and fists, wide heavy legs. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. The arms are grey-green skin, not white. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "layout": "walk0",
+   "prompt": "Redraw the zombie from <Picture 2> (a huge hulking brute zombie: pale grey-green skin, dark messy hair, off-white torn tank top, blue denim jeans, dark brown boots) in exactly the position and size of <Picture 1>: dying, it staggers backward to the left, the knees buckling and bending, the upper body sagging back, the head hanging back, the arms hanging limp. The brute is huge and massive, far bulkier than a normal man: barrel chest, thick neck, enormous arms and fists, wide heavy legs. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. The arms are grey-green skin, not white. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "layout": "tilt",
+   "prompt": "Redraw the zombie from <Picture 2> (a huge hulking brute zombie: pale grey-green skin, dark messy hair, off-white torn tank top, blue denim jeans, dark brown boots) in the pose of <Picture 1>: dead, toppling backward to the left like a falling tree, the whole stiff body tilted about 45 degrees back, the feet still on the ground on the right, the head lower on the left, the arms trailing up. The brute is huge and massive, far bulkier than a normal man: barrel chest, thick neck, enormous arms and fists, wide heavy legs. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. The arms are grey-green skin, not white. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  }
+ ]
+}

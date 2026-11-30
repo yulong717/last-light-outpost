@@ -1,0 +1,30 @@
+{
+ "character": "brute2",
+ "profile": "zombie",
+ "canvas": [
+  72,
+  69,
+  66
+ ],
+ "out_dir": "art/ai/out/zombie_new",
+ "name": "zombie_brute_walk2",
+ "frames": 8,
+ "kind": "loop",
+ "fps": 8,
+ "loop": true,
+ "expect_h": 66,
+ "key": {
+  "png": "art/ai/raw/pilot/still_ra_zombie_brute_walk_key_s1/pose.png"
+ },
+ "video": {
+  "prompt": "The huge brute zombie lumbers forward on a treadmill, staying in place, hunched, longer heavy strides, each step reaching far forward with the legs swinging wide apart, both steps exactly the same length, the legs clearly alternating with equal steps, two full steps, the big arms swinging slightly, seamless loop: the last frame matches the first. Keep the grey-green skin, off-white shirt and blue jeans clearly separated. Flat colors.",
+  "length": 56,
+  "seeds": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "dir_prefix": "ra_zombie_brute_walk2"
+ }
+}

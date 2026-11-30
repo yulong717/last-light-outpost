@@ -1,0 +1,8 @@
+{
+ "frameWidth": 72,
+ "frameHeight": 72,
+ "footRow": 69,
+ "fps": 10,
+ "loop": false,
+ "_report": "zombie_brute_death_fall_report.json"
+}

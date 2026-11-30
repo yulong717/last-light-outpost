@@ -93,6 +93,9 @@ def prep(kind: str):
             src = RAW / f"still_ra_zombie_basic_poses_{i}_s{seed}" / "pose.png"
             place(fatten(place(Image.open(src).convert("RGBA"), S, FOOT, 66 / 60), 2), S, FOOT).save(RAW / f"brute2_{nm}.png")
         place(fatten(place(Image.open(RAW / "zombie2_walk0.png"), S, FOOT, 66 / 60), 3), S, FOOT).save(RAW / "brute2_stride.png")
+        # falling-backward layout for the death stills: the normal zombie's death frame 11 (body tilted back)
+        tilt = frames_of(OUT / "zombie_basic.png", 64)[11]
+        place(fatten(place(tilt, S, FOOT, 66 / 60), 2), S, FOOT).save(RAW / "brute2_tilt.png")
         walk = OUT / "zombie_brute_walk.png"
         if walk.exists():
             frames_of(walk, S)[0].save(RAW / "brute2_walk0.png")
@@ -107,6 +110,53 @@ def pick_down(kind: str):
     src = RAW / f"still_ra_{c['name']}_poses_{i}_s{seed}" / "pose.png"
     Image.open(src).save(RAW / f"{c['char']}_downpick.png")
     print("down pick", kind, seed)
+
+
+def pick_pose(spec_name: str, i: int, out: str):
+    """Picked raw pose of still i of a stills spec -> RAW/out.png (key for a following video)."""
+    rep = json.loads((OUT / f"{spec_name}_report.json").read_text(encoding="utf-8"))
+    seed = rep["stills"][i]["picked"]
+    Image.open(RAW / f"still_ra_{spec_name}_{i}_s{seed}" / "pose.png").save(RAW / f"{out}.png")
+    print("pose pick", spec_name, i, seed)
+
+
+def clamp_shirt(f: Image.Image, ref: Image.Image) -> tuple[Image.Image, int]:
+    """H3 washes the brute's arms out to off-white in the death video, and they read as shirt. The shirt may only be
+    where the reference frame's shirt is (best translation, grown 2 px); shirt pixels elsewhere take the skin tone
+    of the same level, so the arms recolour with the skin."""
+    from scipy import ndimage
+    sh, sk = ar.Z_PAL["shirt"], ar.Z_PAL["skin"]
+    a = np.array(f.convert("RGBA"))
+    ra_ = np.array(ref.convert("RGBA"))
+
+    def m_of(x, cols):
+        key = x[..., 0].astype(int) * 65536 + x[..., 1].astype(int) * 256 + x[..., 2].astype(int)
+        return np.isin(key, [c[0] * 65536 + c[1] * 256 + c[2] for c in cols]) & (x[..., 3] > 0)
+    fm, rm = m_of(a, sh), m_of(ra_, sh)
+    best = (0, 0, -1)
+    for dy in range(-8, 9):
+        for dx in range(-10, 11):
+            ov = int((fm & np.roll(np.roll(rm, dy, 0), dx, 1)).sum())
+            if ov > best[2]:
+                best = (dx, dy, ov)
+    allowed = ndimage.binary_dilation(np.roll(np.roll(rm, best[1], 0), best[0], 1), np.ones((5, 5)))
+    bad = fm & ~allowed
+    for lv, c in enumerate(sh):
+        m = bad & (a[..., 0] == c[0]) & (a[..., 1] == c[1]) & (a[..., 2] == c[2])
+        a[m, :3] = sk[lv]
+    return Image.fromarray(a, "RGBA"), int(bad.sum())
+
+
+def best_walk(name: str) -> str:
+    """zombie_brute_walk or the re-run zombie_brute_walk2, whichever has fewer fails / lower total."""
+    cands = []
+    for nm in (name, name + "2"):
+        p = OUT / f"{nm}_report.json"
+        if p.exists():
+            r = json.loads(p.read_text(encoding="utf-8"))
+            sd = r["seeds"][str(r["picked"])]
+            cands.append((len(sd["fails"]), sd["total"], nm))
+    return min(cands)[2]
 
 
 def head_top(f: Image.Image, S: int):
@@ -126,10 +176,25 @@ def sheet(kind: str):
         walk = frames_of(RAW / "zombie2_walk4.png", S)
         walk_src = "art/ai/out/pilot/zombie2_walk.png frames 0,2,4,6"
     else:
-        walk = [frames_of(OUT / "zombie_brute_walk.png", S)[i] for i in (0, 2, 4, 6)]
-        walk_src = "zombie_brute_walk.png frames 0,2,4,6"
+        wn = best_walk("zombie_brute_walk")
+        walk = [frames_of(OUT / f"{wn}.png", S)[i] for i in (0, 2, 4, 6)]
+        walk_src = f"{wn}.png frames 0,2,4,6"
     poses = dict(zip(POSES, frames_of(OUT / f"{name}_poses.png", S)))
     death = frames_of(OUT / f"{name}_death.png", S)
+    death_src = f"{name}_death.png"
+    clamped = []
+    if (OUT / f"{name}_death_fall.png").exists():   # brute: 3 stills (recoil, knees buckle, tilt) + fall video
+        death = frames_of(OUT / f"{name}_death_stills.png", S) + frames_of(OUT / f"{name}_death_fall.png", S)
+        death_src = f"{name}_death_stills.png (3) + {name}_death_fall.png (6)"
+    if kind == "brute":
+        out_d = []
+        for f in death:
+            n = 0
+            if ra.hfeet(f)[0] >= 0.7 * S:
+                f, n = clamp_shirt(f, walk[0])
+            clamped.append(n)
+            out_d.append(f)
+        death = out_d
     getup = frames_of(OUT / f"{name}_getup.png", S)
     fr = walk + [poses["atkA"], poses["atkB"]] + death + [poses["hitA"], poses["hitB"], poses["hitA"]] + \
         [poses[k] for k in ("rise", "fall", "bounce", "down")] + getup
@@ -141,14 +206,15 @@ def sheet(kind: str):
     mk, cnt = ra.region_mask(st)
     mk.save(OUT / f"{name}_mask.png")
     reps = {}
-    for part in ("poses", "death", "getup") + (("walk",) if kind == "brute" else ()):
+    for part in ("poses", "death", "getup") + (("walk", "walk2", "death_stills", "death_fall") if kind == "brute" else ()):
         p = OUT / f"{name}_{part}_report.json"
         if p.exists():
             r = json.loads(p.read_text(encoding="utf-8"))
             if "stills" in r:
                 reps[part] = {k: {"picked": v.get("picked"), "score": v.get("seeds", {}).get(str(v.get("picked")),
                                                                                           v.get("seeds", {}).get(v.get("picked"), {})).get("score")}
-                              for k, v in zip(POSES, r["stills"])}
+                              for k, v in zip(["recoil", "buckle", "tilt"] if part == "death_stills" else POSES,
+                                              r["stills"])}
             else:
                 sd = r.get("seeds", {}).get(str(r["picked"]), {})
                 reps[part] = {"seed": r["picked"], "total": sd.get("total"), "fails": sd.get("fails"),
@@ -156,11 +222,11 @@ def sheet(kind: str):
     feet = [ra.hfeet(f)[1] for f in fr]
     meta = {"frameWidth": S, "frameHeight": S, "footRow": FOOT, "frames": 26, "ranges": RANGES,
             "headTop": [head_top(f, S) for f in fr],
-            "source": {"walk": walk_src, "attack": "poses atkA, atkB", "death": f"{name}_death.png",
+            "source": {"walk": walk_src, "attack": "poses atkA, atkB", "death": death_src,
                        "hit": "poses hitA, hitB, hitA", "rise/fall/bounce/down": "poses",
                        "getup": f"{name}_getup.png"}}
     (OUT / f"{name}.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
-    report = {"parts": reps, "region_px": cnt, "colours": ar.n_colours(fr),
+    report = {"parts": reps, "death_shirt_to_skin_px": clamped, "region_px": cnt, "colours": ar.n_colours(fr),
               "feet_not_on_foot_row": [i for i, y in enumerate(feet) if y != FOOT]}
     (OUT / f"{name}_report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     # small overview: sprite row + mask row, x2, frame numbers
@@ -180,4 +246,7 @@ def sheet(kind: str):
 
 if __name__ == "__main__":
     cmd, kind = sys.argv[1], sys.argv[2]
-    {"prep": prep, "pick-down": pick_down, "sheet": sheet}[cmd](kind)
+    if cmd == "pick-pose":
+        pick_pose(sys.argv[2], int(sys.argv[3]), sys.argv[4])
+    else:
+        {"prep": prep, "pick-down": pick_down, "sheet": sheet}[cmd](kind)

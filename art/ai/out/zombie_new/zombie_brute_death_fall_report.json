@@ -1,0 +1,179 @@
+{
+ "spec": "C:/AI/last-light-outpost/specs/zombie/brute_death_fall.json",
+ "key": {
+  "given": "art/ai/raw/pilot/brute2_tiltpick.png"
+ },
+ "last_key": {
+  "given": "art/ai/raw/pilot/brute2_downpick.png"
+ },
+ "seeds": {
+  "1": {
+   "heights": [
+    54,
+    30,
+    32,
+    31,
+    31,
+    29
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 18,
+   "trail": 0.0,
+   "fails": [],
+   "total": 31.5,
+   "picked_frames": [
+    3,
+    10,
+    16,
+    23,
+    29,
+    36
+   ]
+  },
+  "2": {
+   "heights": [
+    54,
+    46,
+    33,
+    35,
+    29,
+    29
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 0,
+   "trail": 0.0,
+   "fails": [],
+   "total": 28.33,
+   "picked_frames": [
+    4,
+    10,
+    17,
+    23,
+    30,
+    36
+   ]
+  },
+  "3": {
+   "heights": [
+    53,
+    47,
+    29,
+    33,
+    28,
+    30
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 6,
+   "trail": 0.0,
+   "fails": [],
+   "total": 29.33,
+   "picked_frames": [
+    3,
+    10,
+    18,
+    25,
+    33,
+    40
+   ]
+  },
+  "4": {
+   "heights": [
+    54,
+    48,
+    35,
+    37,
+    33,
+    29
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 17,
+   "trail": 0.0,
+   "fails": [],
+   "total": 26.67,
+   "picked_frames": [
+    4,
+    12,
+    19,
+    27,
+    34,
+    42
+   ]
+  }
+ },
+ "picked": 4,
+ "needs_review": false,
+ "readable": [
+  {
+   "face_dx": -7,
+   "face_dy": 6,
+   "face_err": 205.6,
+   "face_locked": false
+  },
+  {
+   "face_dx": -6,
+   "face_dy": 6,
+   "face_err": 242.7,
+   "face_locked": false
+  },
+  {
+   "face_dx": -8,
+   "face_dy": -5,
+   "face_err": 255.0,
+   "face_locked": false
+  },
+  {
+   "face_dx": -8,
+   "face_dy": -5,
+   "face_err": 255.0,
+   "face_locked": false
+  },
+  {
+   "face_dx": -8,
+   "face_dy": -5,
+   "face_err": 255.0,
+   "face_locked": false
+  },
+  {
+   "face_dx": -8,
+   "face_dy": -5,
+   "face_err": 255.0,
+   "face_locked": false
+  }
+ ],
+ "colours": 11,
+ "region_px": {
+  "skin": 2305,
+  "shirt": 949,
+  "pants": 1244,
+  "other": 542,
+  "outline": 3082
+ }
+}

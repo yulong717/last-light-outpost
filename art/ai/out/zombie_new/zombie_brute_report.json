@@ -53,14 +53,53 @@
     "gait"
    ],
    "needs_review": true
+  },
+  "walk2": {
+   "seed": 2,
+   "total": 31.81,
+   "fails": [
+    "gait"
+   ],
+   "needs_review": true
+  },
+  "death_stills": {
+   "recoil": {
+    "picked": 1,
+    "score": 1
+   },
+   "buckle": {
+    "picked": 1,
+    "score": 0
+   },
+   "tilt": {
+    "picked": 2,
+    "score": 1
+   }
+  },
+  "death_fall": {
+   "seed": 4,
+   "total": 26.67,
+   "fails": [],
+   "needs_review": false
   }
  },
+ "death_shirt_to_skin_px": [
+  70,
+  8,
+  117,
+  113,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
  "region_px": {
-  "skin": 18983,
-  "shirt": 5608,
-  "pants": 6175,
-  "other": 2612,
-  "outline": 17869
+  "skin": 17392,
+  "shirt": 3632,
+  "pants": 6200,
+  "other": 2892,
+  "outline": 16132
  },
  "colours": 11,
  "feet_not_on_foot_row": []

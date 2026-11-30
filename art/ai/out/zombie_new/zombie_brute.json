@@ -43,19 +43,19 @@
  },
  "headTop": [
   [
-   36,
-   4
+   40,
+   6
   ],
   [
    38,
    3
   ],
   [
-   38,
-   4
+   42,
+   7
   ],
   [
-   41,
+   38,
    5
   ],
   [
@@ -67,33 +67,27 @@
    4
   ],
   [
-   44,
+   32,
+   3
+  ],
+  [
+   33,
    4
   ],
   [
-   44,
-   4
+   18,
+   15
   ],
   [
-   38,
-   0
+   20,
+   16
   ],
   [
-   36,
-   0
+   14,
+   22
   ],
-  [
-   36,
-   0
-  ],
-  [
-   34,
-   0
-  ],
-  [
-   45,
-   19
-  ],
+  null,
+  null,
   null,
   null,
   [
@@ -133,9 +127,9 @@
   ]
  ],
  "source": {
-  "walk": "zombie_brute_walk.png frames 0,2,4,6",
+  "walk": "zombie_brute_walk2.png frames 0,2,4,6",
   "attack": "poses atkA, atkB",
-  "death": "zombie_brute_death.png",
+  "death": "zombie_brute_death_stills.png (3) + zombie_brute_death_fall.png (6)",
   "hit": "poses hitA, hitB, hitA",
   "rise/fall/bounce/down": "poses",
   "getup": "zombie_brute_getup.png"
