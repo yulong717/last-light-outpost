@@ -1,0 +1,58 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  {
+   "shoulder": [
+    35,
+    18
+   ]
+  },
+  {
+   "shoulder": [
+    35,
+    19
+   ]
+  },
+  {
+   "shoulder": [
+    36,
+    19
+   ]
+  },
+  {
+   "shoulder": [
+    35,
+    18
+   ]
+  },
+  {
+   "shoulder": [
+    35,
+    18
+   ]
+  },
+  {
+   "shoulder": [
+    36,
+    18
+   ]
+  },
+  {
+   "shoulder": [
+    35,
+    17
+   ]
+  },
+  {
+   "shoulder": [
+    35,
+    18
+   ]
+  }
+ ],
+ "_report": "akai_walk_noarms_report.json"
+}

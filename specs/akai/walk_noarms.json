@@ -1,0 +1,4 @@
+{"name": "akai_walk_noarms", "character": "akai", "frames": 8, "kind": "loop", "fps": 8, "loop": true, "extra": "noarms",
+ "key": {"png": "art/ai/raw/pilot/still_an_walk_noarms_s3/pose.png"},
+ "video": {"dir_prefix": "an_walk_noarms", "length": 56, "seeds": [1, 2, 3, 4],
+  "prompt": "The young man (messy black hair, white shirt, dark jeans, grey sneakers) walks to the right in place on a treadmill at a normal relaxed pace: upright posture, legs clearly alternating with equal steps, feet on the ground line. He has NO ARMS: the shirt sleeves end in closed stumps at the shoulders, no arms appear at any time. Two full steps at a constant pace. Seamless loop."}}

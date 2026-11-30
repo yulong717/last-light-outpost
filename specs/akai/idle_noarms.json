@@ -1,0 +1,4 @@
+{"name": "akai_idle_noarms", "character": "akai", "frames": 4, "kind": "loop", "fps": 6, "loop": true, "extra": "noarms",
+ "key": {"png": "art/ai/raw/pilot/still_an_idle_noarms_s3/pose.png"},
+ "video": {"dir_prefix": "an_idle_noarms", "length": 56, "seeds": [1, 2, 3, 4],
+  "prompt": "The young man (messy black hair, white shirt, dark jeans, grey sneakers) stands still and breathes slowly: the chest and shoulders rise and fall a little, the head stays still, the feet do not move. He has NO ARMS: the shirt sleeves end in closed stumps at the shoulders, no arms appear at any time. Seamless loop."}}

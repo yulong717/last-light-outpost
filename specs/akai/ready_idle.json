@@ -1,0 +1,5 @@
+{"name": "akai_ready_idle", "character": "akai", "frames": 4, "kind": "loop", "fps": 6, "loop": true, "extra": "grip",
+ "key": {"png": "art/ai/raw/pilot/still_an_ready_s3/pose.png"},
+ "manual": {"0": {"angle": 300}, "1": {"angle": 300}, "2": {"angle": 300}, "3": {"angle": 300}},
+ "video": {"dir_prefix": "an_ready_idle", "length": 56, "seeds": [1, 2, 3, 4],
+  "prompt": "The young man holds a ready stance for a two-handed swing and breathes: both empty clenched fists stay together in front of his chest, a little to the right, the body bobs slightly, the feet do not move. His hands are EMPTY fists, no weapon, no bat. Seamless loop."}}

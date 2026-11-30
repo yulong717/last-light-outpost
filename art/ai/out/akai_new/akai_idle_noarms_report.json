@@ -1,0 +1,137 @@
+{
+ "spec": "C:/AI/last-light-outpost/specs/akai/idle_noarms.json",
+ "key": {
+  "given": "art/ai/raw/pilot/still_an_idle_noarms_s3/pose.png"
+ },
+ "seeds": {
+  "1": {
+   "heights": [
+    61,
+    61,
+    61,
+    61
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 1.12,
+   "fails": [],
+   "closure": 0.0027,
+   "total": 1.13,
+   "picked_frames": [
+    8,
+    20,
+    32,
+    43
+   ]
+  },
+  "2": {
+   "heights": [
+    61,
+    61,
+    61,
+    61
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 1.02,
+   "fails": [],
+   "closure": 0.0022,
+   "total": 1.11,
+   "picked_frames": [
+    4,
+    16,
+    28,
+    40
+   ]
+  },
+  "3": {
+   "heights": [
+    61,
+    61,
+    61,
+    61
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 58,
+   "trail": 1.12,
+   "fails": [],
+   "closure": 0.0034,
+   "total": 1.17,
+   "picked_frames": [
+    7,
+    19,
+    31,
+    43
+   ]
+  },
+  "4": {
+   "heights": [
+    61,
+    61,
+    61,
+    61
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 1.02,
+   "fails": [],
+   "closure": 0.0022,
+   "total": 1.11,
+   "picked_frames": [
+    18,
+    26,
+    33,
+    40
+   ]
+  }
+ },
+ "picked": 2,
+ "needs_review": false,
+ "readable": [
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 0.0,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 0.8,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 25.8,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 14.6,
+   "face_locked": true
+  }
+ ],
+ "colours": 9
+}

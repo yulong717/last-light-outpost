@@ -1,0 +1,5 @@
+{"name": "akai_ready_walk", "character": "akai", "frames": 8, "kind": "loop", "fps": 8, "loop": true, "extra": "grip",
+ "key": {"png": "art/ai/raw/pilot/still_an_ready_s3/pose.png"},
+ "manual": {"0": {"angle": 300}, "1": {"angle": 300}, "2": {"angle": 300}, "3": {"angle": 300}, "4": {"angle": 300}, "5": {"angle": 300}, "6": {"angle": 300}, "7": {"angle": 300}},
+ "video": {"dir_prefix": "an_ready_walk", "length": 56, "seeds": [1, 2, 3, 4],
+  "prompt": "The young man walks forward to the right in place on a treadmill in a ready stance: both empty clenched fists held together in front of his chest a little to the right as if holding a bat upright, the legs clearly alternating with equal steps, feet on the ground line. His hands are EMPTY fists, no weapon, no bat. Two full steps. Seamless loop."}}

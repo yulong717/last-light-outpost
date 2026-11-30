@@ -1,0 +1,34 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "fps": 6,
+ "loop": true,
+ "frames": [
+  {
+   "shoulder": [
+    35,
+    18
+   ]
+  },
+  {
+   "shoulder": [
+    35,
+    18
+   ]
+  },
+  {
+   "shoulder": [
+    35,
+    18
+   ]
+  },
+  {
+   "shoulder": [
+    35,
+    18
+   ]
+  }
+ ],
+ "_report": "akai_idle_noarms_report.json"
+}

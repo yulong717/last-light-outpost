@@ -1,0 +1,4 @@
+{"name": "akai_walk", "character": "akai", "frames": 8, "kind": "loop", "fps": 8, "loop": true, "extra": "none",
+ "key": {"png": "art/ai/raw/pilot/still_akai_walk_s3/pose.png"},
+ "video": {"dir_prefix": "an_walk", "length": 56, "seeds": [1, 2, 3, 4],
+  "prompt": "The young man walks to the right in place on a treadmill at a normal relaxed pace: upright posture, legs clearly alternating with equal steps, arms swinging gently with empty hands, feet on the ground line. Two full steps at a constant pace. Seamless loop."}}
