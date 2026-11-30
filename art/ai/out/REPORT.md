@@ -56,6 +56,63 @@ VRAM 峰值為 `nvidia-smi` 整卡用量（含桌面）。全程沒有 OOM。
 - 疊圖：`templates_contact.png`、`overlay_check.png`。
 - 失敗：`walk_pass_a`（過渡姿勢）兩個 seed 都畫成大步，沒有收腿；之後改提示詞重做。灰色人台的近腳／遠腳不易區分，contact_a / contact_b 看起來差不多。
 
+## 新風格試做（pilot）：阿凱＋一般霧屍，Meta AI 參考圖 → 64×64
+
+> 第一次用 Meta AI 新風格（寫實比例約 6.5 頭身、洋紅底）做到遊戲尺寸：**64×64、身高約 60、腳底 y=62**。工具：`tools/art/ai/build_pilot.py`。原始檔 `art/ai/raw/pilot/`（不進 git）；輸出 `art/ai/out/pilot/`。
+
+### 參考圖
+
+- 阿凱：`art/meta/raw/image_20261130_002321.jpg`（站姿）＋ `002321-edited.jpg`（2×2：跑、後仰、倒地、持棍）
+- 一般霧屍：`002722.jpg`（站姿）＋ `002809.jpg`（2×2：走、後仰、倒地、持棍）
+- Meta AI 第二批（`art/meta/raw/batch2/`）：
+  - 比例並排圖 3 張，選 v1 → `01_lineup.jpg`
+  - 使用者改成「Meta 只做主形象和設定」之前已經生好的阿凱動作（走路、持棍舉起／揮到底、空手劈下舉起／劈到底）保留在 `batch2/candidates/`，對照表 `batch2/contact_candidates.png`
+  - Meta 拒絕畫「舉起開山刀劈砍」（武器攻擊姿勢），只肯畫空手握拳版
+
+### 縮成 64px（關鍵姿勢）
+
+- 去背：洋紅容差放寬（JPG 雜訊），只去和邊框相連的洋紅。
+- 2×2 表：從中間的黑框線切四格。比例用「跑／走那格 ≈ 0.95 × 站姿高」換算；倒地另外固定成身長 ≈ 0.95 × 站姿高（Meta 各格比例不一致）。
+- **保留暗細節的縮圖**：Meta 原圖約 1600px 高，縮到 60px 是 1/26。一般平均會把 1–2px 的眼睛、外框吃掉（第一版阿凱沒有五官）。改成：一格裡暗色像素夠多就取暗色平均，否則取亮色平均。阿凱門檻 28%（保住眼睛），霧屍 40%（28% 時整隻變黑）。
+- 每個角色從站姿取 16 色（第 0 色固定近黑當外框），**補回 1px 外框**：碰到透明的像素一律改外框色。
+- 對照：`akai_keys_x4.png`、`zombie_keys_x4.png`、全部姿勢 `poses_contact_x4.png`
+
+### H3 動作（影片 512²、56 幀、8 步 turbo LoRA，各 4 seed）
+
+| 動作 | 首幀 → 尾幀 | 格數 | 選定 | 對照表 |
+| --- | --- | --- | --- | --- |
+| 阿凱 跑步循環 | 跑 → 跑 | 8 | s1 | `akai_run_seeds_x3.png`／`contact_akai_run.png` |
+| 阿凱 待機呼吸 | 站 → 站 | 4 | s4 | `akai_idle_seeds_x3.png`／`contact_akai_idle.png` |
+| 阿凱 受擊 | 後仰 → 站 | 3 | s3 | `akai_hit_seeds_x3.png`／`contact_akai_hit.png` |
+| 阿凱 死亡 | 站 → 倒地 | 8 | s2 | `akai_death_seeds_x3.png`／`contact_akai_death.png` |
+| 阿凱 雙手持棍揮擊 | 持棍 → 持棍 | 6 | s3 | `akai_swing_seeds_x3.png`／`contact_akai_swing.png` |
+| 霧屍 走路循環 | 走 → 走 | 8 | s3 | `zombie_walk_seeds_x3.png`／`contact_zombie_walk.png` |
+| 霧屍 受擊 | 後仰 → 走 | 3 | s1 | `zombie_hit_seeds_x3.png`／`contact_zombie_hit.png` |
+
+每個動作都有 png（橫排）、json、gif。全部腳底 y=62。
+
+### H3 Image 關鍵姿勢（取代 Meta 動作姿勢，各 4 seed）
+
+參考：Picture 1＝角色 64px 姿勢 ×16（位置和大小）、Picture 2＝Meta 站姿原圖（長相）。
+
+- 阿凱：走路、雙手持棍舉起、持棍揮到底、單手開山刀舉起、劈到底
+- 霧屍：撲咬伸手、走路雙腳最開
+
+H3 沒有拒絕武器姿勢。都選 s3，存在 `art/ai/out/pilot/poses/`，對照表 `*_seeds_x4.png`。
+
+### 結果與問題
+
+- **阿凱效果最好**：64px 下臉、白襯衫、深色牛仔褲都清楚，跑步雙腳交替明顯（張開 43／13／45／11）。
+- **受擊太快回正**：影片裡後仰到站直只花 2–3 幀，第 1、2 格已經幾乎站直。之後可改成兩張靜態姿勢（像第十二輪 hit）。
+- **揮棍**：揮到底那幾幀棍子變短或變成一道白弧（H3 自己加的揮擊殘影），s1／s2／s4 還把棍子畫成刀。s3 最乾淨，但棍子仍有一格不完整。
+- **死亡**：前 3 格幾乎沒動，第 4–5 格才腿軟。
+- **霧屍偏暗、偏灰**：新風格的霧屍原圖本來就低彩度，縮到 64px 後綠色幾乎看不出來。
+- **分區遮罩（ZombieComposer）在新風格失效**：
+  - 用「調色盤每個顏色歸一區」的方式做了 `zombie_walk_mask.png`、`zombie_hit_mask.png`、`zombie_regions.json`。
+  - 結果皮膚、上衣、褲子的灰綠／灰白／灰藍彼此太接近，同一個顏色同時出現在臉和衣服上，分區圖亂掉（臉被分成褲子、上衣混皮膚）。
+  - 結論：新風格不能靠顏色分區。建議改用「H3 直接生成 3–4 種配色變體」取代遊戲內換色（H3 在本機跑、不花額度），或改成每張圖附逐像素遮罩（要另外的分割流程，成本高）。
+- **偵測多餘物件**對阿凱失效：他的深色牛仔褲每格都有幾百個「棕色」像素，所以改成和第一格比較的相對值。這批沒有出現多餘物件。
+
 ## 第十四輪：巨屍 XL-壯版 26 格（brute）＋一般霧屍小修
 
 > 給遊戲 brute 用，取代「一般霧屍放大 1.3 倍」。工具：`tools/art/ai/build_brute.py`（大畫格版，流程同第十～十三輪）、`tools/art/ai/fix_zombie_m14.py`（一般霧屍小修）。原始檔 `art/ai/raw/brute/`（不進 git）。輸出 `art/ai/out/zombie_xl/`。

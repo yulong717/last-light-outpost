@@ -1,0 +1,2564 @@
+{
+ "akai_run": {
+  "seed": 1,
+  "prompt": "Pixel art game sprite animation of the young man from <Picture 1>: messy black hair, white shirt with rolled sleeves and dirt stains, dark jeans, grey sneakers; keep his colours, proportions and near-black outlines exactly. Three-quarter view facing right, fixed camera, no zoom, no pan, full body visible at all times. The background stays plain solid magenta in every frame. Only this one person, nothing else appears: no other people, no objects, no effects, no blood. Flat colors. He runs fast in place on a treadmill toward the right: arms pumping, legs clearly alternating with long equal strides, body leaning slightly forward, feet touching the ground line. Two full strides at a constant pace. Seamless loop.",
+  "first": "run",
+  "last": "run",
+  "workflow": "art/ai/workflows/h3_video_i2v.json 512x512, 56 frames, 8-step LoRA, 8 steps",
+  "pick": {
+   "period": 20,
+   "start": 35,
+   "closure": 0.008802615607146203,
+   "motion": 0.3417313785783652,
+   "mode": "loop",
+   "picked": [
+    35,
+    37,
+    40,
+    42,
+    45,
+    48,
+    51,
+    53
+   ],
+   "spread": [
+    384.0,
+    238.0,
+    239.0,
+    237.0,
+    128.0,
+    127.0,
+    173.0,
+    322.0,
+    322.0,
+    393.0,
+    394.0,
+    384.0,
+    298.0,
+    298.0,
+    220.0,
+    102.0,
+    102.0,
+    206.0,
+    205.0,
+    339.0
+   ],
+   "contact": [
+    0,
+    10
+   ],
+   "crossing": [
+    5,
+    16
+   ],
+   "step_frames": [
+    2,
+    3,
+    2,
+    3,
+    3,
+    3,
+    2,
+    2
+   ],
+   "heights": [
+    57,
+    57,
+    57,
+    58,
+    57,
+    57,
+    57,
+    58
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": [
+    370,
+    401,
+    342,
+    404,
+    400,
+    310,
+    371,
+    410
+   ],
+   "seconds": 287.2,
+   "vram_peak_mib": 15562,
+   "out_spread": [
+    43,
+    26,
+    13,
+    36,
+    45,
+    33,
+    11,
+    23
+   ]
+  },
+  "seeds": {
+   "akai_run_s1": {
+    "period": 20,
+    "start": 35,
+    "closure": 0.008802615607146203,
+    "motion": 0.3417313785783652,
+    "mode": "loop",
+    "picked": [
+     35,
+     37,
+     40,
+     42,
+     45,
+     48,
+     51,
+     53
+    ],
+    "spread": [
+     384.0,
+     238.0,
+     239.0,
+     237.0,
+     128.0,
+     127.0,
+     173.0,
+     322.0,
+     322.0,
+     393.0,
+     394.0,
+     384.0,
+     298.0,
+     298.0,
+     220.0,
+     102.0,
+     102.0,
+     206.0,
+     205.0,
+     339.0
+    ],
+    "contact": [
+     0,
+     10
+    ],
+    "crossing": [
+     5,
+     16
+    ],
+    "step_frames": [
+     2,
+     3,
+     2,
+     3,
+     3,
+     3,
+     2,
+     2
+    ],
+    "heights": [
+     57,
+     57,
+     57,
+     58,
+     57,
+     57,
+     57,
+     58
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     370,
+     401,
+     342,
+     404,
+     400,
+     310,
+     371,
+     410
+    ],
+    "seconds": 287.2,
+    "vram_peak_mib": 15562,
+    "out_spread": [
+     43,
+     26,
+     13,
+     36,
+     45,
+     33,
+     11,
+     23
+    ]
+   },
+   "akai_run_s2": {
+    "period": 34,
+    "start": 21,
+    "closure": 0.009280555600903679,
+    "motion": 0.4348738100889618,
+    "mode": "loop",
+    "picked": [
+     30,
+     41,
+     43,
+     45,
+     47,
+     23,
+     26,
+     28
+    ],
+    "spread": [
+     383.0,
+     328.0,
+     328.0,
+     328.0,
+     223.0,
+     224.0,
+     279.0,
+     278.0,
+     348.0,
+     415.0,
+     415.0,
+     371.0,
+     370.0,
+     243.0,
+     244.0,
+     228.0,
+     257.0,
+     325.0,
+     384.0,
+     384.0,
+     330.0,
+     223.0,
+     223.0,
+     262.0,
+     294.0,
+     418.0,
+     417.0,
+     417.0,
+     394.0,
+     334.0,
+     243.0,
+     243.0,
+     234.0,
+     330.0
+    ],
+    "contact": [
+     9,
+     26
+    ],
+    "crossing": [
+     22,
+     5
+    ],
+    "step_frames": [
+     11,
+     2,
+     2,
+     2,
+     10,
+     3,
+     2,
+     2
+    ],
+    "heights": [
+     57,
+     57,
+     56,
+     58,
+     56,
+     57,
+     56,
+     57
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     370,
+     406,
+     390,
+     295,
+     406,
+     378,
+     295,
+     301
+    ],
+    "seconds": 44.7,
+    "vram_peak_mib": 15556,
+    "out_spread": [
+     47,
+     37,
+     24,
+     27,
+     47,
+     32,
+     19,
+     31
+    ]
+   },
+   "akai_run_s3": {
+    "period": 18,
+    "start": 33,
+    "closure": 0.025698627313566622,
+    "motion": 0.38150507047559423,
+    "mode": "loop",
+    "picked": [
+     37,
+     39,
+     41,
+     44,
+     46,
+     49,
+     33,
+     35
+    ],
+    "spread": [
+     136.0,
+     250.0,
+     289.0,
+     352.0,
+     384.0,
+     358.0,
+     290.0,
+     201.0,
+     157.0,
+     203.0,
+     241.0,
+     295.0,
+     370.0,
+     432.0,
+     409.0,
+     366.0,
+     291.0,
+     167.0
+    ],
+    "contact": [
+     4,
+     13
+    ],
+    "crossing": [
+     8,
+     0
+    ],
+    "step_frames": [
+     2,
+     2,
+     3,
+     2,
+     3,
+     2,
+     2,
+     2
+    ],
+    "heights": [
+     57,
+     55,
+     54,
+     58,
+     57,
+     55,
+     56,
+     58
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     395,
+     394,
+     354,
+     324,
+     392,
+     287,
+     399,
+     392
+    ],
+    "seconds": 30.3,
+    "vram_peak_mib": 15332,
+    "out_spread": [
+     43,
+     32,
+     18,
+     33,
+     49,
+     33,
+     13,
+     33
+    ]
+   },
+   "akai_run_s4": {
+    "period": 17,
+    "start": 17,
+    "closure": 0.010616608723065494,
+    "motion": 0.4587681603791083,
+    "mode": "loop",
+    "picked": [
+     20,
+     22,
+     24,
+     27,
+     29,
+     31,
+     33,
+     17
+    ],
+    "spread": [
+     176.0,
+     384.0,
+     384.0,
+     357.0,
+     356.0,
+     240.0,
+     240.0,
+     124.0,
+     124.0,
+     264.0,
+     264.0,
+     418.0,
+     417.0,
+     346.0,
+     346.0,
+     180.0,
+     180.0
+    ],
+    "contact": [
+     3,
+     12
+    ],
+    "crossing": [
+     7,
+     16
+    ],
+    "step_frames": [
+     2,
+     2,
+     3,
+     2,
+     2,
+     2,
+     1,
+     3
+    ],
+    "heights": [
+     56,
+     55,
+     57,
+     58,
+     58,
+     56,
+     55,
+     57
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     392,
+     361,
+     285,
+     324,
+     395,
+     314,
+     291,
+     378
+    ],
+    "seconds": 30.6,
+    "vram_peak_mib": 15348,
+    "out_spread": [
+     40,
+     27,
+     13,
+     30,
+     47,
+     38,
+     20,
+     19
+    ]
+   }
+  }
+ },
+ "canvas": {
+  "w": 64,
+  "h": 64,
+  "foot_row": 62,
+  "body_h": 60
+ },
+ "akai_idle": {
+  "seed": 4,
+  "prompt": "Pixel art game sprite animation of the young man from <Picture 1>: messy black hair, white shirt with rolled sleeves and dirt stains, dark jeans, grey sneakers; keep his colours, proportions and near-black outlines exactly. Three-quarter view facing right, fixed camera, no zoom, no pan, full body visible at all times. The background stays plain solid magenta in every frame. Only this one person, nothing else appears: no other people, no objects, no effects, no blood. Flat colors. He stands still and breathes slowly: the chest and shoulders rise and fall a little, the head stays still, the arms hang relaxed, the feet do not move. Calm idle. Seamless loop.",
+  "first": "stand",
+  "last": "stand",
+  "workflow": "art/ai/workflows/h3_video_i2v.json 512x512, 56 frames, 8-step LoRA, 8 steps",
+  "pick": {
+   "period": 22,
+   "start": 15,
+   "closure": 0.011107728168061227,
+   "motion": 0.012973524385578883,
+   "mode": "loop",
+   "picked": [
+    15,
+    21,
+    26,
+    31
+   ],
+   "heights": [
+    59,
+    59,
+    59,
+    59
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": [
+    218,
+    220,
+    217,
+    229
+   ],
+   "seconds": 30.4,
+   "vram_peak_mib": 15332
+  },
+  "seeds": {
+   "akai_idle_s1": {
+    "period": 48,
+    "start": 3,
+    "closure": 0.0019683246677263113,
+    "motion": 0.03363871659744727,
+    "mode": "loop",
+    "picked": [
+     3,
+     15,
+     27,
+     39
+    ],
+    "heights": [
+     60,
+     59,
+     60,
+     59
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     232,
+     234,
+     230,
+     227
+    ],
+    "seconds": 36.6,
+    "vram_peak_mib": 15524
+   },
+   "akai_idle_s2": {
+    "period": 43,
+    "start": 10,
+    "closure": 0.003750559474748136,
+    "motion": 0.010596647141454358,
+    "mode": "loop",
+    "picked": [
+     10,
+     21,
+     32,
+     42
+    ],
+    "heights": [
+     60,
+     60,
+     59,
+     60
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     231,
+     205,
+     213,
+     204
+    ],
+    "seconds": 30.6,
+    "vram_peak_mib": 15348
+   },
+   "akai_idle_s3": {
+    "period": 23,
+    "start": 31,
+    "closure": 0.00439453138058596,
+    "motion": 0.032221321662861666,
+    "mode": "loop",
+    "picked": [
+     31,
+     37,
+     43,
+     48
+    ],
+    "heights": [
+     60,
+     59,
+     59,
+     59
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     231,
+     228,
+     240,
+     227
+    ],
+    "seconds": 30.3,
+    "vram_peak_mib": 15332
+   },
+   "akai_idle_s4": {
+    "period": 22,
+    "start": 15,
+    "closure": 0.011107728168061227,
+    "motion": 0.012973524385578883,
+    "mode": "loop",
+    "picked": [
+     15,
+     21,
+     26,
+     31
+    ],
+    "heights": [
+     59,
+     59,
+     59,
+     59
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     218,
+     220,
+     217,
+     229
+    ],
+    "seconds": 30.4,
+    "vram_peak_mib": 15332
+   }
+  }
+ },
+ "akai_hit": {
+  "seed": 3,
+  "prompt": "Pixel art game sprite animation of the young man from <Picture 1>: messy black hair, white shirt with rolled sleeves and dirt stains, dark jeans, grey sneakers; keep his colours, proportions and near-black outlines exactly. Three-quarter view facing right, fixed camera, no zoom, no pan, full body visible at all times. The background stays plain solid magenta in every frame. Only this one person, nothing else appears: no other people, no objects, no effects, no blood. Flat colors. He has just been knocked back: starting bent backward with the head thrown back and the arms flung out, he quickly regains his balance and returns to standing upright. The feet stay on the ground line.",
+  "first": "hit",
+  "last": "stand",
+  "workflow": "art/ai/workflows/h3_video_i2v.json 512x512, 56 frames, 8-step LoRA, 8 steps",
+  "pick": {
+   "progress": [
+    0.0,
+    0.001,
+    -0.005,
+    -0.005,
+    -0.005,
+    -0.006,
+    0.003,
+    0.003,
+    0.002,
+    0.001,
+    0.017,
+    0.017,
+    0.018,
+    0.017,
+    0.017,
+    0.017,
+    0.017,
+    0.016,
+    0.214,
+    0.214,
+    0.214,
+    0.214,
+    0.627,
+    0.629,
+    0.63,
+    0.63,
+    0.994,
+    0.994,
+    0.994,
+    0.994,
+    0.995,
+    0.995,
+    0.995,
+    0.996,
+    0.995,
+    0.996,
+    0.997,
+    0.997,
+    0.998,
+    0.997,
+    0.997,
+    0.997,
+    0.998,
+    0.997,
+    0.998,
+    0.998,
+    0.998,
+    0.997,
+    0.997,
+    0.997,
+    0.998,
+    0.997,
+    0.998,
+    0.998,
+    0.999,
+    1.0
+   ],
+   "picked": [
+    0,
+    19,
+    25
+   ],
+   "heights": [
+    58,
+    58,
+    57
+   ],
+   "feet": [
+    62,
+    62,
+    62
+   ],
+   "stray": [
+    375,
+    335,
+    276
+   ],
+   "seconds": 30.4,
+   "vram_peak_mib": 15348
+  },
+  "seeds": {
+   "akai_hit_s1": {
+    "progress": [
+     0.0,
+     0.015,
+     0.032,
+     0.056,
+     0.087,
+     0.091,
+     0.091,
+     0.091,
+     0.091,
+     0.092,
+     0.092,
+     0.092,
+     0.092,
+     0.092,
+     0.092,
+     0.092,
+     0.092,
+     0.092,
+     0.092,
+     0.11,
+     0.348,
+     0.642,
+     0.994,
+     0.995,
+     0.995,
+     0.995,
+     0.995,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.997,
+     0.997,
+     0.998,
+     0.997,
+     0.997,
+     0.997,
+     0.998,
+     0.997,
+     0.998,
+     0.998,
+     0.998,
+     0.997,
+     0.997,
+     0.997,
+     0.998,
+     0.997,
+     0.998,
+     0.998,
+     0.998,
+     1.0
+    ],
+    "picked": [
+     0,
+     20,
+     21
+    ],
+    "heights": [
+     58,
+     56,
+     56
+    ],
+    "feet": [
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     369,
+     267,
+     242
+    ],
+    "seconds": 36.4,
+    "vram_peak_mib": 15524
+   },
+   "akai_hit_s2": {
+    "progress": [
+     0.0,
+     0.0,
+     0.0,
+     -0.0,
+     0.098,
+     0.097,
+     0.097,
+     0.097,
+     0.097,
+     0.098,
+     0.161,
+     0.161,
+     0.162,
+     0.161,
+     0.32,
+     0.319,
+     0.649,
+     0.644,
+     0.992,
+     0.994,
+     0.995,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.997,
+     0.997,
+     0.996,
+     0.997,
+     0.997,
+     0.997,
+     0.996,
+     0.997,
+     0.997,
+     0.998,
+     0.998,
+     0.997,
+     0.997,
+     0.997,
+     0.998,
+     0.997,
+     0.998,
+     0.998,
+     0.998,
+     0.997,
+     0.997,
+     0.997,
+     0.998,
+     0.997,
+     0.998,
+     0.998,
+     0.998,
+     1.0
+    ],
+    "picked": [
+     0,
+     15,
+     16
+    ],
+    "heights": [
+     58,
+     55,
+     56
+    ],
+    "feet": [
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     383,
+     298,
+     275
+    ],
+    "seconds": 30.3,
+    "vram_peak_mib": 15332
+   },
+   "akai_hit_s3": {
+    "progress": [
+     0.0,
+     0.001,
+     -0.005,
+     -0.005,
+     -0.005,
+     -0.006,
+     0.003,
+     0.003,
+     0.002,
+     0.001,
+     0.017,
+     0.017,
+     0.018,
+     0.017,
+     0.017,
+     0.017,
+     0.017,
+     0.016,
+     0.214,
+     0.214,
+     0.214,
+     0.214,
+     0.627,
+     0.629,
+     0.63,
+     0.63,
+     0.994,
+     0.994,
+     0.994,
+     0.994,
+     0.995,
+     0.995,
+     0.995,
+     0.996,
+     0.995,
+     0.996,
+     0.997,
+     0.997,
+     0.998,
+     0.997,
+     0.997,
+     0.997,
+     0.998,
+     0.997,
+     0.998,
+     0.998,
+     0.998,
+     0.997,
+     0.997,
+     0.997,
+     0.998,
+     0.997,
+     0.998,
+     0.998,
+     0.999,
+     1.0
+    ],
+    "picked": [
+     0,
+     19,
+     25
+    ],
+    "heights": [
+     58,
+     58,
+     57
+    ],
+    "feet": [
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     375,
+     335,
+     276
+    ],
+    "seconds": 30.4,
+    "vram_peak_mib": 15348
+   },
+   "akai_hit_s4": {
+    "progress": [
+     0.0,
+     0.001,
+     0.052,
+     0.128,
+     0.129,
+     0.116,
+     0.116,
+     0.116,
+     0.116,
+     0.116,
+     0.116,
+     0.116,
+     0.116,
+     0.117,
+     0.117,
+     0.142,
+     0.142,
+     0.142,
+     0.237,
+     0.238,
+     0.356,
+     0.356,
+     0.994,
+     0.995,
+     0.995,
+     0.995,
+     0.995,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.996,
+     0.995,
+     0.996,
+     0.997,
+     0.997,
+     0.998,
+     0.997,
+     0.997,
+     0.997,
+     0.997,
+     0.997,
+     0.997,
+     0.998,
+     0.998,
+     0.997,
+     0.997,
+     0.998,
+     0.998,
+     0.997,
+     0.998,
+     0.998,
+     0.998,
+     1.0
+    ],
+    "picked": [
+     0,
+     20,
+     21
+    ],
+    "heights": [
+     58,
+     56,
+     56
+    ],
+    "feet": [
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     373,
+     253,
+     244
+    ],
+    "seconds": 30.5,
+    "vram_peak_mib": 15348
+   }
+  }
+ },
+ "akai_death": {
+  "seed": 2,
+  "prompt": "Pixel art game sprite animation of the young man from <Picture 1>: messy black hair, white shirt with rolled sleeves and dirt stains, dark jeans, grey sneakers; keep his colours, proportions and near-black outlines exactly. Three-quarter view facing right, fixed camera, no zoom, no pan, full body visible at all times. The background stays plain solid magenta in every frame. Only this one person, nothing else appears: no other people, no objects, no effects, no blood. Flat colors. He collapses: his knees give way, he staggers backward to the left and falls onto his back, landing flat on the ground line with the head on the left and the feet on the right, then lies still.",
+  "first": "stand",
+  "last": "down",
+  "workflow": "art/ai/workflows/h3_video_i2v.json 512x512, 56 frames, 8-step LoRA, 8 steps",
+  "pick": {
+   "start": 10,
+   "end": 46,
+   "unblur": [
+    {
+     "frame": 6,
+     "from": 41,
+     "to": 42,
+     "sharpness": {
+      "40": 15.9,
+      "41": 16.4,
+      "42": 18.7
+     }
+    }
+   ],
+   "picked": [
+    11,
+    16,
+    21,
+    26,
+    31,
+    36,
+    42,
+    46
+   ],
+   "stray_object_frames": [],
+   "stray_in_picked": [],
+   "heights": [
+    59,
+    59,
+    58,
+    57,
+    55,
+    50,
+    19,
+    17
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": [
+    199,
+    189,
+    182,
+    180,
+    171,
+    153,
+    163,
+    164
+   ],
+   "seconds": 30.5,
+   "vram_peak_mib": 15332
+  },
+  "seeds": {
+   "akai_death_s1": {
+    "start": 12,
+    "end": 50,
+    "unblur": [],
+    "picked": [
+     13,
+     18,
+     24,
+     29,
+     34,
+     39,
+     45,
+     50
+    ],
+    "stray_object_frames": [],
+    "stray_in_picked": [],
+    "heights": [
+     59,
+     58,
+     56,
+     55,
+     53,
+     50,
+     21,
+     17
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     235,
+     224,
+     222,
+     200,
+     169,
+     155,
+     168,
+     161
+    ],
+    "seconds": 36.9,
+    "vram_peak_mib": 15524
+   },
+   "akai_death_s2": {
+    "start": 10,
+    "end": 46,
+    "unblur": [
+     {
+      "frame": 6,
+      "from": 41,
+      "to": 42,
+      "sharpness": {
+       "40": 15.9,
+       "41": 16.4,
+       "42": 18.7
+      }
+     }
+    ],
+    "picked": [
+     11,
+     16,
+     21,
+     26,
+     31,
+     36,
+     42,
+     46
+    ],
+    "stray_object_frames": [],
+    "stray_in_picked": [],
+    "heights": [
+     59,
+     59,
+     58,
+     57,
+     55,
+     50,
+     19,
+     17
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     199,
+     189,
+     182,
+     180,
+     171,
+     153,
+     163,
+     164
+    ],
+    "seconds": 30.5,
+    "vram_peak_mib": 15332
+   },
+   "akai_death_s3": {
+    "start": 11,
+    "end": 42,
+    "unblur": [],
+    "picked": [
+     12,
+     16,
+     21,
+     25,
+     29,
+     33,
+     38,
+     42
+    ],
+    "stray_object_frames": [],
+    "stray_in_picked": [],
+    "heights": [
+     59,
+     59,
+     58,
+     56,
+     54,
+     49,
+     21,
+     17
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     203,
+     183,
+     194,
+     185,
+     181,
+     150,
+     201,
+     165
+    ],
+    "seconds": 30.3,
+    "vram_peak_mib": 15348
+   },
+   "akai_death_s4": {
+    "start": 7,
+    "end": 42,
+    "unblur": [],
+    "picked": [
+     8,
+     13,
+     18,
+     23,
+     27,
+     32,
+     37,
+     42
+    ],
+    "stray_object_frames": [],
+    "stray_in_picked": [],
+    "heights": [
+     60,
+     59,
+     58,
+     56,
+     52,
+     21,
+     23,
+     17
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     215,
+     193,
+     173,
+     171,
+     150,
+     151,
+     274,
+     155
+    ],
+    "seconds": 30.4,
+    "vram_peak_mib": 15332
+   }
+  }
+ },
+ "akai_swing": {
+  "seed": 3,
+  "prompt": "Pixel art game sprite animation of the young man from <Picture 1>: messy black hair, white shirt with rolled sleeves and dirt stains, dark jeans, grey sneakers; keep his colours, proportions and near-black outlines exactly. Three-quarter view facing right, fixed camera, no zoom, no pan, full body visible at all times. The background stays plain solid magenta in every frame. Only this one person, nothing else appears: no other people, no effects, no blood. Flat colors. He holds a long grey metal pole with both hands. He lifts it high over his right shoulder, then swings it hard down and forward in a big two-handed strike to the right, then pulls it back to the starting pose. The pole stays in his hands.",
+  "first": "pole",
+  "last": "pole",
+  "workflow": "art/ai/workflows/h3_video_i2v.json 512x512, 56 frames, 8-step LoRA, 8 steps",
+  "pick": {
+   "start": 12,
+   "peak": 25,
+   "end": 51,
+   "picked": [
+    12,
+    16,
+    21,
+    25,
+    34,
+    42
+   ],
+   "stray_object_frames": [],
+   "stray_in_picked": [],
+   "heights": [
+    52,
+    53,
+    53,
+    48,
+    48,
+    48
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": [
+    452,
+    446,
+    373,
+    406,
+    355,
+    364
+   ],
+   "seconds": 72.0,
+   "vram_peak_mib": 15524
+  },
+  "seeds": {
+   "akai_swing_s1": {
+    "start": 9,
+    "peak": 25,
+    "end": 51,
+    "picked": [
+     9,
+     14,
+     20,
+     25,
+     34,
+     42
+    ],
+    "stray_object_frames": [],
+    "stray_in_picked": [],
+    "heights": [
+     52,
+     53,
+     53,
+     54,
+     53,
+     53
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     429,
+     406,
+     384,
+     370,
+     349,
+     374
+    ],
+    "seconds": 36.4,
+    "vram_peak_mib": 15524
+   },
+   "akai_swing_s2": {
+    "start": 4,
+    "peak": 24,
+    "end": 53,
+    "picked": [
+     4,
+     11,
+     17,
+     24,
+     34,
+     43
+    ],
+    "stray_object_frames": [],
+    "stray_in_picked": [],
+    "heights": [
+     52,
+     53,
+     53,
+     53,
+     48,
+     48
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     441,
+     415,
+     383,
+     371,
+     329,
+     339
+    ],
+    "seconds": 72.3,
+    "vram_peak_mib": 15524
+   },
+   "akai_swing_s3": {
+    "start": 12,
+    "peak": 25,
+    "end": 51,
+    "picked": [
+     12,
+     16,
+     21,
+     25,
+     34,
+     42
+    ],
+    "stray_object_frames": [],
+    "stray_in_picked": [],
+    "heights": [
+     52,
+     53,
+     53,
+     48,
+     48,
+     48
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     452,
+     446,
+     373,
+     406,
+     355,
+     364
+    ],
+    "seconds": 72.0,
+    "vram_peak_mib": 15524
+   },
+   "akai_swing_s4": {
+    "start": 2,
+    "peak": 18,
+    "end": 54,
+    "picked": [
+     2,
+     7,
+     13,
+     18,
+     30,
+     42
+    ],
+    "stray_object_frames": [],
+    "stray_in_picked": [],
+    "heights": [
+     52,
+     53,
+     53,
+     53,
+     49,
+     49
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     420,
+     437,
+     391,
+     347,
+     360,
+     282
+    ],
+    "seconds": 72.0,
+    "vram_peak_mib": 15524
+   }
+  }
+ },
+ "zombie_walk": {
+  "seed": 3,
+  "prompt": "Pixel art game sprite animation of the zombie from <Picture 1>: grey-green rotting skin, torn dirty grey shirt, ripped blue jeans, brown shoes; keep its colours, proportions and near-black outlines exactly. Three-quarter view facing right, fixed camera, no zoom, no pan, full body visible at all times. The background stays plain solid magenta in every frame. Only this one zombie, nothing else appears: no people, no objects, no weapon, no effects, no blood. Flat colors. It shambles forward in place on a treadmill with a slow limping zombie walk: hunched, head forward, both arms reaching forward and swaying, legs clearly alternating with equal dragging steps, feet on the ground line. Two full steps at a constant pace. Seamless loop.",
+  "first": "walk",
+  "last": "walk",
+  "workflow": "art/ai/workflows/h3_video_i2v.json 512x512, 56 frames, 8-step LoRA, 8 steps",
+  "pick": {
+   "period": 28,
+   "start": 16,
+   "closure": 0.15938961353605882,
+   "motion": 0.24304156999836546,
+   "mode": "loop",
+   "picked": [
+    26,
+    35,
+    39,
+    39,
+    40,
+    42,
+    18,
+    22
+   ],
+   "spread": [
+    167.0,
+    138.0,
+    142.0,
+    144.0,
+    189.0,
+    189.0,
+    240.0,
+    310.0,
+    312.0,
+    313.0,
+    364.0,
+    372.0,
+    373.0,
+    380.0,
+    380.0,
+    369.0,
+    343.0,
+    343.0,
+    318.0,
+    285.0,
+    284.0,
+    274.0,
+    236.0,
+    237.0,
+    237.0,
+    197.0,
+    170.0,
+    170.0
+   ],
+   "contact": [
+    10,
+    24
+   ],
+   "crossing": [
+    23,
+    2
+   ],
+   "step_frames": [
+    9,
+    4,
+    0,
+    1,
+    2,
+    4,
+    4,
+    4
+   ],
+   "heights": [
+    56,
+    56,
+    57,
+    57,
+    57,
+    57,
+    58,
+    57
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": [
+    6,
+    5,
+    4,
+    4,
+    2,
+    0,
+    4,
+    6
+   ],
+   "seconds": 72.0,
+   "vram_peak_mib": 15524,
+   "out_spread": [
+    45,
+    36,
+    28,
+    28,
+    28,
+    20,
+    16,
+    30
+   ]
+  },
+  "seeds": {
+   "zombie_walk_s1": {
+    "period": 28,
+    "start": 16,
+    "closure": 0.11371189171774039,
+    "motion": 0.12931383040704048,
+    "mode": "loop",
+    "picked": [
+     25,
+     37,
+     38,
+     38,
+     39,
+     42,
+     18,
+     22
+    ],
+    "spread": [
+     153.0,
+     140.0,
+     143.0,
+     142.0,
+     171.0,
+     186.0,
+     243.0,
+     242.0,
+     294.0,
+     294.0,
+     333.0,
+     333.0,
+     367.0,
+     368.0,
+     366.0,
+     366.0,
+     357.0,
+     353.0,
+     333.0,
+     334.0,
+     302.0,
+     300.0,
+     264.0,
+     265.0,
+     227.0,
+     224.0,
+     186.0,
+     186.0
+    ],
+    "contact": [
+     9,
+     23
+    ],
+    "crossing": [
+     22,
+     2
+    ],
+    "step_frames": [
+     12,
+     1,
+     0,
+     1,
+     3,
+     4,
+     4,
+     3
+    ],
+    "heights": [
+     57,
+     56,
+     56,
+     56,
+     56,
+     57,
+     58,
+     57
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     10,
+     12,
+     7,
+     7,
+     3,
+     4,
+     1,
+     6
+    ],
+    "seconds": 72.1,
+    "vram_peak_mib": 15524,
+    "out_spread": [
+     36,
+     37,
+     33,
+     33,
+     33,
+     23,
+     15,
+     30
+    ]
+   },
+   "zombie_walk_s2": {
+    "period": 28,
+    "start": 15,
+    "closure": 0.10287478846396761,
+    "motion": 0.12091392227393309,
+    "mode": "loop",
+    "picked": [
+     22,
+     34,
+     35,
+     35,
+     36,
+     39,
+     42,
+     19
+    ],
+    "spread": [
+     134.0,
+     142.0,
+     154.0,
+     186.0,
+     215.0,
+     232.0,
+     259.0,
+     294.0,
+     295.0,
+     323.0,
+     326.0,
+     355.0,
+     367.0,
+     371.0,
+     367.0,
+     354.0,
+     344.0,
+     329.0,
+     322.0,
+     288.0,
+     279.0,
+     255.0,
+     236.0,
+     204.0,
+     183.0,
+     166.0,
+     140.0,
+     113.0
+    ],
+    "contact": [
+     7,
+     21
+    ],
+    "crossing": [
+     20,
+     27
+    ],
+    "step_frames": [
+     12,
+     1,
+     0,
+     1,
+     3,
+     3,
+     5,
+     3
+    ],
+    "heights": [
+     57,
+     57,
+     57,
+     57,
+     57,
+     57,
+     58,
+     58
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     4,
+     2,
+     0,
+     0,
+     0,
+     6,
+     0,
+     3
+    ],
+    "seconds": 72.1,
+    "vram_peak_mib": 15524,
+    "out_spread": [
+     36,
+     35,
+     35,
+     35,
+     31,
+     22,
+     14,
+     27
+    ]
+   },
+   "zombie_walk_s3": {
+    "period": 28,
+    "start": 16,
+    "closure": 0.15938961353605882,
+    "motion": 0.24304156999836546,
+    "mode": "loop",
+    "picked": [
+     26,
+     35,
+     39,
+     39,
+     40,
+     42,
+     18,
+     22
+    ],
+    "spread": [
+     167.0,
+     138.0,
+     142.0,
+     144.0,
+     189.0,
+     189.0,
+     240.0,
+     310.0,
+     312.0,
+     313.0,
+     364.0,
+     372.0,
+     373.0,
+     380.0,
+     380.0,
+     369.0,
+     343.0,
+     343.0,
+     318.0,
+     285.0,
+     284.0,
+     274.0,
+     236.0,
+     237.0,
+     237.0,
+     197.0,
+     170.0,
+     170.0
+    ],
+    "contact": [
+     10,
+     24
+    ],
+    "crossing": [
+     23,
+     2
+    ],
+    "step_frames": [
+     9,
+     4,
+     0,
+     1,
+     2,
+     4,
+     4,
+     4
+    ],
+    "heights": [
+     56,
+     56,
+     57,
+     57,
+     57,
+     57,
+     58,
+     57
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     6,
+     5,
+     4,
+     4,
+     2,
+     0,
+     4,
+     6
+    ],
+    "seconds": 72.0,
+    "vram_peak_mib": 15524,
+    "out_spread": [
+     45,
+     36,
+     28,
+     28,
+     28,
+     20,
+     16,
+     30
+    ]
+   },
+   "zombie_walk_s4": {
+    "period": 25,
+    "start": 16,
+    "closure": 0.18364001454869638,
+    "motion": 0.1635340142733028,
+    "mode": "loop",
+    "picked": [
+     37,
+     40,
+     17,
+     22,
+     25,
+     35,
+     36,
+     36
+    ],
+    "spread": [
+     160.0,
+     120.0,
+     122.0,
+     177.0,
+     177.0,
+     177.0,
+     252.0,
+     250.0,
+     288.0,
+     288.0,
+     343.0,
+     341.0,
+     341.0,
+     383.0,
+     383.0,
+     350.0,
+     350.0,
+     350.0,
+     305.0,
+     305.0,
+     281.0,
+     280.0,
+     222.0,
+     222.0,
+     222.0
+    ],
+    "contact": [
+     21,
+     9
+    ],
+    "crossing": [
+     1,
+     20
+    ],
+    "step_frames": [
+     3,
+     2,
+     5,
+     3,
+     10,
+     1,
+     0,
+     1
+    ],
+    "heights": [
+     56,
+     57,
+     58,
+     57,
+     57,
+     56,
+     56,
+     56
+    ],
+    "feet": [
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     0,
+     0,
+     0,
+     3,
+     1,
+     0,
+     2,
+     2
+    ],
+    "seconds": 72.0,
+    "vram_peak_mib": 15524,
+    "out_spread": [
+     35,
+     28,
+     14,
+     31,
+     36,
+     38,
+     35,
+     35
+    ]
+   }
+  }
+ },
+ "zombie_hit": {
+  "seed": 1,
+  "prompt": "Pixel art game sprite animation of the zombie from <Picture 1>: grey-green rotting skin, torn dirty grey shirt, ripped blue jeans, brown shoes; keep its colours, proportions and near-black outlines exactly. Three-quarter view facing right, fixed camera, no zoom, no pan, full body visible at all times. The background stays plain solid magenta in every frame. Only this one zombie, nothing else appears: no people, no objects, no weapon, no effects, no blood. Flat colors. It has just been knocked back: starting bent backward with the head thrown back and the arms flung out, it lurches forward again into its hunched walking stance with both arms reaching forward. The feet stay on the ground line.",
+  "first": "hit",
+  "last": "walk",
+  "workflow": "art/ai/workflows/h3_video_i2v.json 512x512, 56 frames, 8-step LoRA, 8 steps",
+  "pick": {
+   "progress": [
+    0.0,
+    0.0,
+    -0.066,
+    -0.066,
+    -0.086,
+    -0.087,
+    -0.092,
+    -0.091,
+    -0.092,
+    -0.092,
+    -0.092,
+    -0.092,
+    -0.092,
+    -0.092,
+    -0.093,
+    -0.094,
+    -0.104,
+    -0.106,
+    -0.074,
+    -0.076,
+    -0.23,
+    -0.229,
+    -0.11,
+    -0.112,
+    0.013,
+    0.013,
+    0.051,
+    0.049,
+    0.036,
+    0.036,
+    0.026,
+    0.026,
+    0.034,
+    0.034,
+    0.043,
+    0.041,
+    0.046,
+    0.044,
+    0.049,
+    0.047,
+    0.05,
+    0.05,
+    0.063,
+    0.064,
+    0.033,
+    0.032,
+    0.034,
+    0.035,
+    0.104,
+    0.105,
+    0.263,
+    0.261,
+    0.627,
+    0.628,
+    0.994,
+    0.999
+   ],
+   "picked": [
+    0,
+    50,
+    53
+   ],
+   "heights": [
+    54,
+    57,
+    56
+   ],
+   "feet": [
+    62,
+    62,
+    62
+   ],
+   "stray": [
+    0,
+    0,
+    3
+   ],
+   "seconds": 71.5,
+   "vram_peak_mib": 15540
+  },
+  "seeds": {
+   "zombie_hit_s1": {
+    "progress": [
+     0.0,
+     0.0,
+     -0.066,
+     -0.066,
+     -0.086,
+     -0.087,
+     -0.092,
+     -0.091,
+     -0.092,
+     -0.092,
+     -0.092,
+     -0.092,
+     -0.092,
+     -0.092,
+     -0.093,
+     -0.094,
+     -0.104,
+     -0.106,
+     -0.074,
+     -0.076,
+     -0.23,
+     -0.229,
+     -0.11,
+     -0.112,
+     0.013,
+     0.013,
+     0.051,
+     0.049,
+     0.036,
+     0.036,
+     0.026,
+     0.026,
+     0.034,
+     0.034,
+     0.043,
+     0.041,
+     0.046,
+     0.044,
+     0.049,
+     0.047,
+     0.05,
+     0.05,
+     0.063,
+     0.064,
+     0.033,
+     0.032,
+     0.034,
+     0.035,
+     0.104,
+     0.105,
+     0.263,
+     0.261,
+     0.627,
+     0.628,
+     0.994,
+     0.999
+    ],
+    "picked": [
+     0,
+     50,
+     53
+    ],
+    "heights": [
+     54,
+     57,
+     56
+    ],
+    "feet": [
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     0,
+     0,
+     3
+    ],
+    "seconds": 71.5,
+    "vram_peak_mib": 15540
+   },
+   "zombie_hit_s2": {
+    "progress": [
+     0.0,
+     0.006,
+     0.016,
+     0.027,
+     -0.005,
+     -0.048,
+     -0.078,
+     -0.098,
+     -0.116,
+     -0.113,
+     -0.036,
+     -0.034,
+     -0.067,
+     -0.048,
+     -0.065,
+     -0.071,
+     -0.059,
+     -0.043,
+     -0.046,
+     -0.054,
+     -0.065,
+     -0.069,
+     -0.072,
+     -0.076,
+     -0.079,
+     -0.08,
+     -0.074,
+     -0.071,
+     -0.066,
+     -0.064,
+     -0.054,
+     -0.046,
+     -0.034,
+     -0.022,
+     0.012,
+     0.028,
+     0.025,
+     0.02,
+     0.009,
+     0.015,
+     0.027,
+     0.027,
+     0.016,
+     0.006,
+     0.005,
+     0.014,
+     0.037,
+     0.079,
+     0.165,
+     0.238,
+     0.344,
+     0.441,
+     0.615,
+     0.746,
+     0.93,
+     0.999
+    ],
+    "picked": [
+     0,
+     50,
+     52
+    ],
+    "heights": [
+     54,
+     57,
+     57
+    ],
+    "feet": [
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     0,
+     0,
+     2
+    ],
+    "seconds": 71.9,
+    "vram_peak_mib": 15524
+   },
+   "zombie_hit_s3": {
+    "progress": [
+     0.0,
+     -0.0,
+     0.005,
+     0.004,
+     -0.008,
+     -0.01,
+     -0.062,
+     -0.064,
+     -0.129,
+     -0.13,
+     0.02,
+     0.018,
+     0.172,
+     0.173,
+     0.133,
+     0.131,
+     0.094,
+     0.096,
+     0.058,
+     0.057,
+     0.032,
+     0.032,
+     0.032,
+     0.031,
+     0.023,
+     0.023,
+     0.016,
+     0.016,
+     0.013,
+     0.013,
+     0.026,
+     0.025,
+     0.048,
+     0.048,
+     0.059,
+     0.058,
+     0.062,
+     0.062,
+     0.056,
+     0.056,
+     0.027,
+     0.027,
+     0.025,
+     0.026,
+     0.056,
+     0.057,
+     0.112,
+     0.113,
+     0.234,
+     0.236,
+     0.403,
+     0.402,
+     0.637,
+     0.637,
+     0.994,
+     0.999
+    ],
+    "picked": [
+     0,
+     49,
+     52
+    ],
+    "heights": [
+     54,
+     57,
+     56
+    ],
+    "feet": [
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     0,
+     3,
+     2
+    ],
+    "seconds": 71.8,
+    "vram_peak_mib": 15524
+   },
+   "zombie_hit_s4": {
+    "progress": [
+     0.0,
+     0.013,
+     0.02,
+     0.019,
+     -0.031,
+     -0.096,
+     -0.104,
+     -0.134,
+     -0.135,
+     -0.176,
+     -0.21,
+     -0.24,
+     -0.24,
+     -0.267,
+     -0.27,
+     -0.33,
+     -0.33,
+     -0.38,
+     -0.341,
+     -0.382,
+     -0.383,
+     -0.331,
+     -0.266,
+     -0.266,
+     -0.258,
+     -0.258,
+     -0.219,
+     -0.186,
+     -0.187,
+     -0.187,
+     -0.189,
+     -0.189,
+     -0.151,
+     -0.151,
+     -0.113,
+     -0.114,
+     -0.046,
+     -0.046,
+     0.023,
+     0.023,
+     0.05,
+     0.049,
+     0.06,
+     0.059,
+     0.044,
+     0.044,
+     0.001,
+     0.0,
+     0.015,
+     0.016,
+     0.052,
+     0.051,
+     0.155,
+     0.148,
+     0.991,
+     0.999
+    ],
+    "picked": [
+     0,
+     52,
+     54
+    ],
+    "heights": [
+     54,
+     58,
+     56
+    ],
+    "feet": [
+     62,
+     62,
+     62
+    ],
+    "stray": [
+     0,
+     1,
+     3
+    ],
+    "seconds": 72.0,
+    "vram_peak_mib": 15524
+   }
+  }
+ }
+}
