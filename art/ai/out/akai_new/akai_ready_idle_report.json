@@ -1,0 +1,137 @@
+{
+ "spec": "C:/AI/last-light-outpost/specs/akai/ready_idle.json",
+ "key": {
+  "given": "art/ai/raw/pilot/still_an_ready_s3/pose.png"
+ },
+ "seeds": {
+  "1": {
+   "heights": [
+    61,
+    60,
+    59,
+    60
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 1.0,
+   "fails": [],
+   "closure": 0.0024,
+   "total": 0.62,
+   "picked_frames": [
+    25,
+    31,
+    37,
+    42
+   ]
+  },
+  "2": {
+   "heights": [
+    61,
+    60,
+    61,
+    60
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 1.05,
+   "fails": [],
+   "closure": 0.0026,
+   "total": 0.63,
+   "picked_frames": [
+    21,
+    29,
+    36,
+    43
+   ]
+  },
+  "3": {
+   "heights": [
+    61,
+    60,
+    61,
+    60
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 49,
+   "trail": 1.16,
+   "fails": [],
+   "closure": 0.0038,
+   "total": 0.69,
+   "picked_frames": [
+    33,
+    38,
+    43,
+    48
+   ]
+  },
+  "4": {
+   "heights": [
+    61,
+    59,
+    61,
+    59
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 25,
+   "trail": 1.01,
+   "fails": [],
+   "closure": 0.0055,
+   "total": 1.28,
+   "picked_frames": [
+    5,
+    13,
+    21,
+    30
+   ]
+  }
+ },
+ "picked": 1,
+ "needs_review": false,
+ "readable": [
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 0.0,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": 1,
+   "face_err": 34.6,
+   "face_locked": true
+  },
+  {
+   "face_dx": 1,
+   "face_dy": 2,
+   "face_err": 27.6,
+   "face_locked": true
+  },
+  {
+   "face_dx": 1,
+   "face_dy": 1,
+   "face_err": 34.9,
+   "face_locked": true
+  }
+ ],
+ "colours": 9
+}

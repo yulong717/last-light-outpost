@@ -1,0 +1,253 @@
+{
+ "spec": "C:/AI/last-light-outpost/specs/akai/walk.json",
+ "key": {
+  "given": "art/ai/raw/pilot/still_akai_walk_s3/pose.png"
+ },
+ "seeds": {
+  "1": {
+   "heights": [
+    61,
+    62,
+    62,
+    61,
+    61,
+    62,
+    62,
+    61
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 1.09,
+   "fails": [],
+   "spread": [
+    35,
+    25,
+    14,
+    21,
+    32,
+    23,
+    11,
+    24
+   ],
+   "closure": 0.0068,
+   "total": 7.84,
+   "picked_frames": [
+    43,
+    46,
+    51,
+    53,
+    29,
+    33,
+    36,
+    40
+   ]
+  },
+  "2": {
+   "heights": [
+    61,
+    62,
+    62,
+    61,
+    61,
+    62,
+    62,
+    62
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 33,
+   "trail": 1.14,
+   "fails": [
+    "gait"
+   ],
+   "spread": [
+    36,
+    25,
+    11,
+    23,
+    32,
+    22,
+    11,
+    22
+   ],
+   "closure": 0.013,
+   "total": 16.28,
+   "picked_frames": [
+    15,
+    19,
+    23,
+    26,
+    28,
+    4,
+    8,
+    12
+   ]
+  },
+  "3": {
+   "heights": [
+    61,
+    62,
+    62,
+    62,
+    61,
+    62,
+    62,
+    61
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 18,
+   "trail": 1.1,
+   "fails": [],
+   "spread": [
+    32,
+    21,
+    14,
+    24,
+    33,
+    23,
+    15,
+    22
+   ],
+   "closure": 0.0053,
+   "total": 3.89,
+   "picked_frames": [
+    29,
+    32,
+    35,
+    39,
+    42,
+    46,
+    50,
+    52
+   ]
+  },
+  "4": {
+   "heights": [
+    62,
+    62,
+    62,
+    62,
+    61,
+    61,
+    61,
+    61
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 1.09,
+   "fails": [
+    "gait"
+   ],
+   "spread": [
+    26,
+    18,
+    11,
+    27,
+    33,
+    25,
+    11,
+    19
+   ],
+   "closure": 0.0285,
+   "total": 19.93,
+   "picked_frames": [
+    3,
+    5,
+    9,
+    12,
+    15,
+    19,
+    22,
+    24
+   ]
+  }
+ },
+ "picked": 3,
+ "needs_review": false,
+ "readable": [
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 0.0,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": -1,
+   "face_err": 9.3,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": -1,
+   "face_err": 5.1,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": -1,
+   "face_err": 13.2,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 8.2,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": -1,
+   "face_err": 6.4,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": -1,
+   "face_err": 8.5,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 9.6,
+   "face_locked": true
+  }
+ ],
+ "colours": 9
+}

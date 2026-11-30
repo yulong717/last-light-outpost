@@ -82,15 +82,17 @@ spec 格式見 `specs/README.md`，範例在 `specs/akai/`。新動作複製一�
 - **縮小後五官消失** → `dark_preserving_resize`。阿凱用 (70, 0.28)；霧屍用 (60, 0.40)，太低會整隻變黑。
 - **Meta AI**：只做主形象和設定圖（一項一張、最多重出 1 次），不畫武器攻擊姿勢（會被拒），只能下載 JPG。
 
-## 5. 目前進度與待辦（2026-11-30）
+## 5. 目前進度與待辦（2026-12-01）
+
+阿凱整套已完成，總覽 `art/ai/out/akai_new/akai_all_overview_x2.png`。備戰走路兩步一大一小（gait 未過，先收下）。
 
 阿凱整套換新（`art/ai/out/akai_new/`）：
 - [x] 無手臂待機 4、走路 8（`specs/akai/idle_noarms.json`、`walk_noarms.json`）
-- [ ] 近戰備戰 待機 4、走路 8：`specs/akai/ready_idle.json`、`ready_walk.json`。影片已生成（raw `an_ready_idle_s*`、`an_ready_walk_s*`），直接 `run_action.py` 即可。
-- [ ] 一般走路 8：`specs/akai/walk.json`，影片已生成（`an_walk_s*`）
-- [ ] 跑步 8：pilot 已有 `art/ai/out/pilot/akai_run.png`，用 `build_akai_new.py remaster art/ai/out/pilot/akai_run.png akai_run 12 loop` 套好讀後處理
-- [ ] 受擊 3（A／B／A）、死亡 6：用 `remaster` 處理 `art/ai/out/pilot/akai_hit.png`（once）、`akai_death.png`（once）
-- [ ] swing／stab／chop 套好讀後處理：
+- [x] 近戰備戰 待機 4、走路 8：`specs/akai/ready_idle.json`、`ready_walk.json`。影片已生成（raw `an_ready_idle_s*`、`an_ready_walk_s*`），直接 `run_action.py` 即可。
+- [x] 一般走路 8：`specs/akai/walk.json`，影片已生成（`an_walk_s*`）
+- [x] 跑步 8：pilot 已有 `art/ai/out/pilot/akai_run.png`，用 `build_akai_new.py remaster art/ai/out/pilot/akai_run.png akai_run 12 loop` 套好讀後處理
+- [x] 受擊 3（A／B／A）、死亡 6：用 `remaster` 處理 `art/ai/out/pilot/akai_hit.png`（once）、`akai_death.png`（once）
+- [x] swing／stab／chop 套好讀後處理：
   ```
   remaster art/ai/out/grip/akai_grip_<x>.png akai_grip_<x> 12 once art/ai/out/grip/akai_grip_<x>.json
   ```

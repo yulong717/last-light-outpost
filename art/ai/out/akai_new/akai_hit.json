@@ -1,0 +1,31 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "fps": 12,
+ "loop": false,
+ "_source": "art/ai/out/pilot/akai_hit.png",
+ "_readable": {
+  "colours": 9,
+  "face": [
+   {
+    "face_dx": 0,
+    "face_dy": 0,
+    "face_err": 0.0,
+    "face_locked": true
+   },
+   {
+    "face_dx": -8,
+    "face_dy": 3,
+    "face_err": 53.9,
+    "face_locked": false
+   },
+   {
+    "face_dx": 0,
+    "face_dy": 0,
+    "face_err": 0.0,
+    "face_locked": true
+   }
+  ]
+ }
+}

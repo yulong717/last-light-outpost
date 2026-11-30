@@ -1,0 +1,122 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "fps": 12,
+ "loop": false,
+ "_source": "art/ai/out/grip/akai_grip_stab.png",
+ "_readable": {
+  "colours": 9,
+  "face": [
+   {
+    "face_dx": 0,
+    "face_dy": 0,
+    "face_err": 0.0,
+    "face_locked": true
+   },
+   {
+    "face_dx": -1,
+    "face_dy": -3,
+    "face_err": 28.2,
+    "face_locked": true
+   },
+   {
+    "face_dx": 2,
+    "face_dy": -1,
+    "face_err": 40.0,
+    "face_locked": true
+   },
+   {
+    "face_dx": -1,
+    "face_dy": -3,
+    "face_err": 50.8,
+    "face_locked": false
+   },
+   {
+    "face_dx": 3,
+    "face_dy": -1,
+    "face_err": 52.9,
+    "face_locked": false
+   },
+   {
+    "face_dx": -1,
+    "face_dy": -1,
+    "face_err": 40.7,
+    "face_locked": true
+   }
+  ]
+ },
+ "frames": [
+  {
+   "hand": [
+    48,
+    34
+   ],
+   "angle": 354
+  },
+  {
+   "hand": [
+    44,
+    21
+   ],
+   "angle": 339
+  },
+  {
+   "hand": [
+    58,
+    20
+   ],
+   "angle": 352
+  },
+  {
+   "hand": [
+    54,
+    17
+   ],
+   "angle": 343
+  },
+  {
+   "hand": [
+    57,
+    19
+   ],
+   "angle": 20
+  },
+  {
+   "hand": [
+    41,
+    35
+   ],
+   "angle": 75
+  }
+ ],
+ "_notes": {
+  "frames": "0-1 wind-up (1 = raise key), 2 hit, 3 end key, 4-5 recover",
+  "hand": "centre pixel of the fist(s) that would hold the weapon",
+  "angle": "weapon direction from the hand, 0 = right, clockwise positive (screen y down), estimated from the shoulder -> hand ray",
+  "manual_frames": [
+   4,
+   5
+  ],
+  "seed": 4,
+  "keys": {
+   "raise": 2,
+   "end": 3
+  },
+  "video_frames": {
+   "windup": [
+    20
+   ],
+   "strike": [
+    18
+   ],
+   "recover": [
+    8,
+    22
+   ]
+  },
+  "game_tuned": {
+   "4": 20
+  }
+ }
+}

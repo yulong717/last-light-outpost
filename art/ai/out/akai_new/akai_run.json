@@ -1,0 +1,61 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "fps": 12,
+ "loop": true,
+ "_source": "art/ai/out/pilot/akai_run.png",
+ "_readable": {
+  "colours": 9,
+  "face": [
+   {
+    "face_dx": 0,
+    "face_dy": 0,
+    "face_err": 0.0,
+    "face_locked": true
+   },
+   {
+    "face_dx": 0,
+    "face_dy": 0,
+    "face_err": 4.9,
+    "face_locked": true
+   },
+   {
+    "face_dx": 0,
+    "face_dy": 0,
+    "face_err": 12.6,
+    "face_locked": true
+   },
+   {
+    "face_dx": 0,
+    "face_dy": -1,
+    "face_err": 8.4,
+    "face_locked": true
+   },
+   {
+    "face_dx": 0,
+    "face_dy": 0,
+    "face_err": 16.1,
+    "face_locked": true
+   },
+   {
+    "face_dx": 0,
+    "face_dy": 1,
+    "face_err": 22.8,
+    "face_locked": true
+   },
+   {
+    "face_dx": 0,
+    "face_dy": 0,
+    "face_err": 10.0,
+    "face_locked": true
+   },
+   {
+    "face_dx": 0,
+    "face_dy": -1,
+    "face_err": 13.0,
+    "face_locked": true
+   }
+  ]
+ }
+}

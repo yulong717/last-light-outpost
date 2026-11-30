@@ -1,0 +1,49 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "fps": 12,
+ "loop": false,
+ "_source": "art/ai/out/pilot/akai_death.png",
+ "_readable": {
+  "colours": 9,
+  "face": [
+   {
+    "face_dx": 0,
+    "face_dy": 0,
+    "face_err": 0.0,
+    "face_locked": true
+   },
+   {
+    "face_dx": -1,
+    "face_dy": 1,
+    "face_err": 24.7,
+    "face_locked": true
+   },
+   {
+    "face_dx": -3,
+    "face_dy": 3,
+    "face_err": 33.0,
+    "face_locked": true
+   },
+   {
+    "face_dx": -8,
+    "face_dy": 6,
+    "face_err": 85.9,
+    "face_locked": false
+   },
+   {
+    "face_dx": -8,
+    "face_dy": -6,
+    "face_err": 255.0,
+    "face_locked": false
+   },
+   {
+    "face_dx": -8,
+    "face_dy": -6,
+    "face_err": 255.0,
+    "face_locked": false
+   }
+  ]
+ }
+}

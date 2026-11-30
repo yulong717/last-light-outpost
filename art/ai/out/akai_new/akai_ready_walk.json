@@ -1,0 +1,74 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "fps": 8,
+ "loop": true,
+ "frames": [
+  {
+   "hand": [
+    43,
+    24
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43,
+    23
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43,
+    22
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43,
+    22
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43,
+    24
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43,
+    23
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43,
+    23
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43,
+    23
+   ],
+   "angle": 300,
+   "_manual": true
+  }
+ ],
+ "_report": "akai_ready_walk_report.json"
+}

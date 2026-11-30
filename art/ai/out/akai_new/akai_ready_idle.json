@@ -1,0 +1,42 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "fps": 6,
+ "loop": true,
+ "frames": [
+  {
+   "hand": [
+    42,
+    24
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    42,
+    23
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    42,
+    25
+   ],
+   "angle": 300,
+   "_manual": true
+  },
+  {
+   "hand": [
+    42,
+    26
+   ],
+   "angle": 300,
+   "_manual": true
+  }
+ ],
+ "_report": "akai_ready_idle_report.json"
+}
