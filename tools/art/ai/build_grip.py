@@ -13,9 +13,9 @@ three H3 videos (stand->raise, raise->end, end->stand), picked by silhouette pro
 Hands are empty fists (the weapon is drawn by the game from `hand` and `angle`).
 
 hand  = centre of the skin pixels that are not the face (the clenched fists; both fists together for swing).
-angle = direction the weapon would point from the hand: the ray from the shoulder through the hand (the weapon
-        continues the arm). Shoulder = the point just below the face blob, on the body's back side for a
-        backswing. 0 = right, clockwise positive (screen y down), in degrees 0-360.
+angle = direction the weapon would point from the hand: the forearm axis (elbow -> fist), i.e. the weapon
+        continues the forearm. Akai's sleeves are rolled up, so forearm + fist are the non-face skin pixels; PCA
+        gives the axis, the fist is the end farther from the torso. 0 = right, clockwise positive (y down).
 """
 from __future__ import annotations
 
@@ -168,19 +168,48 @@ def grip_info(img: Image.Image) -> dict:
     lab, n = ndimage.label(sk, structure=np.ones((3, 3)))
     if not n:
         return {"hand": None, "angle": None}
-    top = np.argwhere(sk)[0]
-    face = lab == lab[top[0], top[1]]
+    # face = the skin blob under the hair: columns of the top 7 rows of the silhouette (black hair), within the top
+    # 40% of the figure. (The topmost skin pixel is not always the face: in the raise pose the fists are higher.)
+    ys_, xs_ = np.where(op)
+    top_y = ys_.min()
+    hair = np.where(op[top_y:top_y + 7].any(0))[0]
+    lim = top_y + int((ys_.max() - top_y) * 0.4)
+    best, face = -1, np.zeros_like(sk)
+    for k in range(1, n + 1):
+        m = lab == k
+        yy, xx = np.where(m)
+        score = int(((xx >= hair.min()) & (xx <= hair.max()) & (yy <= lim)).sum())
+        if score > best:
+            best, face = score, m
     hands = sk & ~face
     if not hands.any():
         return {"hand": None, "angle": None}
-    hy, hx = np.where(hands)
-    hand = np.array([hx.mean(), hy.mean()])
-    fy, fx = np.where(face)
-    shoulder = np.array([fx.mean() - 2, fy.max() + 4.0])   # just below the face, slightly toward the back
-    v = hand - shoulder
+    # forearm axis: Akai's sleeves are rolled up, so the non-face skin is forearm + fist. PCA axis of that skin;
+    # the fist is the end of the axis farthest from the torso centre (shirt pixels); the weapon continues the
+    # forearm beyond the fist (elbow -> fist direction). hand = centre of the skin within 3 px of that end.
+    pts = np.argwhere(hands)[:, ::-1].astype(float)
+    shirt = np.zeros(op.shape, bool)
+    for y, x in zip(*np.where(op)):
+        c = a[y, x, :3].astype(int)
+        shirt[y, x] = c.min() > 150 and c.max() - c.min() < 30
+    sy, sx = np.where(shirt)
+    torso = np.array([sx.mean(), sy.mean()]) if len(sx) else pts.mean(0)
+    c0 = pts.mean(0)
+    if len(pts) >= 4:
+        ev, evec = np.linalg.eigh(np.cov((pts - c0).T))
+        axis = evec[:, 1]
+    else:
+        axis = (c0 - torso) / max(np.linalg.norm(c0 - torso), 1e-6)
+    proj = (pts - c0) @ axis
+    e1, e2 = c0 + axis * proj.max(), c0 + axis * proj.min()
+    fist_end, elbow_end = (e1, e2) if np.linalg.norm(e1 - torso) >= np.linalg.norm(e2 - torso) else (e2, e1)
+    near = pts[np.hypot(*(pts - fist_end).T) <= 3]
+    hand = near.mean(0) if len(near) else fist_end
+    v = fist_end - elbow_end
     ang = float(np.degrees(np.arctan2(v[1], v[0]))) % 360
     return {"hand": [int(round(hand[0])), int(round(hand[1]))], "angle": int(round(ang)),
-            "_shoulder": [round(float(shoulder[0]), 1), round(float(shoulder[1]), 1)]}
+            "_forearm": [[round(float(elbow_end[0]), 1), round(float(elbow_end[1]), 1)],
+                         [round(float(fist_end[0]), 1), round(float(fist_end[1]), 1)]]}
 
 
 def check_image(frames: list[Image.Image], infos: list[dict], path: Path, sc: int = 3, extra: int = 22):
@@ -229,10 +258,17 @@ def post(move: str):
     sheet.save(OUT / f"akai_grip_{move}_seeds_x3.png")
 
 
+# hand-annotated frames where the automatic forearm estimate is wrong (read off the 3x check image): in the
+# backswing the fists are above / behind the head and the forearm end nearer the torso was taken for the fist
+MANUAL = {"swing": {0: {"hand": [30, 26], "angle": 240}, 1: {"hand": [24, 12], "angle": 210}}}
+
+
 def pick(move: str, seed: int):
     d = RAW / f"grip_{move}_cand_s{seed}"
     frames = [Image.open(d / f"{i:02d}.png").convert("RGBA") for i in range(6)]
     infos = json.loads((d / "info.json").read_text(encoding="utf-8"))
+    for i, v in MANUAL.get(move, {}).items():
+        infos["frames"][i] = {**infos["frames"][i], **v, "_manual": True}
     st = Image.new("RGBA", (S * 6, S), (0, 0, 0, 0))
     for i, f in enumerate(frames):
         st.paste(f, (S * i, 0))
@@ -244,6 +280,7 @@ def pick(move: str, seed: int):
                      "hand": "centre pixel of the fist(s) that would hold the weapon",
                      "angle": "weapon direction from the hand, 0 = right, clockwise positive (screen y down), "
                               "estimated from the shoulder -> hand ray",
+                     "manual_frames": sorted(MANUAL.get(move, {})),
                      "seed": seed, "keys": json.loads((RAW / f"grip_{move}_keys.json").read_text()),
                      "video_frames": infos.get("video_frames")}}
     (OUT / f"akai_grip_{move}.json").write_text(json.dumps(js, indent=1), encoding="utf-8")

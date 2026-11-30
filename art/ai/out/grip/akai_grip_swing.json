@@ -1,0 +1,75 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "frames": [
+  {
+   "hand": [
+    30,
+    26
+   ],
+   "angle": 240
+  },
+  {
+   "hand": [
+    24,
+    12
+   ],
+   "angle": 210
+  },
+  {
+   "hand": [
+    43,
+    35
+   ],
+   "angle": 15
+  },
+  {
+   "hand": [
+    42,
+    38
+   ],
+   "angle": 27
+  },
+  {
+   "hand": [
+    45,
+    38
+   ],
+   "angle": 26
+  },
+  {
+   "hand": [
+    42,
+    40
+   ],
+   "angle": 16
+  }
+ ],
+ "_notes": {
+  "frames": "0-1 wind-up (1 = raise key), 2 hit, 3 end key, 4-5 recover",
+  "hand": "centre pixel of the fist(s) that would hold the weapon",
+  "angle": "weapon direction from the hand, 0 = right, clockwise positive (screen y down), estimated from the shoulder -> hand ray",
+  "manual_frames": [
+   0,
+   1
+  ],
+  "seed": 4,
+  "keys": {
+   "raise": 1,
+   "end": 2
+  },
+  "video_frames": {
+   "windup": [
+    18
+   ],
+   "strike": [
+    9
+   ],
+   "recover": [
+    1,
+    12
+   ]
+  }
+ }
+}
