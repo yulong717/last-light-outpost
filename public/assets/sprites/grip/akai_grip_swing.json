@@ -1,0 +1,11 @@
+{
+ "frameWidth": 64, "frameHeight": 64, "footRow": 62,
+ "frames": [
+  {"hand": [30, 26], "angle": 240},
+  {"hand": [24, 12], "angle": 210},
+  {"hand": [43, 35], "angle": 15},
+  {"hand": [42, 38], "angle": 45},
+  {"hand": [45, 38], "angle": 60},
+  {"hand": [42, 40], "angle": 70}
+ ]
+}
