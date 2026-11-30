@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { PAD, weaponArt, type PartName, type WeaponArtInfo } from '../art/WeaponArt';
 import { getFirearm, getMelee, type FirearmDef } from '../data/weapons';
+import { rotFrame, rotatedWeapon, type GripAnchor } from '../art/MeleeGrip';
 import { Fx } from '../fx/Fx';
 
 /** 手臂與手的顏色（主角固定；隊員依外觀換色） */
@@ -22,6 +23,8 @@ export interface RigPose {
   /** 走路上下顛簸（像素） */
   bob: number;
   depth: number;
+  /** 前肩離腳底多高（像素，預設 35；新風格阿凱 44） */
+  shoulder?: number;
   /** 體型縮放（隊員有高矮胖瘦） */
   scale?: number;
 }
@@ -204,6 +207,32 @@ export class WeaponRig {
   /** 角色影格自己畫了手與武器（AI 揮擊影格）時，WeaponRig 整個不畫 */
   bodyDrawsArms = false;
 
+  /** 新風格握姿：角色影格只畫空手，這裡給手的位置與角度，WeaponRig 把近戰武器疊上去 */
+  grip: GripAnchor | null = null;
+  private gripImg?: Phaser.GameObjects.Image;
+
+  private drawGripWeapon(id: string, g: GripAnchor, depth: number): void {
+    this.meleeImg?.setVisible(false);
+    const rw = rotatedWeapon(this.scene, id);
+    if (!rw) {
+      this.gripImg?.setVisible(false);
+      return;
+    }
+    if (!this.gripImg || this.gripImg.texture.key !== rw.key) {
+      this.gripImg?.destroy();
+      this.gripImg = this.scene.add.image(0, 0, rw.key, 0);
+    }
+    // 面向左：用面向右的角度挑格，再整張左右翻（握把在格子正中央，翻轉不會移位）
+    this.gripImg
+      .setVisible(true)
+      .setFrame(rotFrame(g.angle))
+      .setOrigin(0.5, 0.5)
+      .setFlipX(g.facing < 0)
+      .setPosition(Math.round(g.x), Math.round(g.y))
+      .setScale(g.scale)
+      .setDepth(depth + 0.004);
+  }
+
   // ── 每幀 ─────────────────────────────────────────────
 
   update(dt: number, pose: RigPose): void {
@@ -219,15 +248,24 @@ export class WeaponRig {
 
     const b = this.back;
     const f = this.front;
+    if (!(this.bodyDrawsArms && this.melee && this.grip)) this.gripImg?.setVisible(false);
     b.clear().setDepth(pose.depth + 0.001);
     f.clear().setDepth(pose.depth + 0.006);
 
     // 肩膀：前肩（扳機手）、後肩（護木手）
     const sx = pose.footX + 3 * flip * s;
-    const sy = pose.footY - 35 * s - pose.bob;
+    const lift = pose.shoulder ?? 35;
+    const sy = pose.footY - lift * s - pose.bob;
     const s2x = pose.footX - 1 * flip * s;
-    const s2y = pose.footY - 34 * s - pose.bob;
+    const s2y = pose.footY - (lift - 1) * s - pose.bob;
 
+    if (this.bodyDrawsArms && this.melee && this.grip) {
+      this.parts.forEach((p) => p.setVisible(false));
+      this.held.setVisible(false);
+      this.flashImg.setVisible(false);
+      this.drawGripWeapon(this.melee.id, this.grip, pose.depth);
+      return;
+    }
     if (this.bodyDrawsArms) {
       this.meleeImg?.setVisible(false);
       this.parts.forEach((p) => p.setVisible(false));
@@ -558,6 +596,7 @@ export class WeaponRig {
   destroy(): void {
     this.parts.forEach((p) => p.destroy());
     this.meleeImg?.destroy();
+    this.gripImg?.destroy();
     this.held.destroy();
     this.flashImg.destroy();
     this.back.destroy();
