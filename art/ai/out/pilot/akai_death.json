@@ -1,7 +1,7 @@
 {
  "frameWidth": 64,
  "frameHeight": 64,
- "frames": 8,
+ "frames": 6,
  "fps": 10,
  "loop": false
 }

@@ -3,5 +3,62 @@
  "frameHeight": 64,
  "frames": 6,
  "fps": 12,
- "loop": false
+ "loop": false,
+ "grips": [
+  {
+   "frame": 0,
+   "hand": [
+    29,
+    33
+   ],
+   "stick_angle_deg": 220.0,
+   "stick_length_px": 26.9
+  },
+  {
+   "frame": 1,
+   "hand": [
+    25,
+    21
+   ],
+   "stick_angle_deg": 225.0,
+   "stick_length_px": 15.6
+  },
+  {
+   "frame": 2,
+   "hand": [
+    22,
+    19
+   ],
+   "stick_angle_deg": 225.0,
+   "stick_length_px": 11.3
+  },
+  {
+   "frame": 3,
+   "hand": [
+    45,
+    38
+   ],
+   "stick_angle_deg": 60.0,
+   "stick_length_px": 20.6
+  },
+  {
+   "frame": 4,
+   "hand": [
+    45,
+    37
+   ],
+   "stick_angle_deg": 35.0,
+   "stick_length_px": 12.8
+  },
+  {
+   "frame": 5,
+   "hand": [
+    45,
+    37
+   ],
+   "stick_angle_deg": 35.0,
+   "stick_length_px": 12.8
+  }
+ ],
+ "grips_note": "hand = centre of the skin pixels that are not the face; stick_angle_deg: 0 = right, clockwise positive (screen y down); null = no stick found in that frame"
 }

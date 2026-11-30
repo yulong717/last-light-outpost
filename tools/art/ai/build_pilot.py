@@ -47,6 +47,9 @@ CHARS = {
              "cells": ["run", "hit", "down", "pole"], "dark": (70, 0.28)},
     "zombie": {"stand": "image_20261130_002722.jpg", "sheet": "image_20261130_002809.jpg",
                "cells": ["walk", "hit", "down", "pole"], "dark": (60, 0.40)},
+    # round "pilot fix": Meta AI redesign with three separated colour areas (pale grey-green skin, off-white shirt,
+    # blue jeans, brown shoes, dark hair); stand only, poses come from H3
+    "zombie2": {"stand": "batch3/zombie_main_v2.jpg", "sheet": None, "cells": [], "dark": (60, 0.40)},
 }
 REGION_COLOUR = {"skin": (70, 190, 80), "shirt": (240, 240, 240), "pants": (60, 110, 220), "outline": (0, 0, 0),
                  "other": (150, 150, 150)}
@@ -73,7 +76,7 @@ ACTIONS = {
                  "prompt": A_COMMON + "He has just been knocked back: starting bent backward with the head thrown back "
                  "and the arms flung out, he quickly regains his balance and returns to standing upright. The feet stay "
                  "on the ground line."},
-    "akai_death": {"char": "akai", "first": "stand", "last": "down", "n": 8, "kind": "death", "fps": 10, "loop": False,
+    "akai_death": {"char": "akai", "first": "stand", "last": "down", "n": 8, "trim_to": 6, "kind": "death", "fps": 10, "loop": False,
                    "prompt": A_COMMON + "He collapses: his knees give way, he staggers backward to the left and falls "
                    "onto his back, landing flat on the ground line with the head on the left and the feet on the "
                    "right, then lies still."},
@@ -85,6 +88,12 @@ ACTIONS = {
                     "prompt": Z_COMMON + "It shambles forward in place on a treadmill with a slow limping zombie walk: "
                     "hunched, head forward, both arms reaching forward and swaying, legs clearly alternating with equal "
                     "dragging steps, feet on the ground line. Two full steps at a constant pace. Seamless loop."},
+    "zombie2_walk": {"char": "zombie2", "first": "walkkey", "last": "walkkey", "n": 8, "kind": "loop", "fps": 8,
+                     "loop": True, "prompt": Z_COMMON.replace("grey-green rotting skin, torn dirty grey shirt, ripped blue "
+                     "jeans, brown shoes", "pale grey-green skin, dark messy hair, off-white torn t-shirt, blue denim "
+                     "jeans, dark brown shoes") + "It shambles forward in place on a treadmill with a slow limping zombie "
+                     "walk: hunched, head forward, both arms reaching forward and swaying, legs clearly alternating with "
+                     "equal dragging steps, feet on the ground line. Two full steps at a constant pace. Seamless loop."},
     "zombie_hit": {"char": "zombie", "first": "hit", "last": "walk", "n": 3, "kind": "hit", "fps": 12, "loop": False,
                    "prompt": Z_COMMON + "It has just been knocked back: starting bent backward with the head thrown back "
                    "and the arms flung out, it lurches forward again into its hunched walking stance with both arms "
@@ -103,7 +112,10 @@ def key(img: Image.Image) -> Image.Image:
     lab, n = ndimage.label(mag)
     border = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])) - {0}
     bg = np.isin(lab, list(border))
-    a[..., 3] = np.where(bg, 0, 255)
+    # enclosed magenta (the gap between an arm and the body) is not connected to the border; strong pure magenta
+    # anywhere is background too (the first pilot palette picked it up as a colour: ee07e7 next to the hands)
+    strong = (r > 190) & (b > 170) & (g < 80) & (np.abs(r - b) < 70)
+    a[..., 3] = np.where(bg | strong, 0, 255)
     out = despill(Image.fromarray(a.astype(np.uint8), "RGBA"))
     return z9.largest_blob(out)
 
@@ -147,6 +159,7 @@ def palette_from(img_small: Image.Image, k: int = 16) -> np.ndarray:
         m = km.labels_ == c
         cols.append(np.median(px[m], axis=0))
     cols = np.array(cols).round().astype(np.uint8)
+    cols = np.array([c for c in cols if not (int(c[0]) > int(c[1]) + 60 and int(c[2]) > int(c[1]) + 60)] or cols, np.uint8)
     outline = np.array([[18, 17, 16]], np.uint8)
     return np.concatenate([outline, cols])
 
@@ -211,16 +224,17 @@ def keys():
     for name, c in CHARS.items():
         DARK = c["dark"]   # Akai keeps 1 px eyes with 0.28; the zombie turned almost black at 0.28 -> 0.40
         stand = crop(key(Image.open(SRC / c["stand"])))
-        cells = cut_sheet(SRC / c["sheet"])
+        cells = cut_sheet(SRC / c["sheet"]) if c["sheet"] else []
         # sheet scale: the first cell (run / walk) is ~0.95 x the standing height. (The first try used the lying
         # figure's length = 0.97 x standing height; that made Akai's run 63 px, taller than his 60 px stand.)
-        sheet_px_per_body = cells[0].height / 0.95
+        sheet_px_per_body = cells[0].height / 0.95 if cells else 1
         figs = {"stand": (stand, BODY_H)}
         for nm, f in zip(c["cells"], cells):
             figs[nm] = (f, max(8, round(BODY_H * f.height / sheet_px_per_body)))
         # lying: the body length is ~0.95 x the standing height whatever the sheet scale says
-        dn = cells[c["cells"].index("down")]
-        figs["down"] = (dn, max(8, round(0.95 * BODY_H * dn.height / dn.width)))
+        if "down" in c["cells"]:
+            dn = cells[c["cells"].index("down")]
+            figs["down"] = (dn, max(8, round(0.95 * BODY_H * dn.height / dn.width)))
         # zombie stand / walk are hunched: their real heights stay relative to an upright 60 px body
         small_stand = to_canvas(stand, BODY_H)
         pal = palette_from(small_stand)
@@ -336,6 +350,53 @@ def downscale(frames: list[Path], ref_h: int, scale_ref: Path) -> list[Image.Ima
     return out
 
 
+def classify2(r: int, g: int, b: int) -> str:
+    """ZombieComposer HSV rule tuned for the new-style zombie (Meta AI redesign, batch3/zombie_main_v2).
+    Old rule: shirt s<0.07 & v>0.58 | skin hue 70-165 & s>=0.07. The new off-white shirt is warm grey with s 0.07-0.09
+    and its shadow is v~0.55, so the old rule sent it to 'other' / 'skin'. New skin is clearly more saturated
+    (s 0.18-0.21), so the split moves to s=0.12:
+      outline v<0.11 | shirt s<0.12 & v>0.45 | pants hue 165-230 & s>0.15 | skin hue 70-165 & s>=0.12 | other."""
+    import colorsys
+    h, s_, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    hd = h * 360
+    if v < 0.11:
+        return "outline"
+    if s_ < 0.12 and v > 0.45:
+        return "shirt"
+    if 165 <= hd <= 230 and s_ > 0.15:
+        return "pants"
+    if 70 <= hd <= 165 and s_ >= 0.12:
+        return "skin"
+    return "other"
+
+
+def quantize_regions2(img: Image.Image, pal: np.ndarray) -> Image.Image:
+    """Region-locked quantize (round 9 idea): each pixel's region from its own colour (classify2), then the nearest
+    palette colour of the same region, so regions never leak into each other; edge pixels = outline colour."""
+    a = np.array(img.convert("RGBA"))
+    op = a[..., 3] > 0
+    preg = {}
+    for c in pal:
+        preg.setdefault(classify2(*map(int, c)), []).append(c)
+    preg = {k: np.array(v, np.uint8) for k, v in preg.items()}
+    lab = srgb_to_oklab(a[..., :3].reshape(-1, 3)).reshape(a.shape[0], a.shape[1], 3)
+    out = a.copy()
+    regs = np.full(op.shape, "", dtype=object)
+    for y, x in zip(*np.where(op)):
+        regs[y, x] = classify2(*map(int, a[y, x, :3]))
+    for name in set(regs[op]):
+        pl = preg.get(name)
+        if pl is None:
+            pl = pal
+        m = op & (regs == name)
+        d = ((lab[m][:, None, :] - srgb_to_oklab(pl)[None]) ** 2).sum(-1)
+        out[m, :3] = pl[d.argmin(1)]
+    edge = op & (sum(shifted(~op, dy, dx, True) for dy, dx in N4) > 0)
+    out[edge, :3] = pal[0]
+    out[..., 3] = np.where(op, 255, 0)
+    return Image.fromarray(out, "RGBA")
+
+
 def regions_of_palette(pal: np.ndarray) -> dict:
     """Region per palette colour for the zombie mask (decided once per character, not per pixel)."""
     import colorsys
@@ -357,11 +418,14 @@ def regions_of_palette(pal: np.ndarray) -> dict:
     return out
 
 
-def mask_of(img: Image.Image, reg: dict) -> Image.Image:
+def mask_of(img: Image.Image, reg: dict | None) -> Image.Image:
+    """reg = palette-colour -> region dict, or None = per-pixel classify2 (the tuned ZombieComposer rule)."""
     a = np.array(img.convert("RGBA"))
     m = np.zeros_like(a)
     for y, x in zip(*np.where(a[..., 3] > 0)):
-        m[y, x, :3] = REGION_COLOUR[reg.get("%02x%02x%02x" % tuple(int(v) for v in a[y, x, :3]), "other")]
+        col = "%02x%02x%02x" % tuple(int(v) for v in a[y, x, :3])
+        r = classify2(*map(int, a[y, x, :3])) if reg is None else reg.get(col, "other")
+        m[y, x, :3] = REGION_COLOUR[r]
         m[y, x, 3] = 255
     return Image.fromarray(m, "RGBA")
 
@@ -389,9 +453,23 @@ def post(action: str):
         first_key = Image.open(RAW / f"{c}_{a['first']}.png")
         ys = np.where(np.array(first_key)[..., 3] > 0)[0]
         small = downscale([frames[i] for i in idx], int(ys.max() - ys.min() + 1), frames[0])
-        fin = [remove_islands(quantize(f, pal), 1)[0] for f in small]
+        qf = quantize_regions2 if c == "zombie2" else quantize
+        fin = [remove_islands(qf(f, pal), 1)[0] for f in small]
+        if a.get("trim_to"):
+            # death: drop the leading frames that barely move (same height and silhouette as the next one)
+            def hgt(f):
+                return int(np.ptp(np.where(np.array(f)[..., 3] > 0)[0]) + 1)
+            keep = list(range(len(fin)))
+            while len(keep) > a["trim_to"] and abs(hgt(fin[keep[0]]) - hgt(fin[keep[1]])) <= 1:
+                keep.pop(0)
+            keep = keep[-a["trim_to"]:]
+            fin = [fin[i] for i in keep]
+            idx = [idx[i] for i in keep]
+            info["trimmed_to"] = keep
         fd = d / "final"
-        fd.mkdir(exist_ok=True)
+        if fd.exists():
+            shutil.rmtree(fd)
+        fd.mkdir()
         for i, f in enumerate(fin):
             f.save(fd / f"{i:02d}.png")
         heights = [int(np.ptp(np.where(np.array(f)[..., 3] > 0)[0]) + 1) for f in fin]
@@ -406,9 +484,11 @@ def post(action: str):
         rows.append((d.name, fin, info))
         print(d.name, "picked", info["picked"], "h", heights, "feet", feet, "spread", info.get("out_spread"),
               "stray", info["stray"], flush=True)
-    n = a["n"]
+    n = max(len(r[1]) for r in rows)
     sc, cw = 3, S * 3
-    with_mask = c == "zombie"
+    with_mask = c.startswith("zombie")
+    if c == "zombie2":
+        reg = None
     rh = cw * (2 if with_mask else 1) + 18
     sheet = Image.new("RGB", (n * cw, len(rows) * rh), (20, 20, 20))
     dd = ImageDraw.Draw(sheet)
@@ -428,7 +508,7 @@ def pick_seed(action: str, seed: int):
     a = ACTIONS[action]
     c = a["char"]
     fd = RAW / f"{action}_s{seed}" / "final"
-    frames = [Image.open(fd / f"{i:02d}.png").convert("RGBA") for i in range(a["n"])]
+    frames = [Image.open(p).convert("RGBA") for p in sorted(fd.glob("[0-9][0-9].png"))]
     tmp = RAW / f"{action}_pick"
     if tmp.exists():
         shutil.rmtree(tmp)
@@ -438,9 +518,9 @@ def pick_seed(action: str, seed: int):
     subprocess.run([str(PY), "-I", str(ROOT / "tools/art/ai/build_sheet.py"), str(tmp), "--name", action, "--fps",
                     str(a["fps"]), *(["--loop"] if a["loop"] else []), "--foot-row", str(FOOT), "--out", str(OUT)],
                    check=True, cwd=ROOT)
-    if c == "zombie":
+    if c.startswith("zombie"):
         pal = np.load(RAW / f"{c}_palette.npy")
-        reg = regions_of_palette(pal)
+        reg = None if c == "zombie2" else regions_of_palette(pal)
         strip([mask_of(f, reg) for f in frames]).save(OUT / f"{action}_mask.png")
         (OUT / "zombie_regions.json").write_text(json.dumps(reg, indent=1), encoding="utf-8")
     summ = json.loads((RAW / f"{action}_summary.json").read_text(encoding="utf-8"))
@@ -481,6 +561,19 @@ STILLS = {
     "akai_chop_end": ("akai", "stand", "Redraw " + AKAI + " at the end of a one-handed downward chop to the right: the "
                       "right arm swung down and forward, the rusty machete low in front of his hips pointing forward and "
                       "down, the body leaning forward, weight on the front foot, the left arm pulled back. "),
+    "akai_hitA": ("akai", "stand", "Redraw " + AKAI + " at exactly the same position: his head has just snapped "
+                  "backward from a blow to the face, the chin up and the face turned up toward the upper right, the "
+                  "shoulders pushed back a little, both arms jerked slightly forward, the legs and feet stay exactly where "
+                  "they are. Only him, no attacker, no weapon, no effects. "),
+    "akai_hitB": ("akai", "stand", "Redraw " + AKAI + " at exactly the same position: he recoils from a heavy blow to the "
+                  "face, the whole upper body bent backward to the left with the chest pushed out, the head thrown back, "
+                  "both arms flung forward and up, the knees slightly bent, the feet stay exactly where they are. Only "
+                  "him, no attacker, no weapon, no effects. "),
+    "zombie2_walkkey": ("zombie2", "walk", "Redraw the zombie from <Picture 2> (pale grey-green skin, dark messy hair, "
+                        "off-white torn t-shirt, blue denim jeans, dark brown shoes) in exactly the pose, position and size of "
+                        "<Picture 1>: shambling to the right at the moment of the longest stride, hunched, head forward, both "
+                        "arms reaching forward, front heel on the ground, back foot's toes on the ground. Keep the three "
+                        "clearly separated colour areas and the light, readable face of <Picture 2>. "),
     "zombie_lunge": ("zombie", "stand", "Redraw " + ZOMB + " lunging to the right to grab and bite: both arms stretched "
                      "far forward, clawed hands open, mouth wide open, head thrust forward, the body leaning forward, the "
                      "feet planted. Nothing else in the picture, no victim. "),
@@ -563,8 +656,87 @@ def main():
         still_gen(a.args[0], a.seeds)
     elif a.cmd == "still-post":
         still_post(a.args[0])
+    elif a.cmd == "grips":
+        grip_points(a.args[0] if a.args else "akai_swing")
     elif a.cmd == "pick":
         pick_seed(a.args[0], int(a.args[1]))
+
+
+
+# ---------------------------------------------------------------- grip points (defined after main is parsed) (weapon overlay)
+
+def grip_points(action: str = "akai_swing"):
+    """Per frame: hand position (x, y) and stick angle, for drawing the weapon in the game instead of in the sprite.
+    Hands = skin-coloured pixels below the head (the face is the topmost skin blob). Stick = the most elongated
+    8-connected piece of mid-grey / light-grey pixels (PCA: length >= 10 px, length / width >= 4); angle in degrees,
+    0 = pointing right, positive = clockwise (screen y down). Frames with no elongated piece get angle null."""
+    import colorsys
+    from scipy import ndimage
+    pal = np.load(RAW / "akai_palette.npy")
+    lum = lambda c: 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]  # noqa: E731
+    skin = {tuple(int(v) for v in c) for c in pal
+            if 10 <= colorsys.rgb_to_hsv(*(c / 255))[0] * 360 <= 35 and colorsys.rgb_to_hsv(*(c / 255))[1] > 0.25}
+    greys = {tuple(int(v) for v in c) for c in pal if colorsys.rgb_to_hsv(*(c / 255))[1] < 0.12 and 110 < lum(c) < 200}
+    st = Image.open(OUT / f"{action}.png").convert("RGBA")
+    n = st.width // S
+    res, over = [], []
+    for i in range(n):
+        f = st.crop((S * i, 0, S * i + S, S))
+        a = np.array(f)
+        op = a[..., 3] > 0
+        cols = [[tuple(int(v) for v in a[y, x, :3]) for x in range(S)] for y in range(S)]
+        sk = np.array([[op[y, x] and cols[y][x] in skin for x in range(S)] for y in range(S)])
+        gr = np.array([[op[y, x] and cols[y][x] in greys for x in range(S)] for y in range(S)])
+        # face = skin blob containing the topmost skin pixel; hands = the remaining skin
+        lab, nl = ndimage.label(sk, structure=np.ones((3, 3)))
+        hands = sk.copy()
+        if nl:
+            top = np.argwhere(sk)[0]
+            hands &= lab != lab[top[0], top[1]]
+        hy, hx = np.where(hands)
+        hand = [int(round(hx.mean())), int(round(hy.mean()))] if len(hx) else None
+        # stick: thin protrusions (pixels removed by a 2-step 3x3 opening of the silhouette; the stick is 1-3 px wide
+        # and often drawn in outline colour) plus grey pixels. Angle = the ray from the hand that passes over the
+        # most candidate pixels (within 1 px, 3-34 px from the hand), tested every 5 degrees in both directions.
+        thin = op & ~ndimage.binary_opening(op, structure=np.ones((3, 3)), iterations=2)
+        cand = np.argwhere(thin)[:, ::-1].astype(float)   # grey alone also hit shirt folds (frames 1-2 pointed down)
+        best = None
+        if hand is not None and len(cand):
+            v = cand - np.array(hand, float)
+            for ang in range(0, 360, 5):
+                d = np.array([np.cos(np.radians(ang)), np.sin(np.radians(ang))])
+                along = v @ d
+                perp = np.abs(v @ np.array([-d[1], d[0]]))
+                on = (perp <= 1.0) & (along >= 3) & (along <= 34)
+                cnt = int(on.sum())
+                if cnt >= 6 and (best is None or cnt > best[0]):
+                    best = (cnt, float(ang), float(along[on].max()))
+        if best:
+            best = (best[2], best[1], np.array(hand, float) + best[2] / 2 * np.array([np.cos(np.radians(best[1])), np.sin(np.radians(best[1]))]))
+        res.append({"frame": i, "hand": hand, "stick_angle_deg": round(best[1], 1) if best else None,
+                    "stick_length_px": round(best[0], 1) if best else None})
+        # overlay for checking
+        t = tile(f, 6).convert("RGB")
+        dd = ImageDraw.Draw(t)
+        if hand:
+            dd.ellipse([hand[0] * 6 - 6, hand[1] * 6 - 6, hand[0] * 6 + 12, hand[1] * 6 + 12], outline=(0, 255, 255), width=2)
+        if best:
+            cx, cy = best[2]
+            rad = np.radians(best[1])
+            dx, dy = np.cos(rad) * best[0] / 2, np.sin(rad) * best[0] / 2
+            dd.line([((cx - dx) * 6 + 3, (cy - dy) * 6 + 3), ((cx + dx) * 6 + 3, (cy + dy) * 6 + 3)], fill=(255, 255, 0), width=2)
+        over.append(t)
+    js = OUT / f"{action}.json"
+    meta = json.loads(js.read_text(encoding="utf-8"))
+    meta["grips"] = res
+    meta["grips_note"] = ("hand = centre of the skin pixels that are not the face; stick_angle_deg: 0 = right, "
+                          "clockwise positive (screen y down); null = no stick found in that frame")
+    js.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    sheet = Image.new("RGB", (S * 6 * n, S * 6), (0, 0, 0))
+    for i, t in enumerate(over):
+        sheet.paste(t, (i * S * 6, 0))
+    sheet.save(OUT / f"{action}_grips_x6.png")
+    print(json.dumps(res))
 
 
 if __name__ == "__main__":
