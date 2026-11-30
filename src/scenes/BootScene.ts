@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GRIP_SHEETS, gripDataKey, gripKey } from '../art/MeleeGrip';
 import { createWeaponTextures, stripArms } from '../art/WeaponArt';
 import { PLACEHOLDER_COLORS } from '../config';
 import { ENEMIES } from '../data/enemies';
@@ -53,6 +54,13 @@ export class BootScene extends Phaser.Scene {
       for (const spec of steps) {
         const [st, h] = spec.split(':');
         this.load.spritesheet(`akai_ai_melee_${id}_${st}`, `assets/sprites/akai_ai_melee_${id}_${st}.png`, { frameWidth: 64, frameHeight: Number(h ?? 72) });
+      }
+    }
+    // 新風格近戰：空手握姿影格＋握把資料（src/art/MeleeGrip.ts），武器圖在遊戲裡疊上去
+    for (const { hero, archetypes } of GRIP_SHEETS) {
+      for (const a of archetypes) {
+        this.load.spritesheet(gripKey(hero, a), `assets/sprites/grip/${gripKey(hero, a)}.png`, { frameWidth: 64, frameHeight: 64 });
+        this.load.json(gripDataKey(hero, a), `assets/sprites/grip/${gripKey(hero, a)}.json`);
       }
     }
     this.load.spritesheet('player_reload', 'assets/sprites/player_reload.png', { frameWidth: 64, frameHeight: 64 });

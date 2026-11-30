@@ -5,6 +5,7 @@ import { Fx } from '../fx/Fx';
 import { GameEvents } from '../systems/GameEvents';
 import { GameState } from '../state/GameState';
 import { heroBodyTexture, heroBuild } from '../art/HeroArt';
+import { GRIP_OF, gripKey, gripSheet, type GripAnchor, type GripSheet } from '../art/MeleeGrip';
 
 export interface PlayerBounds {
   minX: number;
@@ -73,7 +74,27 @@ export class Player {
     return { hold: `_${weapon}`, step: (n, dash) => `akai_ai_melee_${weapon}_${dash ? 'dash' : n}` };
   }
 
+  /** 新風格握姿：這一格用哪張握姿表、第幾格（null = 沒在用） */
+  private gripUse: { key: string; frame: number; data: GripSheet } | null = null;
+  /** 握姿影格上「手」在世界座標的位置與武器角度，WeaponRig 把武器疊在這裡 */
+  grip: GripAnchor | null = null;
+  /** 握姿表用的角色名（阿凱 = akai） */
+  private readonly gripHero: string | null;
+
   setMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
+    // 新風格：有這把武器握法的空手握姿影格，就用它，武器由 WeaponRig 疊在手上
+    this.gripUse = null;
+    if (mp && mp.phase !== 'ready' && this.gripHero) {
+      const arch = GRIP_OF[mp.weapon ?? 'bat'];
+      const data = arch ? gripSheet(this.scene, this.gripHero, arch) : null;
+      if (arch && data) {
+        const k = Math.min(0.999, Math.max(0, mp.k));
+        const f = Math.min(data.frames.length - 1, MELEE_FRAMES.own(mp.phase, k, !!mp.contact));
+        this.gripUse = { key: gripKey(this.gripHero, arch), frame: f, data };
+        this.aiMeleeFrame = -1;
+        return true;
+      }
+    }
     const keys = Player.meleeKeys(mp?.weapon ?? 'bat');
     // 這把武器還沒有 AI 影格：交給 WeaponRig 用程式畫手和武器
     if (!this.aiAnim || !mp || !this.scene.textures.exists(`akai_ai_idle${keys.hold}`)) {
@@ -135,6 +156,7 @@ export class Player {
     const hero = GameState.data.hero ?? 'soldier';
     // 阿凱（student）改用 H3 生成的影格（64×64 腳底在第 61 列，64×72 在第 69 列）
     this.aiAnim = hero === 'student' && scene.anims.exists('akai_ai_walk');
+    this.gripHero = hero === 'student' ? 'akai' : null;
     const heroBody = this.aiAnim ? 'akai_ai_idle' : heroBodyTexture(scene, hero);
     this.build = heroBody && !this.aiAnim ? heroBuild(hero) : { w: 1, h: 1 };
     const body = heroBody !== null || scene.textures.exists('player_body');
@@ -334,7 +356,10 @@ export class Player {
   private sync(): void {
     const s = this.sprite;
     if (!this.alive) return;
-    if (this.aiAnim && this.aiMeleeFrame >= 0 && this.aiMeleeFrame < 99) {
+    if (this.gripUse) {
+      s.anims.stop();
+      s.setTexture(this.gripUse.key, this.gripUse.frame);
+    } else if (this.aiAnim && this.aiMeleeFrame >= 0 && this.aiMeleeFrame < 99) {
       s.anims.stop();
       s.setTexture(this.aiMeleeKey, this.aiMeleeFrame);
     } else if (this.aiAnim) {
@@ -344,7 +369,8 @@ export class Player {
     }
     // 64×64 影格腳底在第 61 列，持棒／揮擊的 64×72 影格腳底在第 69 列
     // 高舉武器的招用 64×80（腳底第 77 列）：一律是「從底部往上第 3 列」
-    if (this.aiAnim) s.setOrigin(0.5, s.height > 64 ? (s.height - 2) / s.height : 62 / 64);
+    if (this.gripUse) s.setOrigin(0.5, this.gripUse.data.footRow / this.gripUse.data.frameHeight);
+    else if (this.aiAnim) s.setOrigin(0.5, s.height > 64 ? (s.height - 2) / s.height : 62 / 64);
     // AI 影格本身有上下起伏，不再疊加程式顛簸
     const bob = this.walkPhase > 0 && !this.aiAnim ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
     s.x = this.footX - this.recoil * this.facing;
@@ -356,6 +382,19 @@ export class Player {
     // 待機呼吸（走路時停掉）＋ 受擊／轉身擠壓
     const breathe = this.walkPhase > 0 ? 0 : Math.sin(this.breath * (Math.PI / 0.9)) * 0.015 + 0.015;
     s.setScale(this.build.w * (1 + 0.16 * this.squashAmt), this.build.h * (1 + breathe - 0.12 * this.squashAmt));
+    this.grip = null;
+    if (this.gripUse) {
+      const d = this.gripUse.data;
+      const g = d.frames[this.gripUse.frame];
+      const fx = this.facing < 0 ? d.frameWidth - 1 - g.hand[0] : g.hand[0];
+      this.grip = {
+        x: s.x + (fx + 0.5 - d.frameWidth * s.originX) * s.scaleX,
+        y: s.y + (g.hand[1] + 0.5 - d.frameHeight * s.originY) * s.scaleY,
+        angle: g.angle,
+        facing: this.facing,
+        scale: s.scaleX,
+      };
+    }
     // 無敵時間內閃爍（每 60ms 換一次）
     s.setAlpha(this.hurtCooldown > 0 && Math.floor(this.hurtCooldown * 1000 / 60) % 2 === 0 ? 0.35 : 1);
   }
