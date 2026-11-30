@@ -51,6 +51,26 @@ MOVES = {
         "motion": "swings both clasped empty fists in a big two-handed strike from behind his right shoulder down and "
                   "forward to the lower right, like swinging an invisible baseball bat",
     },
+    "stab": {
+        "raise": ("akai", "stand", "Redraw " + bp.AKAI + " ready to stab: his front (right) hand is a clenched fist pulled "
+                  "back and held low at his right hip, elbow bent back, the other hand raised in front of his chest as a "
+                  "guard, knees slightly bent, weight on the back foot, facing right. " + EMPTY),
+        "end": ("akai", "stand", "Redraw " + bp.AKAI + " at the end of a straight forward stab to the right: his front "
+                "(right) arm fully extended straight forward at chest height with the hand a clenched fist, the other "
+                "hand held near his chest, the body leaning forward, weight on the front foot, facing right. " + EMPTY),
+        "motion": "thrusts his front clenched empty fist straight forward at chest height in a fast stabbing punch, "
+                  "like stabbing with an invisible knife",
+    },
+    "chop": {
+        "raise": ("akai", "stand", "Redraw " + bp.AKAI + " winding up a one-handed overhead chop: his right hand a "
+                  "clenched fist raised high above and behind his head on the right side, elbow up, the left arm forward "
+                  "for balance, the body leaning back slightly, weight on the back foot, facing right. " + EMPTY),
+        "end": ("akai", "stand", "Redraw " + bp.AKAI + " at the end of a one-handed downward chop to the right: his right "
+                "arm swung down and forward, the right hand a clenched fist low in front of his hips, the left arm "
+                "pulled back, the body leaning forward, weight on the front foot, facing right. " + EMPTY),
+        "motion": "chops his raised right clenched empty fist down and forward in a hard one-handed overhead strike, "
+                  "like chopping with an invisible machete",
+    },
 }
 VPROMPT = ("Pixel art game sprite animation of the young man from <Picture 1>: messy black hair, white shirt with rolled "
            "sleeves and dirt stains, dark jeans, grey sneakers; keep his colours, proportions and near-black outlines "
@@ -141,7 +161,8 @@ def build_candidate(move: str, s: int) -> tuple[list[Image.Image], dict]:
     picks["windup"] = [i0]
     fr0 = to64(f[i0], stand_h, f[0], pal)
     f = seg_frames["strike"]
-    i2 = progress_frames(f, [0.5])[0]
+    # chop: at progress 0.5 the fist is still above the head in every seed; the hit is later in the downswing
+    i2 = progress_frames(f, [0.6 if move == "chop" else 0.5])[0]
     picks["strike"] = [i2]
     fr2 = to64(f[i2], h_of(raise_k), f[0], pal)
     f = seg_frames["recover"]
@@ -262,7 +283,12 @@ def post(move: str):
 # backswing the fists are above / behind the head and the forearm end nearer the torso was taken for the fist
 MANUAL = {"swing": {0: {"hand": [30, 26], "angle": 240}, 1: {"hand": [24, 12], "angle": 210},
                     # swing end and recovery: weapon pointing further down as the arms come back (owner OK 2026-11-30)
-                    3: {"angle": 45}, 4: {"angle": 60}, 5: {"angle": 80}}}
+                    3: {"angle": 45}, 4: {"angle": 60}, 5: {"angle": 80}},
+          # stab: recovery frames point the blade down
+          "stab": {4: {"angle": 50}, 5: {"angle": 75}},
+          # chop: wind-up / hit / end / recovery set by eye on the 3x check image (the forearm axis misreads the
+          # raised arm and the arm crossing the body)
+          "chop": {0: {"angle": 260}, 2: {"angle": 40}, 3: {"angle": 55}, 4: {"angle": 65}, 5: {"angle": 80}}}
 
 
 def pick(move: str, seed: int):
