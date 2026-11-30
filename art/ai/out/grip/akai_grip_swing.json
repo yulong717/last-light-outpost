@@ -29,21 +29,21 @@
     42,
     38
    ],
-   "angle": 27
+   "angle": 45
   },
   {
    "hand": [
     45,
     38
    ],
-   "angle": 26
+   "angle": 60
   },
   {
    "hand": [
     42,
     40
    ],
-   "angle": 16
+   "angle": 80
   }
  ],
  "_notes": {
@@ -52,7 +52,10 @@
   "angle": "weapon direction from the hand, 0 = right, clockwise positive (screen y down), estimated from the shoulder -> hand ray",
   "manual_frames": [
    0,
-   1
+   1,
+   3,
+   4,
+   5
   ],
   "seed": 4,
   "keys": {

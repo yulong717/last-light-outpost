@@ -260,7 +260,9 @@ def post(move: str):
 
 # hand-annotated frames where the automatic forearm estimate is wrong (read off the 3x check image): in the
 # backswing the fists are above / behind the head and the forearm end nearer the torso was taken for the fist
-MANUAL = {"swing": {0: {"hand": [30, 26], "angle": 240}, 1: {"hand": [24, 12], "angle": 210}}}
+MANUAL = {"swing": {0: {"hand": [30, 26], "angle": 240}, 1: {"hand": [24, 12], "angle": 210},
+                    # swing end and recovery: weapon pointing further down as the arms come back (owner OK 2026-11-30)
+                    3: {"angle": 45}, 4: {"angle": 60}, 5: {"angle": 80}}}
 
 
 def pick(move: str, seed: int):
