@@ -11,6 +11,16 @@ import { createFxTextures } from '../fx/FxTextures';
 import { createPropTextures } from '../art/PropArt';
 import { createHeroTextures } from '../art/HeroArt';
 
+/** 新風格阿凱的影格表：'grip' 表示有同名 .json 握把資料 */
+const AKAI_NEW_SHEETS: [string, 'grip' | ''][] = [
+  ['akai_ready_idle', 'grip'],
+  ['akai_ready_walk', 'grip'],
+  ['akai_walk', ''],
+  ['akai_run', ''],
+  ['akai_hit', ''],
+  ['akai_death', ''],
+];
+
 /**
  * 載入資源。目前沒有美術素材，所以用程式產生「色塊佔位圖」。
  * 之後把真正的像素圖放進 public/assets/，在 preload() 用同一個 key 載入，
@@ -63,6 +73,12 @@ export class BootScene extends Phaser.Scene {
         this.load.json(gripDataKey(hero, a), `assets/sprites/grip/${gripKey(hero, a)}.json`);
       }
     }
+    // 新風格阿凱（art/ai/out/akai_new）：近戰備戰待機 4、走路 8（空拳＋握把資料，武器由 WeaponRig 疊上）；
+    // 一般走路 8、跑步 8、受擊 3、倒地 6。拿槍用的無手臂身體直接取代 akai_ai_idle／akai_ai_walk。
+    for (const [k, n] of AKAI_NEW_SHEETS) {
+      this.load.spritesheet(k, `assets/sprites/akai/${k}.png`, { frameWidth: 64, frameHeight: 64 });
+      if (n === 'grip') this.load.json(`${k}_data`, `assets/sprites/akai/${k}.json`);
+    }
     this.load.spritesheet('player_reload', 'assets/sprites/player_reload.png', { frameWidth: 64, frameHeight: 64 });
     // 霧屍底圖：一般霧屍 64×64、巨屍 72×72（H3 生成的 26 格，見 ZOMBIE_BASES）；跑屍是舊的 15 格
     for (const key of ZOMBIE_SHEETS) {
@@ -107,6 +123,12 @@ export class BootScene extends Phaser.Scene {
     // 三位主角各自的形象（src/art/HeroArt.ts）
     createHeroTextures(this);
     if (this.textures.exists('akai_ai_idle') && this.textures.get('akai_ai_idle').frameTotal > 2) {
+      const rates: Record<string, [number, number]> = { akai_ready_idle: [6, -1], akai_ready_walk: [10, -1], akai_walk: [10, -1], akai_run: [14, -1], akai_hit: [12, 0], akai_death: [10, 0] };
+      for (const [k] of AKAI_NEW_SHEETS) {
+        if (!this.textures.exists(k)) continue;
+        const [rate, repeat] = rates[k] ?? [10, -1];
+        this.anims.create({ key: k, frames: this.anims.generateFrameNumbers(k, {}), frameRate: rate, repeat });
+      }
       this.anims.create({ key: 'akai_ai_idle', frames: this.anims.generateFrameNumbers('akai_ai_idle', { start: 0, end: 3 }), frameRate: 6, repeat: -1 });
       this.anims.create({ key: 'akai_ai_walk', frames: this.anims.generateFrameNumbers('akai_ai_walk', { start: 0, end: 7 }), frameRate: 10, repeat: -1 });
       this.anims.create({ key: 'akai_ai_idle_bat', frames: this.anims.generateFrameNumbers('akai_ai_idle_bat', { start: 0, end: 3 }), frameRate: 6, repeat: -1 });

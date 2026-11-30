@@ -23,6 +23,8 @@ export interface RigPose {
   /** 走路上下顛簸（像素） */
   bob: number;
   depth: number;
+  /** 前肩離腳底多高（像素，預設 35；新風格阿凱 44） */
+  shoulder?: number;
   /** 體型縮放（隊員有高矮胖瘦） */
   scale?: number;
 }
@@ -252,9 +254,10 @@ export class WeaponRig {
 
     // 肩膀：前肩（扳機手）、後肩（護木手）
     const sx = pose.footX + 3 * flip * s;
-    const sy = pose.footY - 35 * s - pose.bob;
+    const lift = pose.shoulder ?? 35;
+    const sy = pose.footY - lift * s - pose.bob;
     const s2x = pose.footX - 1 * flip * s;
-    const s2y = pose.footY - 34 * s - pose.bob;
+    const s2y = pose.footY - (lift - 1) * s - pose.bob;
 
     if (this.bodyDrawsArms && this.melee && this.grip) {
       this.parts.forEach((p) => p.setVisible(false));

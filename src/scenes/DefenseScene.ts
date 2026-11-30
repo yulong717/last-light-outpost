@@ -362,7 +362,7 @@ export class DefenseScene extends Phaser.Scene {
       this.uiCam = addUiCamera(this);
     }
     this.fx.attachShadow(this.player.sprite, 22);
-    this.rig = new WeaponRig(this, heroRigColors(GameState.data.hero ?? 'soldier'));
+    this.rig = new WeaponRig(this, this.player.rigColors ?? heroRigColors(GameState.data.hero ?? 'soldier'));
     this.rig.setWeapon(GameState.data.armory.loadout[0] ?? 'm1911');
 
     this.screenFx = new ScreenFeedback(this);
@@ -1205,7 +1205,7 @@ export class DefenseScene extends Phaser.Scene {
     // 沒有槍（阿凱開局）就不畫槍，近戰武器照樣畫
     const armed = this.weapons ? !this.weapons.unarmed : GameState.data.armory.loadout.length > 0;
     this.rig.setVisible(p.alive && armed);
-    this.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, depth: p.sprite.depth });
+    this.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, depth: p.sprite.depth, shoulder: p.shoulderLift });
   }
 
   /** 換彈、上膛的動作跟著武器系統的事件走 */

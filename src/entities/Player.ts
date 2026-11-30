@@ -5,6 +5,7 @@ import { Fx } from '../fx/Fx';
 import { GameEvents } from '../systems/GameEvents';
 import { GameState } from '../state/GameState';
 import { heroBodyTexture, heroBuild } from '../art/HeroArt';
+import type { RigColors } from './WeaponRig';
 import { GRIP_OF, gripKey, gripSheet, type GripAnchor, type GripSheet } from '../art/MeleeGrip';
 
 export interface PlayerBounds {
@@ -80,6 +81,23 @@ export class Player {
   grip: GripAnchor | null = null;
   /** 握姿表用的角色名（阿凱 = akai） */
   private readonly gripHero: string | null;
+  /** 新風格阿凱（art/ai/out/akai_new）：備戰、受擊、倒地都有自己的影格 */
+  private readonly newLook: boolean;
+  /** 近戰備戰（沒在揮）：播哪一張備戰影格，武器照握把資料疊上 */
+  private gripReady: 'akai_ready_idle' | 'akai_ready_walk' | null = null;
+  /** 受擊影格剩下的秒數 */
+  private hitT = 0;
+  private static readonly HIT_TIME = 0.3;
+
+  /** 新風格阿凱的手臂顏色：捲起的白襯衫袖子＋前臂膚色（取自 akai_walk 的調色盤） */
+  get rigColors(): RigColors | undefined {
+    return this.newLook ? { sleeve: 0xb8baad, sleeveHi: 0xe2e4db, skin: 0xd69e82 } : undefined;
+  }
+
+  /** 前肩離腳底多高（WeaponRig 從這裡畫手臂）：新風格阿凱比舊圖高 */
+  get shoulderLift(): number {
+    return this.newLook ? 44 : 35;
+  }
 
   setMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
     const r = this.applyMeleePose(mp);
@@ -91,6 +109,14 @@ export class Player {
   private applyMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
     // 新風格：有這把武器握法的空手握姿影格，就用它，武器由 WeaponRig 疊在手上
     this.gripUse = null;
+    this.gripReady = null;
+    // 受擊影格：身體自己畫手，WeaponRig 這段時間不畫手和武器
+    if (this.hitT > 0 && this.newLook) return true;
+    if (mp && mp.phase === 'ready' && this.newLook) {
+      this.gripReady = this.walkPhase > 0 ? 'akai_ready_walk' : 'akai_ready_idle';
+      this.aiMeleeFrame = -1;
+      return true;
+    }
     if (mp && mp.phase !== 'ready' && this.gripHero) {
       const arch = GRIP_OF[mp.weapon ?? 'bat'];
       const data = arch ? gripSheet(this.scene, this.gripHero, arch) : null;
@@ -164,12 +190,13 @@ export class Player {
     // 阿凱（student）改用 H3 生成的影格（64×64 腳底在第 61 列，64×72 在第 69 列）
     this.aiAnim = hero === 'student' && scene.anims.exists('akai_ai_walk');
     this.gripHero = hero === 'student' ? 'akai' : null;
+    this.newLook = this.aiAnim && scene.anims.exists('akai_ready_idle') && scene.anims.exists('akai_hit');
     const heroBody = this.aiAnim ? 'akai_ai_idle' : heroBodyTexture(scene, hero);
     this.build = heroBody && !this.aiAnim ? heroBuild(hero) : { w: 1, h: 1 };
     const body = heroBody !== null || scene.textures.exists('player_body');
     this.sprite = scene.add.sprite(x, this.footY, heroBody ?? (body ? 'player_body' : 'player'), 0);
     // 影格腳底在 64 格中的第 63 列（AI 影格在第 61 列）
-    this.sprite.setOrigin(0.5, this.aiAnim ? 62 / 64 : body || scene.anims.exists('player_shoot') ? 63 / 64 : 1);
+    this.sprite.setOrigin(0.5, this.aiAnim ? 63 / 64 : body || scene.anims.exists('player_shoot') ? 63 / 64 : 1);
     if (this.aiAnim) this.sprite.play('akai_ai_idle');
     this.sync();
   }
@@ -193,7 +220,7 @@ export class Player {
   }
 
   get gunY(): number {
-    return this.footY - 40;
+    return this.footY - this.shoulderLift - 5;
   }
 
   /** 走路上下顛簸（像素），WeaponRig 跟著身體動 */
@@ -205,6 +232,7 @@ export class Player {
 
   update(dt: number, moveX: number, moveY: number, aimX: number, bounds: PlayerBounds): void {
     this.hurtCooldown = Math.max(0, this.hurtCooldown - dt);
+    this.hitT = Math.max(0, this.hitT - dt);
     this.recoil = Math.max(0, this.recoil - dt * 40);
     this.squashAmt = Math.max(0, this.squashAmt - dt * 9);
     if (!this.alive) return;
@@ -329,6 +357,7 @@ export class Player {
     const h = FEEL.hurt;
     this.hp = Math.max(this.minHp, this.hp - amount);
     this.hurtCooldown = h.iframes;
+    this.hitT = Player.HIT_TIME;
 
     // 往攻擊者反方向擊退（y 方向小一點）
     const dx = this.footX - fromX;
@@ -346,7 +375,14 @@ export class Player {
     if (!this.alive) {
       this.scene.tweens.killTweensOf(this.sprite);
       this.sprite.setAlpha(1);
-      this.scene.tweens.add({ targets: this.sprite, angle: -90 * this.facing, alpha: 0.4, duration: 400 });
+      if (this.newLook && this.scene.anims.exists('akai_death')) {
+        // 新風格阿凱：倒地影格（往後倒、平躺），不再整張轉 90 度
+        this.hitT = 0;
+        this.gripUse = null;
+        this.gripReady = null;
+        this.grip = null;
+        this.sprite.setOrigin(0.5, 63 / 64).setAngle(0).play('akai_death');
+      } else this.scene.tweens.add({ targets: this.sprite, angle: -90 * this.facing, alpha: 0.4, duration: 400 });
       GameEvents.of(this.scene).emit('player:death', { x: this.footX, y: this.footY });
     }
     return true;
@@ -363,9 +399,18 @@ export class Player {
   private sync(): void {
     const s = this.sprite;
     if (!this.alive) return;
-    if (this.gripUse) {
+    if (this.hitT > 0 && this.newLook) {
+      // 受擊 A／B／A：先縮一下、往後仰、再回來
+      const t = Player.HIT_TIME - this.hitT;
+      s.anims.stop();
+      s.setTexture('akai_hit', t < 0.07 ? 0 : t < 0.22 ? 1 : 2);
+    } else if (this.gripUse) {
       s.anims.stop();
       s.setTexture(this.gripUse.key, this.gripUse.frame);
+    } else if (this.gripReady) {
+      if (s.anims.currentAnim?.key !== this.gripReady || !s.anims.isPlaying) s.play(this.gripReady);
+      // 衝刺時步伐加快
+      s.anims.timeScale = this.dashing ? 1.6 : 1;
     } else if (this.aiAnim && this.aiMeleeFrame >= 0 && this.aiMeleeFrame < 99) {
       s.anims.stop();
       s.setTexture(this.aiMeleeKey, this.aiMeleeFrame);
@@ -376,8 +421,9 @@ export class Player {
     }
     // 64×64 影格腳底在第 61 列，持棒／揮擊的 64×72 影格腳底在第 69 列
     // 高舉武器的招用 64×80（腳底第 77 列）：一律是「從底部往上第 3 列」
-    if (this.gripUse) s.setOrigin(0.5, this.gripUse.data.footRow / this.gripUse.data.frameHeight);
-    else if (this.aiAnim) s.setOrigin(0.5, s.height > 64 ? (s.height - 2) / s.height : 62 / 64);
+    if (this.gripUse) s.setOrigin(0.5, (this.gripUse.data.footRow + 1) / this.gripUse.data.frameHeight);
+    else if (this.aiAnim) s.setOrigin(0.5, s.height > 64 ? (s.height - 2) / s.height : 63 / 64);
+    if (!this.gripReady) s.anims.timeScale = 1;
     // AI 影格本身有上下起伏，不再疊加程式顛簸
     const bob = this.walkPhase > 0 && !this.aiAnim ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
     s.x = this.footX - this.recoil * this.facing;
@@ -390,9 +436,15 @@ export class Player {
     const breathe = this.walkPhase > 0 ? 0 : Math.sin(this.breath * (Math.PI / 0.9)) * 0.015 + 0.015;
     s.setScale(this.build.w * (1 + 0.16 * this.squashAmt), this.build.h * (1 + breathe - 0.12 * this.squashAmt));
     this.grip = null;
-    if (this.gripUse) {
-      const d = this.gripUse.data;
-      const g = d.frames[this.gripUse.frame];
+    let gd: { data: GripSheet; frame: number } | null = this.gripUse;
+    if (!gd && this.gripReady) {
+      const data = this.scene.cache.json.get(`${this.gripReady}_data`) as GripSheet | undefined;
+      const idx = Math.max(0, (s.anims.currentFrame?.index ?? 1) - 1);
+      if (data?.frames?.length) gd = { data, frame: Math.min(idx, data.frames.length - 1) };
+    }
+    if (gd) {
+      const d = gd.data;
+      const g = d.frames[gd.frame];
       const fx = this.facing < 0 ? d.frameWidth - 1 - g.hand[0] : g.hand[0];
       this.grip = {
         x: s.x + (fx + 0.5 - d.frameWidth * s.originX) * s.scaleX,
