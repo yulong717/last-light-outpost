@@ -1,0 +1,35 @@
+{
+ "character": "brute2",
+ "profile": "zombie",
+ "canvas": [
+  72,
+  69,
+  66
+ ],
+ "out_dir": "art/ai/out/zombie_new",
+ "name": "zombie_brute_walk",
+ "frames": 8,
+ "kind": "loop",
+ "fps": 8,
+ "loop": true,
+ "expect_h": 66,
+ "key": {
+  "layout": "stride",
+  "seeds": [
+   1,
+   2,
+   3
+  ],
+  "prompt": "Redraw the zombie from <Picture 2> (a huge hulking brute zombie: pale grey-green skin, dark messy hair, off-white torn tank top, blue denim jeans, dark brown boots) in exactly the position and size of <Picture 1>: a huge heavy brute zombie lumbering to the right, captured at the moment the legs are widest apart, hunched, head forward, the big arms hanging forward, front heel on the ground, back foot's toes on the ground. The brute is huge and massive, far bulkier than a normal man: barrel chest, thick neck, enormous arms and fists, wide heavy legs. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray."
+ },
+ "video": {
+  "prompt": "The huge brute zombie lumbers forward on a treadmill, staying in place, hunched, long heavy steps with the legs swinging wide apart, the legs clearly alternating with equal steps, two full steps, the big arms swinging slightly, seamless loop: the last frame matches the first. Keep the grey-green skin, off-white shirt and blue jeans clearly separated. Flat colors.",
+  "length": 56,
+  "seeds": [
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}

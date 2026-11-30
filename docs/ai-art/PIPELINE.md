@@ -98,8 +98,10 @@ spec 格式見 `specs/README.md`，範例在 `specs/akai/`。新動作複製一�
   ```
   hand／angle 不變
 
-之後：
-1. 一般霧屍 26 格（新底圖，版型同 `zombie_basic_26`：0–3 walk、4–5 attack、6–14 death、15–17 hit、18 rise、19 fall、20 bounce、21 down、22–25 getup），用霧屍分區規則驗證。
+霧屍第 2 批（`art/ai/out/zombie_new/`）：`zombie_basic.png`（64）、`zombie_brute.png`（72×72、腳底 69），26 格＋`_mask.png`，specs 在 `specs/zombie/`，組表用 `tools/art/ai/build_zombie_new.py`（prep → spec → pick-down → spec → sheet）。
+
+之後（1 已完成）：
+1. ~~一般霧屍 26 格~~（新底圖，版型同 `zombie_basic_26`：0–3 walk、4–5 attack、6–14 death、15–17 hit、18 rise、19 fall、20 bounce、21 down、22–25 getup），用霧屍分區規則驗證。
 2. 跑屍、巨屍。
 3. 場景：天空、地面已做成無縫（`art/meta/raw/batch4/seamless/`），店面和物件縮成遊戲尺寸。
 

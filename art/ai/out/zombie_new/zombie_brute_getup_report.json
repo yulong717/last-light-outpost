@@ -1,0 +1,143 @@
+{
+ "spec": "C:/AI/last-light-outpost/specs/zombie/brute_getup.json",
+ "key": {
+  "given": "art/ai/raw/pilot/brute2_downpick.png"
+ },
+ "last_key": {
+  "given": "art/ai/raw/pilot/brute2_walk0.png"
+ },
+ "seeds": {
+  "1": {
+   "heights": [
+    37,
+    46,
+    60,
+    66
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 0,
+   "trail": 0.0,
+   "fails": [],
+   "total": 13.75,
+   "picked_frames": [
+    12,
+    17,
+    48,
+    50
+   ]
+  },
+  "2": {
+   "heights": [
+    40,
+    50,
+    60,
+    66
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 2,
+   "trail": 0.0,
+   "fails": [],
+   "total": 12.0,
+   "picked_frames": [
+    10,
+    20,
+    44,
+    48
+   ]
+  },
+  "3": {
+   "heights": [
+    38,
+    50,
+    64,
+    66
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 10,
+   "trail": 0.0,
+   "fails": [],
+   "total": 11.5,
+   "picked_frames": [
+    14,
+    26,
+    52,
+    54
+   ]
+  },
+  "4": {
+   "heights": [
+    37,
+    50,
+    55,
+    67
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 6,
+   "trail": 0.0,
+   "fails": [],
+   "total": 14.25,
+   "picked_frames": [
+    12,
+    34,
+    47,
+    50
+   ]
+  }
+ },
+ "picked": 3,
+ "needs_review": false,
+ "readable": [
+  {
+   "face_dx": -8,
+   "face_dy": -5,
+   "face_err": 255.0,
+   "face_locked": false
+  },
+  {
+   "face_dx": -7,
+   "face_dy": 6,
+   "face_err": 229.1,
+   "face_locked": false
+  },
+  {
+   "face_dx": -2,
+   "face_dy": 2,
+   "face_err": 43.2,
+   "face_locked": true
+  },
+  {
+   "face_dx": -1,
+   "face_dy": 0,
+   "face_err": 15.5,
+   "face_locked": true
+  }
+ ],
+ "colours": 10,
+ "region_px": {
+  "skin": 2840,
+  "shirt": 878,
+  "pants": 835,
+  "other": 374,
+  "outline": 2678
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "frameWidth": 72,
+ "frameHeight": 72,
+ "footRow": 69,
+ "fps": 8,
+ "loop": false,
+ "_report": "zombie_brute_poses_report.json"
+}

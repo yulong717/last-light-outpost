@@ -18,6 +18,9 @@ Spec (JSON, see specs/README.md):
               (reuse frames already generated, e.g. "an_walk")}
   stills      for kind "stills": list of {"layout": ..., "prompt": ...}; frame order = list order
   expect_h    expected figure height in px (default 60); out_dir (default art/ai/out/<character>_new)
+  canvas      [size, foot_row, body_h] (default [64, 62, 60]; brute [72, 69, 66]: H3 Image size*16, video size*8)
+  profile     readable clean-up profile: "akai" (default) or "zombie" (fixed 3-region palette + _mask.png)
+  face_ref    png (frame 0 of the walk) whose head is pasted into every frame; default = the action's frame 0
 
 Scores (lower = better; each seed gets a total and a pass/fail list), all from numbers, no image viewing:
   feet       every frame's lowest pixel on row 62
@@ -71,11 +74,48 @@ def light_count(path_or_img) -> int:
     return int((op & (a[..., :3].min(-1) > 215)).sum())
 
 
+def set_canvas(spec):
+    global S, FOOT
+    bp.set_canvas(*spec.get("canvas", [64, 62, 60]))
+    S, FOOT = bp.S, bp.FOOT
+
+
+def game_region(rgb) -> str:
+    """ZombieComposer.classify() (src/art/ZombieComposer.ts)."""
+    import colorsys
+    h, s, v = colorsys.rgb_to_hsv(*(int(c) / 255 for c in rgb))
+    hd = h * 360
+    if v < 0.11:
+        return "outline"
+    if s < 0.07 and v > 0.58:
+        return "shirt"
+    if 165 <= hd <= 230 and s > 0.15:
+        return "pants"
+    if 70 <= hd <= 165 and s >= 0.07:
+        return "skin"
+    return "other"
+
+
+def region_mask(img: Image.Image) -> tuple[Image.Image, dict]:
+    a = np.array(img.convert("RGBA"))
+    out = np.zeros_like(a)
+    cnt = {k: 0 for k in ("skin", "shirt", "pants", "other", "outline")}
+    cache = {}
+    for y, x in zip(*np.where(a[..., 3] > 0)):
+        c = tuple(int(v) for v in a[y, x, :3])
+        r = cache.setdefault(c, game_region(c))
+        cnt[r] += 1
+        out[y, x] = (*bp.REGION_COLOUR[r], 255)
+    return Image.fromarray(out, "RGBA"), cnt
+
+
 def still_key(name: str, k: dict, seeds, expect_h: int) -> tuple[Path, dict]:
     """H3 Image key pose: generate (skips existing), post, score, pick. Returns the picked 64px png + scores."""
     if "png" in k:
         return ROOT / k["png"], {"given": k["png"]}
     tag = f"ra_{name}"
+    if "expect_h" not in k:   # H3 keeps the layout's size: lying / airborne poses are scored against the layout
+        expect_h = hfeet(Image.open(RAW / f"{k.get('character', 'akai')}_{k['layout']}.png"))[0]
     bp.STILLS[tag] = (k.get("character", "akai"), k["layout"], k["prompt"])
     bp.still_gen(tag, seeds)
     bp.still_post(tag)
@@ -98,7 +138,7 @@ def key512(png: Path, out: Path) -> Path:
     im = Image.open(png).convert("RGBA")
     bg = Image.new("RGBA", (S, S), (255, 0, 255, 255))
     bg.alpha_composite(im)
-    bg.convert("RGB").resize((512, 512), Image.NEAREST).save(out)
+    bg.convert("RGB").resize((S * 8, S * 8), Image.NEAREST).save(out)
     return out
 
 
@@ -111,6 +151,8 @@ def gen_video(name: str, first: Path, last: Path, v: dict):
         print("video", name, s, z9.run([bp.PY, "-I", ROOT / "tools/art/ai/run_comfy.py", ROOT / "art/ai/workflows/h3_video_i2v.json",
                                          "--image", f"first={first}", "--image", f"last={last}",
                                          "--set", f"cond.length={v.get('length', 56)}", "--set", f"noise.noise_seed={s}",
+                                         *sum((["--set", f"{n}.{wh}={S * 8}"] for n in ("scale_first", "scale_last", "cond")
+                                               for wh in ("width", "height")), []),
                                          "--set", f"cond.prompt={VPROMPT_HEAD + v['prompt']}",
                                          "--set", f"save.filename_prefix=ai_art/pilot_ra_{name}_s{s}",
                                          "--out", d, "--tag", f"run_action {name} seed {s}"])[:60], flush=True)
@@ -236,6 +278,10 @@ def write_outputs(spec, frames, ann, report, out_dir: Path):
     for i, f in enumerate(frames):
         st.paste(f, (S * i, 0))
     st.save(out_dir / f"{name}.png")
+    if spec.get("profile") == "zombie":
+        mk, cnt = region_mask(st)
+        mk.save(out_dir / f"{name}_mask.png")
+        report["region_px"] = cnt
     meta = {"frameWidth": S, "frameHeight": S, "footRow": FOOT, "fps": spec.get("fps", 8), "loop": spec.get("loop", True)}
     if ann is not None:
         meta["frames"] = ann
@@ -257,7 +303,10 @@ def write_outputs(spec, frames, ann, report, out_dir: Path):
 
 def run(spec_path: Path, stage: str | None, key_seed: int | None, video_seed: int | None):
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    set_canvas(spec)
     name = spec["name"]
+    prof = spec.get("profile", "akai")
+    face_ref = Image.open(ROOT / spec["face_ref"]).convert("RGBA") if spec.get("face_ref") else None
     out_dir = ROOT / spec.get("out_dir", f"art/ai/out/{spec['character']}_new")
     pal = np.load(RAW / f"{spec['character']}_palette.npy")
     report = {"spec": str(spec_path).replace("\\", "/")}
@@ -265,13 +314,14 @@ def run(spec_path: Path, stage: str | None, key_seed: int | None, video_seed: in
     if spec["kind"] == "stills":
         frames, scores = [], []
         for i, st in enumerate(spec["stills"]):
-            sub = {"layout": st["layout"], "prompt": st["prompt"], "character": spec["character"]}
+            sub = {"layout": st["layout"], "prompt": st["prompt"], "character": spec["character"],
+                   **({"expect_h": st["expect_h"]} if "expect_h" in st else {})}
             png, sc = still_key(f"{name}_{i}", sub, st.get("seeds", [1, 2, 3, 4]), spec.get("expect_h", 60))
             frames.append(Image.open(png).convert("RGBA"))
             scores.append(sc)
         order = spec.get("order", list(range(len(frames))))
         frames = [frames[i] for i in order]
-        frames, finfo = ar.readable(frames, frames[0])
+        frames, finfo = ar.readable(frames, face_ref or frames[0], profile=prof)
         report.update(stills=scores, readable=finfo, colours=ar.n_colours(frames))
         ann = annotate(spec, frames)
         write_outputs(spec, frames, ann, report, out_dir)
@@ -310,7 +360,7 @@ def run(spec_path: Path, stage: str | None, key_seed: int | None, video_seed: in
         idx, info = pick_frames(spec, frames)
         small = bp.downscale([frames[i] for i in idx], kh, frames[0])
         fin = [bp.remove_islands(bp.quantize(f, pal), 1)[0] for f in small]
-        fin, finfo = ar.readable(fin, fin[0])
+        fin, finfo = ar.readable(fin, face_ref or fin[0], profile=prof)
         sc = score_seed(spec, [frames[i] for i in idx], fin, info, key_png)
         sc["picked_frames"] = [int(i) for i in idx]
         cand[s] = (fin, sc, finfo)

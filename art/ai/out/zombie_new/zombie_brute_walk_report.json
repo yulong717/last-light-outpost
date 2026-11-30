@@ -1,0 +1,284 @@
+{
+ "spec": "C:/AI/last-light-outpost/specs/zombie/brute_walk.json",
+ "key": {
+  "seeds": {
+   "1": {
+    "height": 66,
+    "feet": 69,
+    "stray": 66,
+    "score": 6
+   },
+   "2": {
+    "height": 66,
+    "feet": 69,
+    "stray": 59,
+    "score": 6
+   },
+   "3": {
+    "height": 66,
+    "feet": 69,
+    "stray": 79,
+    "score": 6
+   }
+  },
+  "picked": 1
+ },
+ "seeds": {
+  "1": {
+   "heights": [
+    64,
+    65,
+    65,
+    64,
+    65,
+    65,
+    66,
+    67
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 0,
+   "trail": 0.0,
+   "fails": [
+    "gait"
+   ],
+   "spread": [
+    65,
+    40,
+    19,
+    31,
+    43,
+    26,
+    16,
+    38
+   ],
+   "closure": 0.2869,
+   "total": 50.47,
+   "picked_frames": [
+    7,
+    14,
+    20,
+    23,
+    27,
+    32,
+    35,
+    41
+   ]
+  },
+  "2": {
+   "heights": [
+    66,
+    66,
+    67,
+    68,
+    66,
+    66,
+    65,
+    65
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 3,
+   "trail": 0.0,
+   "fails": [
+    "gait"
+   ],
+   "spread": [
+    27,
+    21,
+    17,
+    32,
+    43,
+    29,
+    18,
+    22
+   ],
+   "closure": 0.1168,
+   "total": 33.46,
+   "picked_frames": [
+    24,
+    30,
+    33,
+    40,
+    48,
+    10,
+    16,
+    19
+   ]
+  },
+  "3": {
+   "heights": [
+    65,
+    65,
+    65,
+    65,
+    67,
+    67,
+    66,
+    66
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 0,
+   "trail": 0.0,
+   "fails": [
+    "gait"
+   ],
+   "spread": [
+    28,
+    28,
+    30,
+    31,
+    31,
+    24,
+    18,
+    24
+   ],
+   "closure": 0.1935,
+   "total": 35.43,
+   "picked_frames": [
+    23,
+    23,
+    24,
+    25,
+    33,
+    36,
+    18,
+    21
+   ]
+  },
+  "4": {
+   "heights": [
+    66,
+    66,
+    67,
+    66,
+    66,
+    66,
+    67,
+    68
+   ],
+   "feet": [
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69,
+    69
+   ],
+   "stray": 2,
+   "trail": 0.0,
+   "fails": [
+    "gait"
+   ],
+   "spread": [
+    38,
+    28,
+    18,
+    24,
+    31,
+    22,
+    18,
+    28
+   ],
+   "closure": 0.3822,
+   "total": 36.61,
+   "picked_frames": [
+    3,
+    10,
+    16,
+    19,
+    23,
+    30,
+    34,
+    38
+   ]
+  }
+ },
+ "picked": 2,
+ "needs_review": true,
+ "readable": [
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 0.0,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": 0,
+   "face_err": 17.8,
+   "face_locked": true
+  },
+  {
+   "face_dx": 1,
+   "face_dy": 0,
+   "face_err": 32.8,
+   "face_locked": true
+  },
+  {
+   "face_dx": 2,
+   "face_dy": -2,
+   "face_err": 53.4,
+   "face_locked": false
+  },
+  {
+   "face_dx": 2,
+   "face_dy": 0,
+   "face_err": 58.3,
+   "face_locked": false
+  },
+  {
+   "face_dx": 1,
+   "face_dy": 0,
+   "face_err": 51.2,
+   "face_locked": false
+  },
+  {
+   "face_dx": 1,
+   "face_dy": 1,
+   "face_err": 26.3,
+   "face_locked": true
+  },
+  {
+   "face_dx": 0,
+   "face_dy": 1,
+   "face_err": 26.3,
+   "face_locked": true
+  }
+ ],
+ "colours": 11,
+ "region_px": {
+  "skin": 8473,
+  "shirt": 786,
+  "pants": 1656,
+  "other": 607,
+  "outline": 5976
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "fps": 8,
+ "loop": false,
+ "_report": "zombie_basic_getup_report.json"
+}

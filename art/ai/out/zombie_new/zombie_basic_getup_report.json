@@ -1,0 +1,143 @@
+{
+ "spec": "C:/AI/last-light-outpost/specs/zombie/basic_getup.json",
+ "key": {
+  "given": "art/ai/raw/pilot/zombie2_downpick.png"
+ },
+ "last_key": {
+  "given": "art/ai/raw/pilot/zombie2_walk0.png"
+ },
+ "seeds": {
+  "1": {
+   "heights": [
+    31,
+    43,
+    51,
+    57
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 0.0,
+   "fails": [],
+   "total": 14.5,
+   "picked_frames": [
+    14,
+    44,
+    52,
+    54
+   ]
+  },
+  "2": {
+   "heights": [
+    32,
+    43,
+    57,
+    57
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 0.0,
+   "fails": [],
+   "total": 12.75,
+   "picked_frames": [
+    16,
+    46,
+    54,
+    55
+   ]
+  },
+  "3": {
+   "heights": [
+    32,
+    47,
+    52,
+    57
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 0.0,
+   "fails": [],
+   "total": 13.0,
+   "picked_frames": [
+    13,
+    37,
+    50,
+    52
+   ]
+  },
+  "4": {
+   "heights": [
+    31,
+    42,
+    57,
+    57
+   ],
+   "feet": [
+    62,
+    62,
+    62,
+    62
+   ],
+   "stray": 0,
+   "trail": 0.0,
+   "fails": [],
+   "total": 13.25,
+   "picked_frames": [
+    18,
+    36,
+    54,
+    55
+   ]
+  }
+ },
+ "picked": 2,
+ "needs_review": false,
+ "readable": [
+  {
+   "face_dx": -8,
+   "face_dy": -6,
+   "face_err": 255.0,
+   "face_locked": false
+  },
+  {
+   "face_dx": 3,
+   "face_dy": 6,
+   "face_err": 178.6,
+   "face_locked": false
+  },
+  {
+   "face_dx": -1,
+   "face_dy": 0,
+   "face_err": 1.6,
+   "face_locked": true
+  },
+  {
+   "face_dx": -1,
+   "face_dy": 0,
+   "face_err": 1.4,
+   "face_locked": true
+  }
+ ],
+ "colours": 12,
+ "region_px": {
+  "skin": 568,
+  "shirt": 399,
+  "pants": 858,
+  "other": 242,
+  "outline": 1719
+ }
+}

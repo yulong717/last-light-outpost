@@ -1,0 +1,34 @@
+{
+ "character": "brute2",
+ "profile": "zombie",
+ "canvas": [
+  72,
+  69,
+  66
+ ],
+ "face_ref": "art/ai/raw/pilot/brute2_walk0.png",
+ "out_dir": "art/ai/out/zombie_new",
+ "name": "zombie_brute_getup",
+ "frames": 4,
+ "kind": "oneshot",
+ "pick_as": "getup",
+ "fps": 8,
+ "loop": false,
+ "key": {
+  "png": "art/ai/raw/pilot/brute2_downpick.png"
+ },
+ "last_key": {
+  "png": "art/ai/raw/pilot/brute2_walk0.png"
+ },
+ "video": {
+  "prompt": "The zombie lies flat on its back on the ground line, head on the left, feet on the right. It slowly comes back to life: it pushes its upper body up on its arms, sits up, pulls its legs in and gets onto one knee, then stands up into its hunched walking stance facing right. Slow, heavy, jerky zombie movement. Only the zombie, nothing else appears: no object, no motion trails. No effects, no blood. Flat colors.",
+  "length": 56,
+  "seeds": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ "expect_h": 66
+}

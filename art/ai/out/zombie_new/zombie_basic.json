@@ -1,0 +1,140 @@
+{
+ "frameWidth": 64,
+ "frameHeight": 64,
+ "footRow": 62,
+ "frames": 26,
+ "ranges": {
+  "walk": [
+   0,
+   3
+  ],
+  "attack": [
+   4,
+   5
+  ],
+  "death": [
+   6,
+   14
+  ],
+  "hit": [
+   15,
+   17
+  ],
+  "rise": [
+   18,
+   18
+  ],
+  "fall": [
+   19,
+   19
+  ],
+  "bounce": [
+   20,
+   20
+  ],
+  "down": [
+   21,
+   21
+  ],
+  "getup": [
+   22,
+   25
+  ]
+ },
+ "headTop": [
+  [
+   43,
+   6
+  ],
+  [
+   43,
+   4
+  ],
+  [
+   43,
+   6
+  ],
+  [
+   44,
+   4
+  ],
+  [
+   38,
+   4
+  ],
+  [
+   38,
+   4
+  ],
+  [
+   25,
+   0
+  ],
+  [
+   28,
+   0
+  ],
+  [
+   29,
+   0
+  ],
+  [
+   31,
+   3
+  ],
+  [
+   28,
+   7
+  ],
+  [
+   22,
+   18
+  ],
+  null,
+  null,
+  null,
+  [
+   38,
+   4
+  ],
+  [
+   38,
+   4
+  ],
+  [
+   38,
+   4
+  ],
+  [
+   38,
+   5
+  ],
+  [
+   22,
+   19
+  ],
+  null,
+  null,
+  null,
+  [
+   43,
+   20
+  ],
+  [
+   42,
+   6
+  ],
+  [
+   42,
+   6
+  ]
+ ],
+ "source": {
+  "walk": "art/ai/out/pilot/zombie2_walk.png frames 0,2,4,6",
+  "attack": "poses atkA, atkB",
+  "death": "zombie_basic_death.png",
+  "hit": "poses hitA, hitB, hitA",
+  "rise/fall/bounce/down": "poses",
+  "getup": "zombie_basic_getup.png"
+ }
+}

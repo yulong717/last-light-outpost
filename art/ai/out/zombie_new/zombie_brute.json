@@ -1,0 +1,143 @@
+{
+ "frameWidth": 72,
+ "frameHeight": 72,
+ "footRow": 69,
+ "frames": 26,
+ "ranges": {
+  "walk": [
+   0,
+   3
+  ],
+  "attack": [
+   4,
+   5
+  ],
+  "death": [
+   6,
+   14
+  ],
+  "hit": [
+   15,
+   17
+  ],
+  "rise": [
+   18,
+   18
+  ],
+  "fall": [
+   19,
+   19
+  ],
+  "bounce": [
+   20,
+   20
+  ],
+  "down": [
+   21,
+   21
+  ],
+  "getup": [
+   22,
+   25
+  ]
+ },
+ "headTop": [
+  [
+   36,
+   4
+  ],
+  [
+   38,
+   3
+  ],
+  [
+   38,
+   4
+  ],
+  [
+   41,
+   5
+  ],
+  [
+   29,
+   4
+  ],
+  [
+   28,
+   4
+  ],
+  [
+   44,
+   4
+  ],
+  [
+   44,
+   4
+  ],
+  [
+   38,
+   0
+  ],
+  [
+   36,
+   0
+  ],
+  [
+   36,
+   0
+  ],
+  [
+   34,
+   0
+  ],
+  [
+   45,
+   19
+  ],
+  null,
+  null,
+  [
+   39,
+   3
+  ],
+  [
+   14,
+   2
+  ],
+  [
+   39,
+   3
+  ],
+  [
+   42,
+   2
+  ],
+  [
+   23,
+   18
+  ],
+  null,
+  null,
+  null,
+  [
+   42,
+   20
+  ],
+  [
+   34,
+   6
+  ],
+  [
+   35,
+   4
+  ]
+ ],
+ "source": {
+  "walk": "zombie_brute_walk.png frames 0,2,4,6",
+  "attack": "poses atkA, atkB",
+  "death": "zombie_brute_death.png",
+  "hit": "poses hitA, hitB, hitA",
+  "rise/fall/bounce/down": "poses",
+  "getup": "zombie_brute_getup.png"
+ }
+}

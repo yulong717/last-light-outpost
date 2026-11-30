@@ -1,0 +1,90 @@
+{
+ "character": "zombie2",
+ "profile": "zombie",
+ "canvas": [
+  64,
+  62,
+  60
+ ],
+ "face_ref": "art/ai/raw/pilot/zombie2_walk0.png",
+ "out_dir": "art/ai/out/zombie_new",
+ "name": "zombie_basic_poses",
+ "frames": 8,
+ "kind": "stills",
+ "fps": 8,
+ "loop": false,
+ "stills": [
+  {
+   "layout": "walk0",
+   "prompt": "Redraw the zombie from <Picture 2> (pale grey-green skin, dark messy hair, off-white torn t-shirt, blue denim jeans, dark brown shoes) in exactly the position and size of <Picture 1>: rearing back to attack, the upper body pulled back a little, both arms raised forward at shoulder height with clawed hands open, mouth open, the feet planted on the ground line. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "layout": "walk0",
+   "prompt": "Redraw the zombie from <Picture 2> (pale grey-green skin, dark messy hair, off-white torn t-shirt, blue denim jeans, dark brown shoes) in exactly the position and size of <Picture 1>: lunging forward to the right to grab and bite, the body leaning far forward, both arms stretched straight forward with clawed hands grabbing at the air, head thrust forward with the mouth wide open, the feet planted. No victim. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "layout": "walk0",
+   "prompt": "Redraw the zombie from <Picture 2> (pale grey-green skin, dark messy hair, off-white torn t-shirt, blue denim jeans, dark brown shoes) in exactly the position and size of <Picture 1>: its head has just snapped backward from an invisible blow to the face, chin up, the shoulders pushed back a little, both arms jerked forward, the legs and feet stay exactly where they are. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "layout": "walk0",
+   "prompt": "Redraw the zombie from <Picture 2> (pale grey-green skin, dark messy hair, off-white torn t-shirt, blue denim jeans, dark brown shoes) in exactly the position and size of <Picture 1>: it recoils from a heavy invisible blow, the whole upper body bent backward to the left, the head thrown back, both arms flung forward and up, the knees slightly bent, the feet stay exactly where they are. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "layout": "rise",
+   "prompt": "Redraw the zombie from <Picture 2> (pale grey-green skin, dark messy hair, off-white torn t-shirt, blue denim jeans, dark brown shoes) in the pose of <Picture 1>: knocked off its feet by a heavy invisible blow from the right and flying up and backward to the left, the body tilted far back, both feet off the ground with the legs bent, arms flung up, head thrown back. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "layout": "fall",
+   "prompt": "Redraw the zombie from <Picture 2> (pale grey-green skin, dark messy hair, off-white torn t-shirt, blue denim jeans, dark brown shoes) in the pose of <Picture 1>: falling backward to the left in mid-air, the body almost horizontal, the head lower on the left, the legs up on the right, arms flailing. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "layout": "bounce",
+   "prompt": "Redraw the zombie from <Picture 2> (pale grey-green skin, dark messy hair, off-white torn t-shirt, blue denim jeans, dark brown shoes) in the pose of <Picture 1>: it has just slammed onto its back on the ground, lying on its back with the head on the left and the feet on the right, the legs and arms bouncing up off the ground. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  },
+  {
+   "layout": "down",
+   "prompt": "Redraw the zombie from <Picture 2> (pale grey-green skin, dark messy hair, off-white torn t-shirt, blue denim jeans, dark brown shoes) in the pose of <Picture 1>: lying completely still flat on its back on the ground, the head on the left, the feet on the right, the arms along its sides. Keep the three clearly separated colour areas (grey-green skin, off-white shirt, blue jeans) and the readable face of <Picture 2>. Only this one zombie, nothing else appears: no attacker, no weapon, no object, no motion trails, no effects, no blood spray.",
+   "seeds": [
+    1,
+    2,
+    3
+   ]
+  }
+ ]
+}

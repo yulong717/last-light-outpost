@@ -1,0 +1,34 @@
+{
+ "character": "brute2",
+ "profile": "zombie",
+ "canvas": [
+  72,
+  69,
+  66
+ ],
+ "face_ref": "art/ai/raw/pilot/brute2_walk0.png",
+ "out_dir": "art/ai/out/zombie_new",
+ "name": "zombie_brute_death",
+ "frames": 9,
+ "kind": "oneshot",
+ "pick_as": "death",
+ "fps": 10,
+ "loop": false,
+ "key": {
+  "png": "art/ai/raw/pilot/brute2_walk0.png"
+ },
+ "last_key": {
+  "png": "art/ai/raw/pilot/brute2_downpick.png"
+ },
+ "video": {
+  "prompt": "The huge brute zombie (massive, far bulkier than a normal man: barrel chest, thick neck, enormous arms, wide heavy legs; it stays exactly this huge and bulky in every frame) is killed by an invisible blow from the right (no weapon, no object, no person, only the zombie and the magenta background): its head snaps back, it staggers backward to the left, the knees buckle and it falls backward to the left, landing flat on its back on the ground line with the head on the left and the feet on the right, a small bounce, then it lies completely still. Keep the grey-green skin, off-white shirt and blue jeans clearly separated. No effects, no blood. Flat colors.",
+  "length": 56,
+  "seeds": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ "expect_h": 66
+}

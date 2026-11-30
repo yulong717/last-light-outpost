@@ -1,0 +1,59 @@
+{
+ "parts": {
+  "poses": {
+   "atkA": {
+    "picked": 1,
+    "score": 2
+   },
+   "atkB": {
+    "picked": 1,
+    "score": 2
+   },
+   "hitA": {
+    "picked": 1,
+    "score": 2
+   },
+   "hitB": {
+    "picked": 1,
+    "score": 2
+   },
+   "rise": {
+    "picked": 2,
+    "score": 0
+   },
+   "fall": {
+    "picked": 2,
+    "score": 0
+   },
+   "bounce": {
+    "picked": 2,
+    "score": 1
+   },
+   "down": {
+    "picked": 1,
+    "score": 0
+   }
+  },
+  "death": {
+   "seed": 2,
+   "total": 13.67,
+   "fails": [],
+   "needs_review": false
+  },
+  "getup": {
+   "seed": 2,
+   "total": 12.75,
+   "fails": [],
+   "needs_review": false
+  }
+ },
+ "region_px": {
+  "skin": 3307,
+  "shirt": 4131,
+  "pants": 4724,
+  "other": 1574,
+  "outline": 11687
+ },
+ "colours": 12,
+ "feet_not_on_foot_row": []
+}

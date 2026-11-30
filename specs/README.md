@@ -20,6 +20,9 @@
 | `video` | `{"prompt": "...", "length": 56, "seeds": [1,2,3,4], "dir_prefix": 選填，沿用已生成的影片}` |
 | `stills` | kind=stills 時：`[{"layout":..., "prompt":...}, ...]` |
 | `expect_h` | 預期身高（預設 60） |
+| `canvas` | `[尺寸, 腳底列, 身高]`，預設 `[64,62,60]`；巨屍 `[72,69,66]` |
+| `profile` | 好讀後處理：`akai`（預設）／`zombie`（三區固定調色盤，另出 `_mask.png`、報告附 `region_px`） |
+| `face_ref` | 頭部參考 png（整套共用 walk 第 0 格），預設＝本動作第 0 格 |
 | `out_dir` | 預設 `art/ai/out/<character>_new` |
 
 提示詞開頭會自動加上「角色與畫面規則」的共用段落，spec 裡只寫動作本身。共用段落：保持外觀、3/4 朝右、固定鏡頭、洋紅底、不要多餘物件、不要殘影。

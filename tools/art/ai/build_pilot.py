@@ -50,7 +50,30 @@ CHARS = {
     # round "pilot fix": Meta AI redesign with three separated colour areas (pale grey-green skin, off-white shirt,
     # blue jeans, brown shoes, dark hair); stand only, poses come from H3
     "zombie2": {"stand": "batch3/zombie_main_v2.jpg", "sheet": None, "cells": [], "dark": (60, 0.40)},
+    # batch 2 (zombie_new): the brute on a 72x72 canvas, foot row 69 (set_canvas(72, 69, 66))
+    "brute2": {"stand": "batch4/C3_brute.jpg", "sheet": None, "cells": [], "dark": (60, 0.40)},
 }
+
+
+def set_canvas(s: int = 64, foot: int = 62, body_h: int = 60):
+    """Frame size for everything in this module (and run_action): 64/62/60 (default) or 72/69/66 (brute).
+    H3 Image works at s*16, H3 video at s*8."""
+    global S, FOOT, BODY_H
+    S, FOOT, BODY_H = s, foot, body_h
+
+
+def keys_one(name: str):
+    """Stand layout + 16-colour palette for one character (keys() rebuilds all of them)."""
+    global DARK
+    c = CHARS[name]
+    DARK = c["dark"]
+    stand = crop(key(Image.open(SRC / c["stand"])))
+    q = to_canvas(stand, BODY_H)
+    pal = palette_from(q)
+    np.save(RAW / f"{name}_palette.npy", pal)
+    q, _ = remove_islands(quantize(q, pal), 1)
+    q.save(RAW / f"{name}_stand.png")
+    return q
 REGION_COLOUR = {"skin": (70, 190, 80), "shirt": (240, 240, 240), "pants": (60, 110, 220), "outline": (0, 0, 0),
                  "other": (150, 150, 150)}
 
@@ -205,8 +228,9 @@ def dark_preserving_resize(fig: Image.Image, size: tuple[int, int], dark_v: int 
 DARK = (70, 0.28)   # per character, set in keys(): (dark_v, frac) for dark_preserving_resize
 
 
-def to_canvas(fig: Image.Image, h: int, foot: int = FOOT, cx: float | None = None) -> Image.Image:
+def to_canvas(fig: Image.Image, h: int, foot: int | None = None, cx: float | None = None) -> Image.Image:
     """Box-downscale a cropped figure so its height is h, place it with the bottom on `foot`, centred."""
+    foot = FOOT if foot is None else foot
     s = h / fig.height
     w = max(1, round(fig.width * s))
     small = dark_preserving_resize(fig, (w, h), *DARK)
@@ -337,15 +361,15 @@ def downscale(frames: list[Path], ref_h: int, scale_ref: Path) -> list[Image.Ima
         yy, xx = np.where(a)
         band = a[yy.min() + int((yy.max() - yy.min()) * 0.35): yy.min() + int((yy.max() - yy.min()) * 0.6)]
         bx = np.where(band)[1]
-        cxs.append(float(np.median(bx)) if len(bx) else 256)
+        cxs.append(float(np.median(bx)) if len(bx) else S * 4)
     cx = float(np.median(cxs))
     out = []
     for k in keyed:
         a = np.array(k)[..., 3] > 0
         foot = int(np.where(a.any(1))[0].max()) + 1
         sc = k.resize((round(k.width * scale), round(k.height * scale)), Image.NEAREST)
-        big = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-        big.paste(sc, (round(256 - cx * scale), round((FOOT + 1) * 8 - foot * scale)), sc)
+        big = Image.new("RGBA", (S * 8, S * 8), (0, 0, 0, 0))
+        big.paste(sc, (round(S * 4 - cx * scale), round((FOOT + 1) * 8 - foot * scale)), sc)
         out.append(z9.largest_blob(k_centroid(big)))
     return out
 
@@ -588,22 +612,23 @@ def still_gen(name: str, seeds):
     k = Image.open(RAW / f"{c}_{lay}.png")
     bg = Image.new("RGBA", (S, S), (255, 0, 255, 255))
     bg.alpha_composite(k)
-    p1 = RAW / f"{c}_{lay}_1024.png"
-    bg.convert("RGB").resize((1024, 1024), Image.NEAREST).save(p1)
+    G = S * 16
+    p1 = RAW / f"{c}_{lay}_{G}.png"
+    bg.convert("RGB").resize((G, G), Image.NEAREST).save(p1)
     src = Image.open(SRC / CHARS[c]["stand"]).convert("RGB")
-    p2 = RAW / f"{c}_meta_1024.png"
+    p2 = RAW / f"{c}_meta_{G}.png"
     sq = Image.new("RGB", (max(src.size),) * 2, (255, 0, 255))
     sq.paste(src, ((sq.width - src.width) // 2, (sq.height - src.height) // 2))
-    sq.resize((1024, 1024), Image.LANCZOS).save(p2)
+    sq.resize((G, G), Image.LANCZOS).save(p2)
     for s in seeds:
         d = RAW / f"still_{name}_s{s}"
         if list(d.glob("pilot_*.png")):
             continue
         print(name, s, z9.run([PY, "-I", ROOT / "tools/art/ai/run_comfy.py", ROOT / "art/ai/workflows/h3_image_edit.json",
                                "--image", f"load1={p1}", "--image", f"load2={p2}",
-                               "--set", "scale1.width=1024", "--set", "scale1.height=1024",
-                               "--set", "scale2.width=1024", "--set", "scale2.height=1024",
-                               "--set", "cond.width=1024", "--set", "cond.height=1024",
+                               "--set", f"scale1.width={G}", "--set", f"scale1.height={G}",
+                               "--set", f"scale2.width={G}", "--set", f"scale2.height={G}",
+                               "--set", f"cond.width={G}", "--set", f"cond.height={G}",
                                "--set", f"sampler.seed={s}", "--set", f"cond.prompt={prompt + STILL_STYLE}",
                                "--set", f"save.filename_prefix=ai_art/pilot_still_{name}_s{s}",
                                "--out", d, "--tag", f"pilot still {name} seed {s}"])[:80], flush=True)

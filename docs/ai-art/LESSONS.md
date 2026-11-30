@@ -14,3 +14,7 @@
 - 2026-12-01｜備戰待機／一般走路｜影片已存在時 run_action 一次通過（ready_idle s1 0.62、walk s3 3.89），不用看圖。
 - 2026-12-01｜備戰走路｜4 個 seed 全部 gait 失敗：備戰姿勢下 H3 兩步一大一小（第 0／4 格差 7–10）。這是影片本身的問題，挑格救不回來；差 ≤8 就先收下，要修就在提示詞加「both steps exactly the same length」重生影片。
 - 2026-12-01｜remaster 批次｜run／hit／death／swing／stab／chop 一行指令各 1 秒、腳底全在 62；遊戲端手調角度先寫進暫存 grip json 再傳給 remaster，輸出 json 和檢查圖就會用調過的角度（記在 `_notes.game_tuned`）。
+- 2026-12-01｜霧屍分區｜遊戲 classify 的上衣門檻是 s<0.07（不是文件寫的 0.12）：舊調色盤的米白上衣會被算成 other。改用 `readable(profile="zombie")` 固定調色盤（皮膚／上衣／褲子各 3 階，全部落在遊戲規則內），髒污小塊併回衣服。
+- 2026-12-01｜霧屍 26 格｜姿勢類（撲咬、受擊、擊飛、落地、平躺）一律 stills（3 seed），死亡／爬起用影片、首尾 key 直接給 png（walk0、downpick）；一般霧屍一次全過，H3 Image 每張約 15 秒、影片約 35 秒。
+- 2026-12-01｜巨屍｜拿一般霧屍的姿勢當 layout，H3 會照 layout 的身材畫成普通人：layout 先放大 1.1 再 `fatten` 外擴 2–3 px，提示詞加「far bulkier than a normal man…」；死亡影片提示詞也要寫巨屍身材，否則中段變瘦。
+- 2026-12-01｜巨屍｜皮膚亮部 s 只有 0.05–0.1，要用色相（80–165）判成皮膚；死亡影片中段 H3 會把皮膚洗白（遮罩變上衣），4 個 seed 都一樣，且站→躺之間只有 1 格，先收下。走路 4 seed 步幅都小（gait 未過）。

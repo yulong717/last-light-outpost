@@ -56,6 +56,74 @@ def region(rgb, y, foot_band) -> str:
     return "dark"
 
 
+# ---- zombie profile (batch 2, zombie_new): every colour sits safely inside one ZombieComposer region
+# (outline v<0.11 | shirt s<0.07 & v>0.58 | pants hue 165-230 & s>0.15 | skin hue 70-165 & s>=0.07 | other)
+Z_PAL = {
+    "shirt": [(0x9c, 0x9b, 0x94), (0xbf, 0xbe, 0xb6), (0xe0, 0xdf, 0xd7)],
+    "pants": [(0x23, 0x3c, 0x4d), (0x37, 0x54, 0x63), (0x4d, 0x71, 0x86)],
+    "skin": [(0x56, 0x69, 0x4e), (0x7f, 0x93, 0x70), (0xa9, 0xba, 0x98)],
+    "dark": [(0x2c, 0x28, 0x24), (0x45, 0x3d, 0x35)],
+    "shoes": [(0x4a, 0x3a, 0x2c), (0x6e, 0x58, 0x42)],
+    "outline": [OUTLINE],
+}
+Z_CUTS = {"shirt": [0.65, 0.80], "pants": [0.34, 0.43], "skin": [0.50, 0.62], "dark": [0.20], "shoes": [0.36],
+          "outline": []}
+
+
+def region_zombie(rgb, y, foot_band) -> str:
+    r, g, b = [int(v) for v in rgb]
+    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    hd = h * 360
+    if v < 0.12:
+        return "outline"
+    if 165 <= hd <= 245 and s >= 0.15:
+        return "pants"
+    # pale skin highlights (the brute) have s ~0.05-0.1 but a clearly green hue; the off-white shirt is yellowish (<75)
+    if v >= 0.30 and ((80 <= hd < 165 and s >= 0.05) or (60 <= hd < 80 and s >= 0.12)):
+        return "skin"
+    if y >= foot_band and 10 <= hd <= 50 and s >= 0.2:
+        return "shoes"
+    if s < 0.15 and v >= 0.45:
+        return "shirt"
+    if v < 0.35 and b > r + 4:
+        return "pants"
+    return "dark"
+
+
+PROFILES = {"akai": (dict(PAL), dict(CUTS), region, True), "zombie": (Z_PAL, Z_CUTS, region_zombie, False)}
+FLATTEN_HANDS = True
+
+
+def use_profile(name: str):
+    global PAL, CUTS, region, FLATTEN_HANDS
+    PAL, CUTS, region, FLATTEN_HANDS = PROFILES[name]
+
+
+def absorb_specks(op, reg, lev, max_px: int = 4):
+    """Dirt on the clothes: a small piece (<= max_px) of another region that is mostly surrounded by shirt or pants
+    joins that region (eyes / mouth sit in skin and are kept)."""
+    from scipy import ndimage
+    H, W = op.shape
+    for r in ("dark", "skin", "shoes", "shirt", "pants"):
+        lab, n = ndimage.label(op & (reg == r), structure=np.ones((3, 3)))
+        for k in range(1, n + 1):
+            m = lab == k
+            # skin-green dirt on the jeans and pale highlights in the skin come in bigger blobs; hands in front of
+            # the jeans are bigger still (>= 8 px), so skin -> pants stays small
+            lim = {"skin": 6, "shirt": 10, "shoes": 6}.get(r, max_px)
+            if m.sum() > lim:
+                continue
+            ring = ndimage.binary_dilation(m, np.ones((3, 3))) & ~m & op
+            rr = [reg[y, x] for y, x in zip(*np.where(ring)) if reg[y, x] != "outline"]
+            for cl in ("shirt", "pants") + (("skin",) if r != "dark" else ()):   # eyes / mouth stay dark
+                if cl != r and rr and rr.count(cl) / len(rr) >= 0.7:
+                    nb = [lev[y, x] for y, x in zip(*np.where(ring)) if reg[y, x] == cl]
+                    reg[m] = cl
+                    lev[m] = max(set(nb), key=nb.count)
+                    break
+    return reg, lev
+
+
 def level(rgb, reg) -> int:
     v = max(rgb) / 255
     return int(sum(v > c for c in CUTS[reg]))
@@ -121,13 +189,16 @@ def track(frame_a, hm, ref_a, rx=8, ry=6):
     return best
 
 
-def readable(frames: list[Image.Image], face_ref: Image.Image | None, face_err: float = 45.0):
+def readable(frames: list[Image.Image], face_ref: Image.Image | None, face_err: float = 45.0, profile: str = "akai"):
     """Returns (frames, info list)."""
+    use_profile(profile)
     out_frames, infos = [], []
     ref = None
     if face_ref is not None:
         r = face_ref.convert("RGBA")
         ra, rop, rreg, rlev = classify(r)
+        if not FLATTEN_HANDS:
+            rreg, rlev = absorb_specks(rop, rreg, rlev)
         rlev = despeckle(rop, rreg, rlev)
         r_clean = Image.fromarray(render(ra, rop, rreg, rlev), "RGBA")
         hm, ref_a = head_of(r_clean)
@@ -138,6 +209,8 @@ def readable(frames: list[Image.Image], face_ref: Image.Image | None, face_err: 
             out_frames.append(f)
             infos.append({})
             continue
+        if not FLATTEN_HANDS:
+            reg, lev = absorb_specks(op, reg, lev)
         lev = despeckle(op, reg, lev)
         b = render(a, op, reg, lev)
         info = {}
@@ -166,6 +239,8 @@ def readable(frames: list[Image.Image], face_ref: Image.Image | None, face_err: 
                 top = np.argwhere(skin)[0]
                 face_mask = lab == lab[top[0], top[1]]
         hands = skin & ~face_mask
+        if not FLATTEN_HANDS:   # zombie: bare arms keep their shading, only 1-px skin pieces go
+            hands &= np.zeros_like(hands)
         lab, n = ndimage.label(hands, structure=np.ones((3, 3)))
         for k in range(1, n + 1):
             m = lab == k
