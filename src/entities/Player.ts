@@ -82,6 +82,13 @@ export class Player {
   private readonly gripHero: string | null;
 
   setMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
+    const r = this.applyMeleePose(mp);
+    // 立刻換上這一格（player.update 在這之前已經 sync 過，不重畫會慢一格）
+    this.sync();
+    return r;
+  }
+
+  private applyMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
     // 新風格：有這把武器握法的空手握姿影格，就用它，武器由 WeaponRig 疊在手上
     this.gripUse = null;
     if (mp && mp.phase !== 'ready' && this.gripHero) {

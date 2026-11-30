@@ -26,7 +26,7 @@ export const GRIP_OF: Record<string, GripArchetype> = {
 };
 
 /** 有握姿影格的角色（BootScene 依這張表載入；空的就全部走舊流程） */
-export const GRIP_SHEETS: { hero: string; archetypes: GripArchetype[] }[] = [{ hero: 'akai', archetypes: ['swing'] }];
+export const GRIP_SHEETS: { hero: string; archetypes: GripArchetype[] }[] = [{ hero: 'akai', archetypes: ['swing', 'stab', 'chop'] }];
 
 export interface GripFrame {
   hand: [number, number];
