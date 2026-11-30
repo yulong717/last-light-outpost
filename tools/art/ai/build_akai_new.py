@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parents[1]))
+import akai_readable as ar  # noqa: E402
 import build_pilot as bp  # noqa: E402
 import build_zombie10 as z10  # noqa: E402
 import build_zombie9 as z9  # noqa: E402
@@ -201,9 +202,11 @@ def write_strip(frames, name):
 def out(name: str, seed: int, fps: int = 8, kind: str = "plain"):
     fd = RAW / f"an_{name}_s{seed}" / "final"
     frames = [Image.open(p).convert("RGBA") for p in sorted(fd.glob("[0-9][0-9].png"))]
+    frames, finfo = ar.readable(frames, frames[0])
     write_strip(frames, name)
     meta = {"frameWidth": S, "frameHeight": S, "footRow": FOOT, "fps": fps, "loop": True,
-            "_source": {"seed": seed, "key": json.loads((RAW / f"an_{name}_key.json").read_text())}}
+            "_source": {"seed": seed, "key": json.loads((RAW / f"an_{name}_key.json").read_text())},
+            "_readable": {"colours": ar.n_colours(frames), "face": finfo}}
     if kind == "noarms":
         sh = [shoulder_of(f) for f in frames]
         meta["frames"] = [{"shoulder": s} for s in sh]
@@ -223,6 +226,30 @@ def out(name: str, seed: int, fps: int = 8, kind: str = "plain"):
     print("out", name, seed, meta.get("frames"))
 
 
+def remaster(src: Path, name: str, fps: int, loop: bool, n: int | None = None, grip_json: Path | None = None):
+    """Existing strip (pilot / grip) -> readable clean-up -> art/ai/out/akai_new/<name>.*; grip hand/angle kept."""
+    st = Image.open(src).convert("RGBA")
+    k = st.width // S if n is None else n
+    frames = [st.crop((S * i, 0, S * i + S, S)) for i in range(k)]
+    frames, finfo = ar.readable(frames, frames[0])
+    write_strip(frames, name)
+    meta = {"frameWidth": S, "frameHeight": S, "footRow": FOOT, "fps": fps, "loop": loop,
+            "_source": str(src.relative_to(ROOT)).replace("\\", "/"),
+            "_readable": {"colours": ar.n_colours(frames), "face": finfo}}
+    if grip_json is not None:
+        g = json.loads(grip_json.read_text(encoding="utf-8"))
+        meta["frames"] = g["frames"]
+        meta["_notes"] = g.get("_notes")
+        import build_grip as bg
+        bg.check_image(frames, [{"hand": f["hand"], "angle": f["angle"]} for f in g["frames"]],
+                       OUT / f"{name}_check_x3.png")
+    else:
+        check(frames, [""] * len(frames), OUT / f"{name}_check_x3.png", lambda dr, s_, sc: None)
+    (OUT / f"{name}.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
+    gif(frames, OUT / f"{name}.gif", int(1000 / fps))
+    print("remaster", name, ar.n_colours(frames))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd")
@@ -238,6 +265,8 @@ def main():
         video(x[0], x[1], int(x[2]), a.seeds)
     elif a.cmd == "video-post":
         video_post(x[0])
+    elif a.cmd == "remaster":
+        remaster(ROOT / x[0], x[1], int(x[2]), x[3] == "loop", grip_json=(ROOT / x[4]) if len(x) > 4 else None)
     elif a.cmd == "out":
         out(x[0], int(x[1]), int(x[2]) if len(x) > 2 else 8, x[3] if len(x) > 3 else "plain")
 
