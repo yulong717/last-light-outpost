@@ -10,6 +10,7 @@ import { ZOMBIE_SHEETS } from '../art/sprites';
 import { createFxTextures } from '../fx/FxTextures';
 import { createPropTextures } from '../art/PropArt';
 import { createHeroTextures } from '../art/HeroArt';
+import { facModuleFiles } from '../scenery/FacadeModules';
 
 /** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
 const NEW_PROPS: [string, number, number][] = [
@@ -21,6 +22,10 @@ const NEW_PROPS: [string, number, number][] = [
 ];
 /** 新風格街道背景（art/ai/out/batch04/scenery），key = scenery_<name>；SceneryBuilder 有圖就用圖 */
 const SCENERY_IMAGES = ['sky_night', 'far_city', 'mid_street', 'ground_street', ...[1, 2, 3, 4, 5, 6].map((i) => `shopfront_${i}`)];
+/** 新風格背景第 2 批（art/ai/out/bg02）：其他遠景、中景、地面、各據點建築模組（見 FacadeModules.ts） */
+const SCENERY_IMAGES_2: string[] = ['far_hills', 'far_industrial', 'mid_suburb', 'ground_dirt', 'ground_concrete', 'ground_court', 'ground_asphalt', ...facModuleFiles()];
+/** 新風格在地化路障（28×56、3 格）：載入後 createBarricadeStyles 就不再畫那幾種 */
+const NEW_BARRICADES = ['bins', 'shelves', 'desks', 'tires', 'crates', 'scaffold', 'furniture'];
 /** 街道招牌底板樣式 */
 const SIGN_STYLES = ['box', 'tin', 'faded', 'cracked', 'wood'];
 /** 新風格近戰武器圖 */
@@ -100,6 +105,8 @@ export class BootScene extends Phaser.Scene {
     for (const [id, w, h] of NEW_PROPS) this.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
     this.load.spritesheet('barricade', 'assets/sprites/props/barricade.png', { frameWidth: 28, frameHeight: 56 });
     for (const n of SCENERY_IMAGES) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
+    for (const n of SCENERY_IMAGES_2) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
+    for (const st of NEW_BARRICADES) this.load.spritesheet(`barricade_${st}`, `assets/sprites/props/barricade_${st}.png`, { frameWidth: 28, frameHeight: 56 });
     // 街道招牌模組（tools/art/ai/build_signs.py）：每張 2×2 格（上排框、下排灰階面；左亮／右熄燈或破損）
     for (const st of SIGN_STYLES) for (const w of [112, 140, 176]) this.load.spritesheet(`sign_${st}_${w}`, `assets/sprites/scenery/signs/sign_${st}_${w}.png`, { frameWidth: w, frameHeight: 24 });
     for (const st of ['box', 'tin', 'cracked']) for (const [w, h] of [[18, 64], [22, 88]]) this.load.spritesheet(`vsign_${st}_${w}`, `assets/sprites/scenery/signs/vsign_${st}_${w}.png`, { frameWidth: w, frameHeight: h });
