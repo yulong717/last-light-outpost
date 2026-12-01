@@ -169,6 +169,12 @@ export function createWeaponTextures(scene: Phaser.Scene): void {
   flash('flash_wide', 10, 6, 5);
 }
 
+/** 換掉某把武器的握把點（新風格武器圖的握把位置和像素圖不同）；要在 createWeaponTextures 之前呼叫 */
+export function setWeaponGrip(id: string, grip: [number, number]): void {
+  const map = WEAPON_MAPS[id];
+  if (map) WEAPON_MAPS[id] = { ...map, grip };
+}
+
 export function weaponArt(id: string): WeaponArtInfo | undefined {
   return info.get(id);
 }
