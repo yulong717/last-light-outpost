@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager, type AudioSettings } from '../audio/AudioManager';
 import { pixelText } from '../utils/text';
+import { ControlSettings } from '../state/ControlSettings';
 import { GameState } from '../state/GameState';
 import type { PrologueData } from './PrologueScene';
 import { ensureMenuBackdrop } from '../art/IllustrationArt';
@@ -110,6 +111,19 @@ export class MenuScene extends Phaser.Scene {
       };
       btn(x + 48, '◀', -0.1);
       btn(x + 92, '▶', 0.1);
+    });
+
+    // 手機自動瞄準：點畫面就鎖定最近的霧屍，按住拖曳改手動（只影響觸控）
+    const y = 344;
+    pixelText(this, x, y, '自動瞄準', 8, '#9aa3ad').setOrigin(0, 0.5);
+    const val = pixelText(this, x + 70, y, '', 8).setOrigin(0.5);
+    const refresh = () => val.setText(ControlSettings.prefs.autoAim ? '開' : '關').setColor(ControlSettings.prefs.autoAim ? '#9ad17a' : '#ffffff');
+    refresh();
+    val.setInteractive(new Phaser.Geom.Rectangle(-40, -8, val.width + 80, val.height + 16), Phaser.Geom.Rectangle.Contains);
+    val.on('pointerdown', () => {
+      ControlSettings.toggleAutoAim();
+      refresh();
+      AudioManager.ui('tap');
     });
   }
 }

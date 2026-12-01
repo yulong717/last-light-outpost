@@ -24,7 +24,7 @@ import { AimReadout } from '../ui/AimReadout';
 import { HeroStatus } from '../ui/HeroStatus';
 import { createAtmosphere } from '../fx/Atmosphere';
 import { Fx } from '../fx/Fx';
-import { touchMeleeAimX, InputManager, holdAction, queueAction, registerUIRect } from '../input/InputManager';
+import { InputManager, holdAction, queueAction, registerUIRect } from '../input/InputManager';
 import { GameState } from '../state/GameState';
 import { GameEvents } from '../systems/GameEvents';
 import { HeroSystem, heroTouch } from '../systems/HeroSystem';
@@ -35,10 +35,12 @@ import { prewarmLooks, spawnEnemy } from '../systems/ZombieFactory';
 import { PROFESSIONS } from '../data/zombies';
 import { Rng, randomSeed } from '../utils/rng';
 import { pixelText } from '../utils/text';
+import { ensureUiTextures, iconKey, type IconName } from '../ui/theme';
 import { propKey } from '../art/PropArt';
 import { PROP_TUNING } from '../data/scenery';
 import { describeLoot, mergeLoot } from '../explore/Expedition';
 import { PropSystem, type Interaction } from '../scenery/PropSystem';
+import { TouchAim } from '../input/TouchAim';
 import { fieldScenery } from '../scenery/locations';
 import type { PlacedProp, SceneryResult } from '../scenery/SceneryBuilder';
 import type { PrologueStage, StageHint } from '../data/prologue';
@@ -131,7 +133,12 @@ export class ExploreFieldScene extends Phaser.Scene {
   private scenery!: SceneryResult;
   private props!: PropSystem;
   private interaction: Interaction | null = null;
-  private interactHint!: Phaser.GameObjects.Text;
+  /** 靠近可互動的東西時浮在它上方的圖示；點圖示或點那個東西本身就互動（電腦也能按 F） */
+  private interactBtn!: Phaser.GameObjects.Container;
+  private interactIcon!: Phaser.GameObjects.Image;
+  private interactLabel!: Phaser.GameObjects.Text;
+  /** 蓋在道具本體上的點擊範圍 */
+  private interactZone!: Phaser.GameObjects.Zone;
   private hiddenHint!: Phaser.GameObjects.Text;
   private onDone!: (r: FieldResult) => void;
   private exp!: Expedition;
@@ -144,6 +151,7 @@ export class ExploreFieldScene extends Phaser.Scene {
   /** 主角手上的武器（和夜晚一樣會換彈、拉栓、揮砍） */
   private rig!: WeaponRig;
   private input2!: InputManager;
+  private touchAim!: TouchAim;
   private fx!: Fx;
   private camFeel!: CameraFeel;
   private crosshair!: Crosshair;
@@ -251,6 +259,7 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.heroSys = new HeroSystem(this, this.player, this.melee, () => this.zombies);
     this.heroSys.onKill = () => this.kills++;
     this.input2 = new InputManager(this, { x: this.player.footX + 200, y: this.player.footY - 30 });
+    this.touchAim = new TouchAim();
     this.crosshair = new Crosshair(this);
     this.scope = new ScopeView(this, this.weapons);
     this.bolts = new BoltPickups(this, this.weapons, armory.ammo, () => this.player.footY - this.rig.muzzle.y, clampLaneY);
@@ -863,7 +872,7 @@ export class ExploreFieldScene extends Phaser.Scene {
     // 操作說明：開場看幾秒就淡出，不一直壓在地面上
     const helpText = fix(pixelText(this, GAME_WIDTH / 2, GAME_HEIGHT - 14, help, 7, '#90a4ae').setOrigin(0.5).setStroke('#000000', 3));
     this.tweens.add({ targets: helpText, alpha: 0, delay: 8000, duration: 800 });
-    this.interactHint = pixelText(this, 0, 0, '', 8, '#90caf9').setOrigin(0.5).setDepth(70).setStroke('#000000', 3).setVisible(false);
+    this.buildInteractButton();
     this.hiddenHint = pixelText(this, 0, 0, '', 7, '#9ad17a').setOrigin(0.5).setDepth(70).setStroke('#000000', 3).setVisible(false);
     this.takedownHint = pixelText(this, 0, 0, touch ? '近戰：暗殺' : 'E 暗殺', 8, '#c8e6c9').setOrigin(0.5).setDepth(70).setStroke('#000000', 3).setVisible(false);
     this.tweens.add({ targets: this.takedownHint, alpha: 0.5, duration: 400, yoyo: true, repeat: -1 });
@@ -877,9 +886,59 @@ export class ExploreFieldScene extends Phaser.Scene {
       }, () => holdAction('melee', false));
       if (!this.spec.meleeOnly) this.stanceLabel = this.touchButton(GAME_WIDTH - 76, GAME_HEIGHT - 114, '持刀', () => queueAction('stance'));
       this.touchButton(GAME_WIDTH - 76, GAME_HEIGHT - 76, '醫療', () => this.medkit());
-      this.touchButton(GAME_WIDTH - 38, GAME_HEIGHT - 114, '互動', () => this.interact());
       if (GameState.data.hero === 'soldier') this.touchButton(GAME_WIDTH - 114, GAME_HEIGHT - 76, '擊倒', () => (heroTouch.skill = true));
     }
+  }
+
+  /**
+   * 互動圖示：靠近電箱、門、車時浮在它頭上，點圖示或點那個東西本身就互動，不用另外找互動鍵。
+   * 點到的不會被當成開火（stopPropagation 擋掉場景的 pointerdown）。
+   */
+  private buildInteractButton(): void {
+    ensureUiTextures(this);
+    const ring = this.add.circle(0, 0, 10, 0x0d1216, 0.85).setStrokeStyle(1, 0x90caf9, 0.95);
+    this.interactIcon = this.add.image(0, 0, iconKey('bolt'));
+    this.interactLabel = pixelText(this, 0, 13, '', 7, '#90caf9').setOrigin(0.5, 0).setStroke('#000000', 3);
+    this.interactBtn = this.add.container(0, 0, [ring, this.interactIcon, this.interactLabel]).setDepth(70).setVisible(false);
+    const press = (_p: Phaser.Input.Pointer, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+      e.stopPropagation();
+      this.interact();
+    };
+    // 點擊範圍比圖示大，手指才按得到
+    this.interactBtn.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-16, -16, 32, 40), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    this.interactBtn.on('pointerdown', press);
+    this.interactZone = this.add.zone(0, 0, 10, 10).setOrigin(0.5, 1).setDepth(69);
+    this.interactZone.setInteractive({ useHandCursor: true });
+    this.interactZone.on('pointerdown', press);
+    this.interactZone.disableInteractive();
+  }
+
+  private refreshInteractButton(): void {
+    const it = this.interaction;
+    const btn = this.interactBtn;
+    if (!it) {
+      if (btn.visible) {
+        btn.setVisible(false);
+        this.interactZone.disableInteractive();
+      }
+      return;
+    }
+    const o = it.prop;
+    const ic: IconName = o.kind === 'fusebox' ? 'bolt' : o.kind === 'door' ? 'barricade' : 'sound';
+    if (!btn.visible) {
+      btn.setVisible(true).setScale(0.4);
+      this.tweens.add({ targets: btn, scale: 1, duration: 140, ease: 'Back.Out' });
+      this.interactZone.setInteractive();
+    }
+    this.interactIcon.setTexture(iconKey(ic));
+    const touch = this.input2.state.touch;
+    this.interactLabel.setText(touch ? it.label : `F ${it.label}`);
+    const bob = Math.round(Math.sin(this.time.now / 220) * 1.5);
+    btn.setPosition(o.x, o.y - o.h - 14 + bob);
+    // 道具本體：牆上的東西（門、電箱）高度照圖，地上的車照寬高
+    this.interactZone.setPosition(o.x, o.y).setSize(o.w, o.h);
+    const hit = this.interactZone.input?.hitArea as Phaser.Geom.Rectangle | undefined;
+    hit?.setTo(0, 0, o.w, o.h);
   }
 
   private touchButton(x: number, y: number, label: string, fn: () => void, onRelease?: () => void): Phaser.GameObjects.Text {
@@ -930,6 +989,13 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.elapsed += dt;
     const inp = this.input2.update();
     const p = this.player;
+    // 觸控：移動和面向分開（攻擊中鎖住面向，可以倒退打）；自動瞄準開著時改寫瞄準點
+    const aimRes = this.touchAim.update(realDt, inp, p, this.zombies, {
+      stance: this.melee.stance,
+      meleeBusy: this.melee.busy,
+      meleeReach: this.melee.def.reach,
+      gunRange: this.weapons.active.def.range,
+    });
     // 單軸：大家都在同一條線上，瞄準高度鎖在身體的高度（手機點哪裡都打得到前方）
     if (this.single) inp.aimY = Phaser.Math.Clamp(inp.aimY, p.footY - 60, p.footY - 16);
 
@@ -944,8 +1010,8 @@ export class ExploreFieldScene extends Phaser.Scene {
     if (this.melee.reloadNow(inp.reloadPressed, realDt)) this.weapons.reload();
     // 槍的冷卻、換彈用真實時間：卡肉不會拖慢射速
     this.weapons.update(realDt);
-    // 觸控按「近戰」鍵：方向看搖桿／面向，不是按鈕所在的右下角
-    const meleeAim = touchMeleeAimX(inp, p.footX, p.facing);
+    // 近戰方向：滑鼠照游標；觸控看 TouchAim（面向／自動鎖定），不是按鈕所在的右下角
+    const meleeAim = aimRes.meleeX;
     if (melee.swing && p.alive) {
       this.weapons.cancelReload();
       this.melee.trySwing(p, meleeAim, melee.pressed);
@@ -955,7 +1021,7 @@ export class ExploreFieldScene extends Phaser.Scene {
     // 潛行時腳步放輕；衝刺變快、被抓住變超慢
     const heroMul = this.heroSys.update(dt, inp.moveX !== 0 || inp.moveY !== 0);
     p.speedMul = (this.alerted ? this.melee.moveMul(this.weapons.active.def.moveMul) : 0.75) * heroMul;
-    p.update(dt, inp.moveX, inp.moveY, this.melee.aimX(p, this.melee.stance ? meleeAim : inp.aimX), { minX: 20, maxX: this.worldW - 16 });
+    p.update(dt, inp.moveX, inp.moveY, this.melee.aimX(p, aimRes.faceX), { minX: 20, maxX: this.worldW - 16 });
 
     // 手上的武器先擺好姿勢，子彈從真正的槍口射出
     this.rig.setWeapon(this.weapons.active.def.id);
@@ -1031,12 +1097,7 @@ export class ExploreFieldScene extends Phaser.Scene {
       for (const z of this.zombies) if (!z.dead && z.spec.body !== 'crow') this.props.collide(z);
     }
     this.interaction = p.alive ? this.props.nearestInteraction() : null;
-    const it = this.interaction;
-    this.interactHint.setVisible(!!it);
-    if (it) {
-      const touch = this.sys.game.device.input.touch;
-      this.interactHint.setText(`${touch ? '互動' : 'F'}：${it.label}`).setPosition(it.prop.x, it.prop.y - it.prop.h - 12);
-    }
+    this.refreshInteractButton();
 
     if (this.alerted) {
       const ctx = this.context();

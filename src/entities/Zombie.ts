@@ -335,6 +335,11 @@ export class Zombie extends Phaser.GameObjects.Sprite {
    * 命中判定框：走路圖的影格四周有透明邊，所以不用整張圖的外框，
    * 只取身體所在的中間區域。以腳底為準，不受走路顛簸影響。
    */
+  /** 正在出手前搖（一般攻擊蓄力或狂奔屍嘶吼）：自動瞄準優先打這種 */
+  get winding(): boolean {
+    return !this.dead && (this.atkWind > 0 || this.dashState === 'windup');
+  }
+
   getHitRect(): Phaser.Geom.Rectangle {
     const s = this.s;
     switch (this.spec.body) {

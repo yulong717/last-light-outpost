@@ -12,6 +12,7 @@ import { PAL, PixelBar, drawPanel, drawPlate, ensureUiTextures, icon, iconKey, t
 import type { HudData } from './DefenseScene';
 import type { TutorialHud } from '../systems/Tutorial';
 import type { TutorialFocus } from '../data/tutorial';
+import { ControlSettings } from '../state/ControlSettings';
 
 type Rect = { x: number; y: number; w: number; h: number };
 
@@ -356,6 +357,17 @@ export class UIScene extends Phaser.Scene {
         this.rebuildPause();
       },
     });
+    // 手機自動瞄準（只影響觸控）
+    if (this.touchUI) {
+      items.push({
+        label: `自動瞄準：${ControlSettings.prefs.autoAim ? '開' : '關'}`,
+        sub: '拖曳＝手動',
+        act: () => {
+          ControlSettings.toggleAutoAim();
+          this.rebuildPause();
+        },
+      });
+    }
     if (this.tutorialMode) items.push({ label: '跳過教學', act: () => (this.closePause(), this.scene.get('Defense').events.emit('tutorial-skip')) });
     items.forEach((it, i) => {
       const y = 76 + i * 26;

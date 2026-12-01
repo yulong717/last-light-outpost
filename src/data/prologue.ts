@@ -155,7 +155,7 @@ export const PROLOGUE_STAGES: PrologueStage[] = [
     exitLabel: '樓梯 ▼ 1F',
     doneText: '下樓',
     hints: [
-      { when: 'start', text: '靠近教室的門按 F 用木板封住，封住的門牠們出不來', touch: '靠近教室的門按「互動」用木板封住，封住的門牠們出不來' },
+      { when: 'start', text: '靠近教室的門按 F（或點門）用木板封住，封住的門牠們出不來', touch: '靠近教室的門，點門上的圖示用木板封住，封住的門牠們出不來' },
       { when: { seconds: 9 }, text: '門被撞開了就打——別停在原地被前後夾住' },
     ],
   },
