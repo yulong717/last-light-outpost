@@ -983,7 +983,10 @@ export class ExploreFieldScene extends Phaser.Scene {
   // ── 主迴圈 ──
 
   update(_t: number, deltaMs: number): void {
-    if (this.ended) return;
+    if (this.ended) {
+      this.crosshair?.release();
+      return;
+    }
     const dt = Math.min(deltaMs / 1000, 0.05) * this.fx.timeScale;
     const realDt = Math.min(deltaMs / 1000, 0.05);
     this.elapsed += dt;

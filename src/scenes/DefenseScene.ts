@@ -575,7 +575,7 @@ export class DefenseScene extends Phaser.Scene {
     // 輸入在入夜時才接上，白天點槽位不會變成第一發子彈
     this.input2 = new InputManager(this, { x: this.player.footX + 200, y: this.player.footY - 30 });
     this.touchAim = new TouchAim();
-    // 準星會隱藏滑鼠游標，白天要點槽位，所以入夜才建立
+    // 準星（和戰鬥用的滑鼠游標）入夜才建立
     this.crosshair = new Crosshair(this);
     this.heroStatus = new HeroStatus(this, this.player.sprite);
     this.aimReadout = new AimReadout(this);
@@ -1018,10 +1018,15 @@ export class DefenseScene extends Phaser.Scene {
 
   update(_time: number, deltaMs: number): void {
     if (this.uiCam) splitUiObjects(this, this.uiCam);
-    if (this.ended) return;
+    if (this.ended) {
+      this.crosshair?.release();
+      return;
+    }
     // 卡肉（hit-stop）期間 timeScale 為 0，整個戰場停頓一下
     const dt = Math.min(deltaMs / 1000, 0.05) * this.fx.timeScale;
     if (this.phase === 'day') {
+      // 白天要點槽位：一般游標（建造模式自己會換成手指）
+      this.crosshair?.release();
       this.build.update(dt);
       this.updateSideTags();
       // 白天：槍口朝前稍微放低；在軍械庫換了配置，手上的槍跟著換
