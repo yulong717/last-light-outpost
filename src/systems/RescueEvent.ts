@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, LANE_BOTTOM, LANE_TOP, WORLD_WIDTH, clampLaneY, depthForY } from '../config';
 import { AudioManager } from '../audio/AudioManager';
-import { crewArmColors, ensureCrewTexture } from '../art/CrewArt';
-import { stripArms } from '../art/WeaponArt';
+import { CREW_SHOULDER, crewArmColors, ensureCrewTexture } from '../art/CrewArt';
+import { isArmless, stripArms } from '../art/WeaponArt';
 import { COMPANION_ROLES, makeCrewMember, type CompanionRole, type CrewMember } from '../data/companions';
 import { RESCUE, RESCUE_PACK, TURN_INTO } from '../data/rescue';
 import type { Zombie, ZombieTarget } from '../entities/Zombie';
@@ -66,6 +66,8 @@ export class RescueEvent {
   private hpBar?: Phaser.GameObjects.Rectangle;
   private arrow?: Phaser.GameObjects.Container;
   private armColor = { sleeve: 0x5a6a7a, skin: 0xd8a888 };
+  /** 前肩離腳底多高（新風格底圖 44） */
+  private shoulder = 35;
   private target: ZombieTarget = {
     x: 0,
     y: 0,
@@ -158,6 +160,7 @@ export class RescueEvent {
     const m = this.member!;
     const key = ensureCrewTexture(this.scene, m);
     const body = key ? stripArms(this.scene, key) : null;
+    if (key && isArmless(key)) this.shoulder = CREW_SHOULDER;
     const colors = crewArmColors(m);
     if (colors) this.armColor = { sleeve: colors.sleeve, skin: colors.skin };
     this.sprite = this.scene.add.sprite(this.x, this.y, body ?? key ?? 'player', 0).setOrigin(0.5, 63 / 64);
@@ -289,7 +292,7 @@ export class RescueEvent {
     if (this.state === 'run' || this.state === 'climb') {
       a.setDepth(depth + 0.05);
       const sx = this.x + 2 * this.facing;
-      const sy = this.y - 36 - bob;
+      const sy = this.y - (this.shoulder - 1) * sp.scaleY - bob;
       const swing = Math.sin(this.walk * 0.9);
       const arm = (ang: number) => {
         const ex = sx + Math.cos(ang) * 6;

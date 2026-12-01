@@ -30,3 +30,6 @@
 - 2026-12-01｜招牌模組｜招牌底板 24 px 高、要染色又要有固定框，AI 縮圖做不乾淨：改用 `tools/art/ai/build_signs.py` 程式畫（Meta 風格表只當參考）。每張 2×2 格＝上排框（不染色）／下排灰階面（setTint 染色），左亮右熄燈或破損；遊戲先畫面再疊框，字和圖示另外疊。
 - 2026-12-01｜招牌夜景｜招牌在 depth -68，入夜的乘法壓暗（depth 55）會把燈箱一起壓暗：亮著的燈箱面再疊一份 ADD、depth 56、白天 alpha 0，入夜 tween 到 0.45（`SceneryResult.neon`），字仍讀得清楚。
 - 2026-12-01｜截圖｜內建瀏覽器面板隱藏時 Phaser 不跑；改用 Chrome 分頁＋`renderer.snapshot` POST 到本機小伺服器存檔。`DefenseScene` 要先設 `story.introSeen=99`、`tutorialDone=true` 才不會播序章。
+- 2026-12-01｜隊員 18 人（無手臂底圖）｜版型＝ready_idle 第 0 格用 H3「WITHOUT ARMS」重畫一次（4/4 可用），18 人都以它當 Picture 1、舊 Q 版底圖擦掉手臂和槍當 Picture 2（只取服裝配色），每人 2 seed、約 30 秒一張。提示詞要寫「natural warm skin tone, never grey」，否則約 1/4 會畫成霧屍灰膚（評分加「頭部暖色膚色 ≥12 px」抓）。肌肉男要寫「no biceps, small rounded stumps」才不畫上臂。
+- 2026-12-01｜隊員部位遮罩｜頭部用位置分（臉前下半的暖色＝皮膚、其餘＝頭髮／帽子），身體依腰線（下巴＋2＋0.28 身高）分上衣褲子，長大衣與大肚子才改用顏色在哪段常見來分；棕髮和膚色同色相，膚色要取「臉那塊比頭頂後腦常見」的暖色。龐克粉紅髮 H3 4 個 seed 都畫棕色，改程式依明暗染。
+- 2026-12-01｜截圖｜headless Chrome＋CDP（--remote-debugging-port）也行：等 Boot 場景結束才 start('Defense')（否則整個畫面是 __MISSING 綠框），用 renderer.snapshot 取圖；vite 用自己的 cacheDir，別跟主 checkout 共用 node_modules/.vite。

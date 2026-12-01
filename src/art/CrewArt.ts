@@ -3,6 +3,11 @@ import type { CrewMember } from '../data/companions';
 import { CREW_BASE_INDEX } from '../data/crewBases';
 import { cropFrame, paintCrewSheet, type PaintOptions, type PaintedCrew, type Pixels } from './crewPaint';
 import type { CrewLook } from '../data/crewLooks';
+import { CREW_BASE_ANCHORS } from '../data/crewBaseAnchors';
+import { markArmless } from './WeaponArt';
+
+/** 新風格隊員底圖（無手臂）：WeaponRig 前肩離腳底的高度，同新風格阿凱 */
+export const CREW_SHOULDER = 44;
 
 /**
  * 把隊員的外觀畫成專屬精靈圖（Phaser 貼圖 crew_<id>）。
@@ -80,6 +85,7 @@ export function paintLookTexture(scene: Phaser.Scene, key: string, look: CrewLoo
   let out: PaintedCrew;
   if (bi !== undefined && s.bases && (bi + 1) * FRAME <= s.bases.src.width) {
     out = paintCrewSheet(cropFrame(s.bases.src, bi), cropFrame(s.bases.mask, bi), look, { ...opt, frameSize: FRAME });
+    if (look.base && CREW_BASE_ANCHORS[look.base]) markArmless(key);
   } else if (s.player) {
     out = paintCrewSheet(s.player.src, s.player.mask, { ...look, base: undefined }, { ...opt, frameSize: FRAME });
   } else return false;

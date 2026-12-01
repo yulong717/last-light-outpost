@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH_FX, clampLaneY, depthForY } from '../config';
-import { crewArmColors, crewShootAnim, ensureCrewTexture } from '../art/CrewArt';
+import { CREW_SHOULDER, crewArmColors, crewShootAnim, ensureCrewTexture } from '../art/CrewArt';
 import type { CompanionRoleDef, CrewMember } from '../data/companions';
 import { AMMO, getFirearm } from '../data/weapons';
 import { IMPROVISED_MELEE, crewWeapon } from '../data/crewLoadout';
@@ -8,7 +8,7 @@ import type { DamageInfo } from '../combat/Damage';
 import { GameState } from '../state/GameState';
 import { TRAIT_TUNING, resolveCrewStats, type CrewStats } from '../data/crewTraits';
 import { Fx } from '../fx/Fx';
-import { stripArms } from '../art/WeaponArt';
+import { isArmless, stripArms } from '../art/WeaponArt';
 import { CLOTH, SKIN_TONES } from '../data/crewLooks';
 import { WeaponRig } from './WeaponRig';
 import { GameEvents } from '../systems/GameEvents';
@@ -73,6 +73,8 @@ export class Companion {
   private rig: WeaponRig | null = null;
   private aim = 0;
   private bob = 0;
+  /** 前肩離腳底多高：新風格底圖（無手臂、6.5 頭身）44，舊圖 35 */
+  private shoulder = 35;
   private visualWeapon: string;
   private baseScaleX: number;
   /** 「命硬」這晚用掉了沒 */
@@ -99,8 +101,9 @@ export class Companion {
     this.tint = key ? null : def.tint;
     const anim = key ? crewShootAnim(member) : 'player_shoot';
     this.shootAnim = scene.anims.exists(anim) ? anim : null;
-    // 身體擦掉手臂，手與武器由 WeaponRig 畫（和主角一樣會換彈、拉栓）
+    // 身體沒有手臂（新風格底圖本來就沒畫；舊圖擦掉），手與武器由 WeaponRig 畫（和主角一樣會換彈、拉栓）
     const body = key ? stripArms(scene, key) : null;
+    if (key && isArmless(key)) this.shoulder = CREW_SHOULDER;
     this.visualWeapon = this.stats.weaponId;
     if (body) {
       // 袖子顏色從畫好的圖取樣（底圖沒換色時是原本衣服的顏色；背心的人是膚色）
@@ -150,7 +153,7 @@ export class Companion {
   }
 
   private get gunY(): number {
-    return this.footY - 38;
+    return this.footY - (this.shoulder + 3) * this.sprite.scaleY;
   }
 
   update(dt: number, intent: CompanionIntent): CompanionShot | null {
@@ -526,6 +529,7 @@ export class Companion {
       aim: a,
       bob: this.bob,
       depth: this.sprite.depth,
+      shoulder: this.shoulder,
       scale: this.sprite.scaleY,
     });
   }
@@ -539,7 +543,7 @@ export class Companion {
     this.sprite.setFlipX(this.facing < 0);
     const depth = depthForY(this.footY);
     this.sprite.setDepth(depth);
-    const top = this.footY - 56 - bob;
+    const top = this.footY - (this.shoulder > 35 ? 60 : 56) - bob;
     this.mark.setPosition(this.footX, top - 4).setDepth(depth);
     const ratio = this.hp / this.stats.maxHp;
     // 滿血時隱藏血條，畫面比較乾淨

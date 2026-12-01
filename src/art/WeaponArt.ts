@@ -179,12 +179,25 @@ export function weaponArt(id: string): WeaponArtInfo | undefined {
   return info.get(id);
 }
 
+/** 本來就沒畫手臂的角色圖（新風格隊員底圖畫出來的），stripArms 不用再擦 */
+const ARMLESS = new Set<string>();
+
+export function markArmless(key: string): void {
+  ARMLESS.add(key);
+}
+
+export function isArmless(key: string): boolean {
+  return ARMLESS.has(key);
+}
+
 /**
  * 擦掉角色圖第 0 格的手臂與槍，另存成 <key>_body（單格 64×64）。
  * 手臂範圍依主角射擊圖量出來（tools/art/make_player_regions.py 的部位圖可對照）：
  * 胸口以前、肩膀以下的那一塊。切口補上深色外框，看起來像肩膀收在身側。
  */
 export function stripArms(scene: Phaser.Scene, srcKey: string, frame: string | number = 0): string | null {
+  // 新風格隊員底圖本來就沒有手臂：直接用原圖
+  if (ARMLESS.has(srcKey)) return scene.textures.exists(srcKey) ? srcKey : null;
   const key = `${srcKey}_body`;
   if (scene.textures.exists(key)) return key;
   if (!scene.textures.exists(srcKey)) return null;

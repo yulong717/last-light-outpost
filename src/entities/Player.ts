@@ -5,6 +5,7 @@ import { Fx } from '../fx/Fx';
 import { GameEvents } from '../systems/GameEvents';
 import { GameState } from '../state/GameState';
 import { heroBodyTexture, heroBuild } from '../art/HeroArt';
+import { isArmless } from '../art/WeaponArt';
 import type { RigColors } from './WeaponRig';
 import { GRIP_OF, gripKey, gripSheet, type GripAnchor, type GripSheet } from '../art/MeleeGrip';
 
@@ -83,6 +84,8 @@ export class Player {
   private readonly gripHero: string | null;
   /** 新風格阿凱（art/ai/out/akai_new）：備戰、受擊、倒地都有自己的影格 */
   private readonly newLook: boolean;
+  /** 身體圖來自新風格隊員底圖（本來就沒手臂、6.5 頭身） */
+  private readonly armlessBody: boolean;
   /** 近戰備戰（沒在揮）：播哪一張備戰影格，武器照握把資料疊上 */
   private gripReady: 'akai_ready_idle' | 'akai_ready_walk' | null = null;
   /** 受擊影格剩下的秒數 */
@@ -96,7 +99,7 @@ export class Player {
 
   /** 前肩離腳底多高（WeaponRig 從這裡畫手臂）：新風格阿凱比舊圖高 */
   get shoulderLift(): number {
-    return this.newLook ? 44 : 35;
+    return this.newLook || this.armlessBody ? 44 : 35;
   }
 
   setMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
@@ -192,6 +195,7 @@ export class Player {
     this.gripHero = hero === 'student' ? 'akai' : null;
     this.newLook = this.aiAnim && scene.anims.exists('akai_ready_idle') && scene.anims.exists('akai_hit');
     const heroBody = this.aiAnim ? 'akai_ai_idle' : heroBodyTexture(scene, hero);
+    this.armlessBody = !this.aiAnim && heroBody !== null && isArmless(heroBody);
     this.build = heroBody && !this.aiAnim ? heroBuild(hero) : { w: 1, h: 1 };
     const body = heroBody !== null || scene.textures.exists('player_body');
     this.sprite = scene.add.sprite(x, this.footY, heroBody ?? (body ? 'player_body' : 'player'), 0);

@@ -1,12 +1,13 @@
 import type { BodyType } from './crewBody';
 
 /**
- * 隊員底圖：每張都是 PixelLab 依主角姿勢重畫的不同人（臉、髮型、服裝都不一樣）。
- * 圖在 public/assets/sprites/crew_bases.png（橫排 64×64），部位遮罩在 crew_bases_regions.png，
- * 由 tools/art/make_crew_bases.py 產生。這裡的順序必須和腳本裡的 BASES 一致。
+ * 隊員底圖：新風格（6.5 頭身、1px 黑框、無手臂、阿凱備戰站姿），每張是不同的人。
+ * 圖在 public/assets/sprites/crew_bases.png（橫排 64×64、腳底第 62 列），部位遮罩在 crew_bases_regions.png，
+ * 頭／臉／軀幹錨點在 crewBaseAnchors.ts，都由 tools/art/ai/build_crew.py（H3 生成）＋ crew_sheet.py 產生。
+ * 這裡的順序必須和 crew_sheet.py 的 ORDER 一致。手臂與槍由 WeaponRig 畫（肩高 44）。
  *
  * 換色：膚色一定換；頭髮、上衣、褲子視底圖與個人隨機決定要不要換（制服類保留原色才認得出來）。
- * 體型：底圖輪廓都一樣，胖瘦、啤酒肚、駝背、高矮由 crewPaint.ts 用像素位移做。
+ * 體型：胖瘦、啤酒肚、駝背由 crewPaint.ts 依錨點用像素位移做（胖子、矮小長者底圖本身就畫成那樣）。
  */
 export interface CrewBaseDef {
   id: string;
