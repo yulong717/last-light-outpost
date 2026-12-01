@@ -46,7 +46,8 @@ import { FEEL } from '../feel/FeelConfig';
 import { rumble } from '../feel/Haptics';
 import { ScreenFeedback } from '../feel/ScreenFeedback';
 import { GameEvents } from '../systems/GameEvents';
-import { touchMeleeAimX, InputManager } from '../input/InputManager';
+import { InputManager } from '../input/InputManager';
+import { TouchAim } from '../input/TouchAim';
 import { GameState } from '../state/GameState';
 import { WaveSpawner } from '../systems/WaveSpawner';
 import { WeaponSystem } from '../systems/WeaponSystem';
@@ -162,6 +163,7 @@ interface Front {
  */
 export class DefenseScene extends Phaser.Scene {
   private input2!: InputManager;
+  private touchAim!: TouchAim;
   private weapons!: WeaponSystem;
   private melee!: MeleeSystem;
   private heroSys?: HeroSystem;
@@ -570,6 +572,7 @@ export class DefenseScene extends Phaser.Scene {
     this.heroSys.onKill = () => this.kills++;
     // 輸入在入夜時才接上，白天點槽位不會變成第一發子彈
     this.input2 = new InputManager(this, { x: this.player.footX + 200, y: this.player.footY - 30 });
+    this.touchAim = new TouchAim();
     // 準星會隱藏滑鼠游標，白天要點槽位，所以入夜才建立
     this.crosshair = new Crosshair(this);
     this.heroStatus = new HeroStatus(this, this.player.sprite);
@@ -1025,6 +1028,13 @@ export class DefenseScene extends Phaser.Scene {
       return;
     }
     const inp = this.input2.update();
+    // 觸控：移動和面向分開（攻擊中鎖住面向，可以倒退打）；自動瞄準開著時改寫瞄準點
+    const aimRes = this.touchAim.update(Math.min(deltaMs / 1000, 0.05), inp, this.player, this.zombies, {
+      stance: this.melee.stance,
+      meleeBusy: this.melee.busy,
+      meleeReach: this.melee.def.reach,
+      gunRange: this.weapons.active.def.range,
+    });
 
     // 近戰模式切換（4／X／觸控「持刀」）先處理：近戰模式中按換槍是回到槍
     const melee = this.melee.handleInput(inp);
@@ -1036,8 +1046,8 @@ export class DefenseScene extends Phaser.Scene {
     if (this.melee.reloadNow(inp.reloadPressed, frameDt)) this.weapons.reload();
     // 槍的冷卻、換彈用真實時間：卡肉不會拖慢射速
     this.weapons.update(frameDt);
-    // 觸控沒在點畫面時，近戰方向看搖桿／面向（不是上一次點的位置或按鈕的位置）
-    const meleeAim = touchMeleeAimX(inp, this.player.footX, this.player.facing);
+    // 近戰方向：滑鼠照游標；觸控看 TouchAim（面向／自動鎖定），不是按鈕的位置
+    const meleeAim = aimRes.meleeX;
     // 近戰：拿槍時隨時快揮一下，近戰模式下攻擊鍵就是揮；會打斷換彈
     this.junkCd = Math.max(0, this.junkCd - frameDt);
     if (melee.swing && this.player.alive && this.tryThrowJunk(inp.aimX, inp.aimY, melee.pressed)) {
@@ -1053,11 +1063,10 @@ export class DefenseScene extends Phaser.Scene {
     this.player.speedMul = this.melee.moveMul(this.weapons.active.def.moveMul) * heroMul * this.terrain.playerMul(this.player.footX, this.player.footY);
 
     // 主角移動：據點外牆內側到戰場右緣（揮擊中不轉身）
-    // 近戰模式＋觸控：面向跟著搖桿（沒有槍要瞄）
     // 多樓層據點：上下鍵留給樓梯；頂樓只蓋到一半，走不出去
     const lvNow = this.floors?.levels[floorOf(this.player.footY)];
     const maxX = lvNow?.x1 !== undefined ? lvNow.x1 - 6 : WORLD_WIDTH - 16;
-    this.player.update(dt, this.climb ? 0 : inp.moveX, this.floors && !lvNow?.band ? 0 : inp.moveY, this.melee.aimX(this.player, this.melee.stance ? meleeAim : inp.aimX), { minX: this.dual ? 16 : BASE_X + 14, maxX });
+    this.player.update(dt, this.climb ? 0 : inp.moveX, this.floors && !lvNow?.band ? 0 : inp.moveY, this.melee.aimX(this.player, aimRes.faceX), { minX: this.dual ? 16 : BASE_X + 14, maxX });
     if (this.floors) this.updateStairs(dt, inp.moveY);
 
     const p = this.player;

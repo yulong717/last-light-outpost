@@ -32,16 +32,10 @@ export interface InputState {
    * 這時近戰方向改看搖桿／面向（見 touchMeleeAimX）。滑鼠永遠是 false。
    */
   aimStale: boolean;
-}
-
-/**
- * 觸控時近戰往哪邊揮：瞄準點是舊的，就照搖桿左右；沒推搖桿就照目前面向。
- * 滑鼠或正在點畫面時照瞄準點。
- */
-export function touchMeleeAimX(inp: InputState, footX: number, facing: number): number {
-  if (!inp.aimStale) return inp.aimX;
-  const dir = Math.abs(inp.moveX) > 0.3 ? Math.sign(inp.moveX) : facing;
-  return footX + dir * 100;
+  /** 目前用觸控操作（最後一次按下的是手指）；面向與自動瞄準規則見 TouchAim */
+  touch: boolean;
+  /** 開火的手指從按下的位置拖了多遠（640×360 邏輯 px）；沒在按是 null */
+  fireDrag: { x: number; y: number } | null;
 }
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -121,6 +115,8 @@ export class InputManager {
     toggleMelee: false,
     scopeToggle: false,
     aimStale: false,
+    touch: typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches,
+    fireDrag: null,
   };
 
   /** defaultAim：滑鼠還沒動之前的瞄準點（世界座標），讓主角一開場面向屍群 */
@@ -158,9 +154,13 @@ export class InputManager {
 
     joystick.active = false;
     held.melee = false;
-    scene.input.on('pointermove', () => (this.pointerSeen = true));
+    scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      this.pointerSeen = true;
+      if (!p.wasTouch) this.state.touch = false;
+    });
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       this.pointerSeen = true;
+      this.state.touch = p.wasTouch;
       // 滑鼠右鍵 = 近戰，不會開火
       if (!p.wasTouch && p.rightButtonDown()) {
         if (!isPointerOverUI(p)) queued.melee = true;
@@ -243,6 +243,11 @@ export class InputManager {
     s.moveX = mx;
     s.moveY = my;
 
+    if (firing) {
+      const now = toLogical(firing.x, firing.y);
+      const down = toLogical(firing.downX, firing.downY);
+      s.fireDrag = { x: now.x - down.x, y: now.y - down.y };
+    } else s.fireDrag = null;
     s.fireHeld = !!firing;
     s.firePressed = (s.fireHeld && !this.wasFiring) || this.tapQueued !== null;
     this.tapQueued = null;
