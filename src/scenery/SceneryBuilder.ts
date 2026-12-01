@@ -453,9 +453,12 @@ function shopfrontImages(scene: Phaser.Scene, W: number, t: LocationTheme, uid: 
   rnd.shuffle(keys);
   let last = '';
   let shop = 0;
+  // 固定留空地（倒塌的店面，看得到後面的中景、遠景、天空）：每 640 寬一塊，位置隨機
+  const gapAt: number[] = [];
+  for (let s = 0; s < W - 200; s += 640) gapAt.push(s + rnd.between(180, 420));
   for (let x = 0, i = 0; x < W; i++) {
-    // 偶爾是倒塌的空地（看得到後面的中景、遠景、天空）：瓦礫堆、露出的鋼筋
-    if (i > 0 && last !== 'gap' && rnd.frac() < 0.12) {
+    if (i > 0 && last !== 'gap' && gapAt.length && x >= gapAt[0]) {
+      gapAt.shift();
       const gw = rnd.between(4, 6) * M;
       const gkey = `fac-gap-${uid}-${i}`;
       canvasTexture(scene, gkey, gw, GROUND_Y + 2, (p) => {
