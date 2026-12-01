@@ -560,7 +560,9 @@ export class DefenseScene extends Phaser.Scene {
     const lights = this.floors
       ? this.floors.levels.map((l) => ({ x: BASE_X + 40, y: l.y - 30, scale: 1.1 }))
       : [this.dual ? { x: DUAL.center, y: GROUND_Y - 40, scale: 1.6 } : { x: BASE_X - 6, y: GROUND_Y - 40, scale: 1.3 }];
-    nightGrade(this, lights, this.player.sprite);
+    // 亮著的街道招牌也留一圈光
+    nightGrade(this, [...lights, ...this.scenery.glows], this.player.sprite);
+    if (this.scenery.neon.length) this.tweens.add({ targets: this.scenery.neon, alpha: 0.45, duration: 1800 });
     // 武器在入夜才上膛：白天在軍械庫換的配置、買的子彈都算進去
     const armory = GameState.data.armory;
     this.weapons = new WeaponSystem(this, armory.loadout, armory.ammo, !!armory.finitePistol, GameState.data.hero === 'lucky' ? LUCK.critChance : 0);

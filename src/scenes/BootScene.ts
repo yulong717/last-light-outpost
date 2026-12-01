@@ -21,6 +21,8 @@ const NEW_PROPS: [string, number, number][] = [
 ];
 /** 新風格街道背景（art/ai/out/batch04/scenery），key = scenery_<name>；SceneryBuilder 有圖就用圖 */
 const SCENERY_IMAGES = ['sky_night', 'far_city', 'mid_street', 'ground_street', ...[1, 2, 3, 4, 5, 6].map((i) => `shopfront_${i}`)];
+/** 街道招牌底板樣式 */
+const SIGN_STYLES = ['box', 'tin', 'faded', 'cracked', 'wood'];
 /** 新風格近戰武器圖 */
 const NEW_MELEE = ['knife', 'machete', 'bat', 'axe', 'katana'];
 
@@ -96,6 +98,11 @@ export class BootScene extends Phaser.Scene {
     for (const [id, w, h] of NEW_PROPS) this.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
     this.load.spritesheet('barricade', 'assets/sprites/props/barricade.png', { frameWidth: 28, frameHeight: 56 });
     for (const n of SCENERY_IMAGES) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
+    // 街道招牌模組（tools/art/ai/build_signs.py）：每張 2×2 格（上排框、下排灰階面；左亮／右熄燈或破損）
+    for (const st of SIGN_STYLES) for (const w of [112, 140, 176]) this.load.spritesheet(`sign_${st}_${w}`, `assets/sprites/scenery/signs/sign_${st}_${w}.png`, { frameWidth: w, frameHeight: 24 });
+    for (const st of ['box', 'tin', 'cracked']) for (const [w, h] of [[18, 64], [22, 88]]) this.load.spritesheet(`vsign_${st}_${w}`, `assets/sprites/scenery/signs/vsign_${st}_${w}.png`, { frameWidth: w, frameHeight: h });
+    this.load.spritesheet('sign_icons', 'assets/sprites/scenery/signs/sign_icons.png', { frameWidth: 16, frameHeight: 16 });
+    for (const c of ['red', 'green', 'blue']) for (const w of [136, 170, 204]) this.load.image(`awning_${c}_${w}`, `assets/sprites/scenery/signs/awning_${c}_${w}.png`);
     // 新風格近戰武器圖（art/ai/out/weapons）：wpn_<id>_body 與圖示共用同一張，握把點在 json
     for (const id of NEW_MELEE) {
       this.load.image(`wpn_${id}_body`, `assets/sprites/weapons/wpn_${id}_body.png`);
