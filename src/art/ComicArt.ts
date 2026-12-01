@@ -540,6 +540,8 @@ export function hasComic(id: string): boolean {
 export function ensureComicPanel(scene: Phaser.Scene, comic: string, slot: PanelSlot, zone: string): string {
   const key = `comic_${comic}_${slot}_${zone}`;
   if (scene.textures.exists(key)) return key;
+  // 新風格漫畫格各區域共用一張（src/art/illusAssets.ts）
+  if (scene.textures.exists(`comic_${comic}_${slot}`)) return `comic_${comic}_${slot}`;
   const draw = PANELS[comic]?.[slot] ?? PANELS.floor.s1;
   const l = lookFor(zone);
   canvasTexture(scene, key, W, H, (p) => {

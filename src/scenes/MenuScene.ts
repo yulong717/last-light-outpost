@@ -8,6 +8,7 @@ import type { PrologueData } from './PrologueScene';
 import { ensureMenuBackdrop } from '../art/IllustrationArt';
 import { ensureHeroTexture, heroBuild } from '../art/HeroArt';
 import { HERO_ORDER } from '../data/heroes';
+import { ILLUS_ASSETS } from '../art/illusAssets';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -18,7 +19,9 @@ export class MenuScene extends Phaser.Scene {
     const cx = GAME_WIDTH / 2;
     // 標題插畫：夜裡的據點、亮著的燈、霧裡走來的屍群，三位主角站在牆前（src/art/IllustrationArt.ts）
     this.add.image(0, 0, ensureMenuBackdrop(this)).setOrigin(0).setScale(2);
-    HERO_ORDER.forEach((id, i) => {
+    // 新風格主視覺（public/assets/sprites/illus/illus_menu.png）自己畫了阿凱，就不再疊舊的三位主角
+    const newArt = ILLUS_ASSETS.includes('illus_menu');
+    if (!newArt) HERO_ORDER.forEach((id, i) => {
       const key = ensureHeroTexture(this, id);
       if (!key) return;
       const b = heroBuild(id);
@@ -30,9 +33,11 @@ export class MenuScene extends Phaser.Scene {
     });
     // 文字底下壓一條暗帶，插畫上也讀得清楚
     const band = this.add.graphics();
-    band.fillStyle(0x000000, 0.4).fillRect(0, 60, GAME_WIDTH, 108);
+    band.fillStyle(0x000000, newArt ? 0.15 : 0.4).fillRect(0, 60, GAME_WIDTH, 108);
     band.fillStyle(0x000000, 0.2).fillRect(0, 56, GAME_WIDTH, 4).fillRect(0, 168, GAME_WIDTH, 4);
     band.fillStyle(0x000000, 0.5).fillRect(0, GAME_HEIGHT - 30, GAME_WIDTH, 30);
+    // 標題底框（透明底，字仍由程式畫）
+    if (ILLUS_ASSETS.includes('illus_logo')) this.add.image(cx, 104, 'illus_logo').setScale(2);
     pixelText(this, cx + 2, 94, '殘光據點', 24, '#3a1a0a').setOrigin(0.5);
     pixelText(this, cx, 92, '殘光據點', 24, '#f5d76e').setOrigin(0.5);
     pixelText(this, cx, 130, 'LAST LIGHT OUTPOST', 8, '#c8b88a').setOrigin(0.5);
