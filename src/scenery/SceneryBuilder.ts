@@ -96,9 +96,10 @@ export function buildScenery(scene: Phaser.Scene, o: SceneryOptions): SceneryRes
   const signs: Sign[] = [];
   let darkness = 0;
   if (o.setting === 'ext') {
-    drawSky(scene, t, uid);
-    drawFar(scene, t.far, t, W, uid, rnd);
-    drawMid(scene, t, W, uid, rnd);
+    const street = (o.facade ?? t.facade) === 'street';
+    drawSky(scene, t, uid, street);
+    drawFar(scene, t.far, t, W, uid, rnd, street);
+    drawMid(scene, t, W, uid, rnd, street);
     drawFacade(scene, o.facade ?? t.facade, t, W, uid, rnd, signs);
     // 頂樓：腳下是水泥樓板，不是操場
     drawGround(scene, o.facade === 'rooftop' ? 'concrete' : t.floorExt, t, W, uid, rnd, o.facade ?? t.facade);
@@ -235,7 +236,24 @@ function layer(scene: Phaser.Scene, key: string, w: number, h: number, y: number
   scene.add.image(0, y, key).setOrigin(0).setScrollFactor(sf, 1).setDepth(depth);
 }
 
-function drawSky(scene: Phaser.Scene, t: LocationTheme, uid: string): void {
+/** 新風格背景圖（BootScene 載入的 scenery_<name>）：只有街道風格先換，其他風格仍用程式畫 */
+function sceneryImg(scene: Phaser.Scene, use: boolean, name: string): string | null {
+  const key = `scenery_${name}`;
+  return use && scene.textures.exists(key) ? key : null;
+}
+
+/** 可水平平鋪的背景圖：寬 w、底部對齊 y + 圖高 */
+function tileLayer(scene: Phaser.Scene, key: string, w: number, y: number, sf: number, depth: number): void {
+  const h = scene.textures.get(key).getSourceImage().height;
+  scene.add.tileSprite(0, y, w, h, key).setOrigin(0).setScrollFactor(sf, 1).setDepth(depth);
+}
+
+function drawSky(scene: Phaser.Scene, t: LocationTheme, uid: string, street = false): void {
+  const img = sceneryImg(scene, street, 'sky_night');
+  if (img) {
+    tileLayer(scene, img, GAME_WIDTH, 0, 0, -100);
+    return;
+  }
   layer(scene, `sky-${uid}`, GAME_WIDTH, GROUND_Y, 0, 0, -100, (p) => {
     p.gradient(0, 0, GAME_WIDTH, GROUND_Y, t.sky[0], t.sky[1], 8);
     // 月亮被霧遮住一半
@@ -252,8 +270,13 @@ function drawSky(scene: Phaser.Scene, t: LocationTheme, uid: string): void {
   });
 }
 
-function drawFar(scene: Phaser.Scene, style: FarStyle, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator): void {
+function drawFar(scene: Phaser.Scene, style: FarStyle, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator, street = false): void {
   const fw = Math.ceil(GAME_WIDTH + (W - GAME_WIDTH) * 0.2) + 20;
+  const img = sceneryImg(scene, street && style === 'city', 'far_city');
+  if (img) {
+    tileLayer(scene, img, fw, GROUND_Y - scene.textures.get(img).getSourceImage().height, 0.2, -90);
+    return;
+  }
   const col = mix(t.sky[1], 0x0c0e14, 0.55);
   layer(scene, `far-${uid}`, fw, GROUND_Y, 0, 0.2, -90, (p) => {
     if (style === 'hills') {
@@ -288,8 +311,13 @@ function drawFar(scene: Phaser.Scene, style: FarStyle, t: LocationTheme, W: numb
   });
 }
 
-function drawMid(scene: Phaser.Scene, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator): void {
+function drawMid(scene: Phaser.Scene, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator, street = false): void {
   const mw = Math.ceil(GAME_WIDTH + (W - GAME_WIDTH) * 0.5) + 20;
+  const img = sceneryImg(scene, street, 'mid_street');
+  if (img) {
+    tileLayer(scene, img, mw, GROUND_Y - scene.textures.get(img).getSourceImage().height, 0.5, -80);
+    return;
+  }
   const col = mix(t.sky[1], 0x0c0e14, 0.72);
   layer(scene, `mid-${uid}`, mw, GROUND_Y, 0, 0.5, -80, (p) => {
     let last = -1;
@@ -329,6 +357,7 @@ function drawFacade(
   rnd: Phaser.Math.RandomDataGenerator,
   signs: Sign[],
 ): void {
+  if (style === 'street' && shopfrontImages(scene, W, t, uid, rnd, signs)) return;
   layer(scene, `fac-${uid}`, W, GROUND_Y + 2, 0, 1, -70, (p) => {
     switch (style) {
       case 'gas':
@@ -413,6 +442,41 @@ function upperWindows(p: Painter, x: number, w: number, top: number, rnd: Phaser
     p.window(wx, top, 41, 48, { lit: rnd.frac() < 0.07, broken: rnd.frac() < 0.25, bars: bars || rnd.frac() < 0.35, blinds: rnd.frac() < 0.2 });
     if (rnd.frac() < 0.4) acUnit(p, wx + 6, top + 52);
   }
+}
+
+/** 新風格店面圖（scenery_shopfront_1..6，高 208、招牌板在第 101–125 列）依序排滿；招牌字照舊由 signs 畫 */
+function shopfrontImages(scene: Phaser.Scene, W: number, t: LocationTheme, uid: string, rnd: Phaser.Math.RandomDataGenerator, signs: Sign[]): boolean {
+  const keys = [1, 2, 3, 4, 5, 6].map((i) => `scenery_shopfront_${i}`).filter((k) => scene.textures.exists(k));
+  if (!keys.length) return false;
+  const names = ['五金行', '小吃', '藥局', '當舖', '網咖', '早餐', '機車行', '眼鏡', '自助餐', '理髮'];
+  rnd.shuffle(names);
+  rnd.shuffle(keys);
+  let last = '';
+  let shop = 0;
+  for (let x = 0, i = 0; x < W; i++) {
+    // 偶爾是倒塌的空地（看得到後面的中景、遠景、天空）：瓦礫堆、露出的鋼筋
+    if (i > 0 && last !== 'gap' && rnd.frac() < 0.12) {
+      const gw = rnd.between(4, 6) * M;
+      const gkey = `fac-gap-${uid}-${i}`;
+      canvasTexture(scene, gkey, gw, GROUND_Y + 2, (p) => {
+        for (let n = 0; n < 30; n++) p.rect(rnd.between(0, gw - 16), B - rnd.between(4, 40), rnd.between(8, 22), rnd.between(4, 12), tone(t.wall, rnd.frac() * 0.2 - 0.1));
+        for (let n = 0; n < 4; n++) p.line(20 + n * 30, B - 30, 26 + n * 30, B - 90 - n * 10, 0x5a3a22);
+        sidewalkTrim(p, gw);
+      });
+      scene.add.image(x, 0, gkey).setOrigin(0).setScrollFactor(1, 1).setDepth(-70);
+      x += gw;
+      last = 'gap';
+      continue;
+    }
+    let key = keys[i % keys.length];
+    if (key === last && keys.length > 1) key = keys[(i + 1) % keys.length];
+    last = key;
+    const w = scene.textures.get(key).getSourceImage().width;
+    scene.add.image(x, 0, key).setOrigin(0).setScrollFactor(1, 1).setDepth(-70);
+    signs.push({ x: x + w / 2, y: B - FLOOR_H + 16, text: names[shop++ % names.length], color: '#f4ecd8', size: 11 });
+    x += w;
+  }
+  return true;
 }
 
 /** 一排店面：一樓鐵捲門＋招牌，上面是二樓窗戶；偶爾是倒塌的空地 */
@@ -888,6 +952,11 @@ function sidewalkTrim(p: Painter, W: number, c = 0x4a4c50): void {
 
 function drawGround(scene: Phaser.Scene, style: FloorStyle, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator, facade: FacadeStyle): void {
   const H = GAME_HEIGHT - GROUND_Y;
+  const img = sceneryImg(scene, facade === 'street' && style === 'asphalt', 'ground_street');
+  if (img) {
+    tileLayer(scene, img, W, GROUND_Y, 1, -60);
+    return;
+  }
   layer(scene, `gnd-${uid}`, W, H, GROUND_Y, 1, -60, (p) => {
     const base = style === 'dirt' ? 0x3a362c : style === 'court' ? 0x3a4a44 : style === 'concrete' ? 0x3a3c40 : 0x2b2e34;
     // 人行道（第一帶）

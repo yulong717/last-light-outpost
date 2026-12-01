@@ -16,8 +16,11 @@ const NEW_PROPS: [string, number, number][] = [
   ['barrel', 20, 30], ['crate', 22, 20], ['ammobox', 24, 14], ['gascan', 13, 13], ['jersey', 68, 28],
   ['sandbags', 66, 30], ['tires', 24, 22], ['dumpster', 62, 44], ['trashbags', 30, 20], ['cone', 14, 24],
   ['boxes', 40, 36], ['pallet', 42, 44], ['debris', 36, 12], ['hydrant', 16, 26], ['lamppost', 52, 202],
-  ['car_white', 156, 50],
+  ['car_white', 156, 50], ['car_red', 156, 50], ['car_blue', 156, 50], ['car_green', 156, 50], ['car_taxi', 156, 50],
+  ['policecar', 156, 50], ['scooter', 62, 38], ['ambulance', 204, 90], ['truck', 238, 104], ['bus', 356, 108],
 ];
+/** 新風格街道背景（art/ai/out/batch04/scenery），key = scenery_<name>；SceneryBuilder 有圖就用圖 */
+const SCENERY_IMAGES = ['sky_night', 'far_city', 'mid_street', 'ground_street', ...[1, 2, 3, 4, 5, 6].map((i) => `shopfront_${i}`)];
 /** 新風格近戰武器圖 */
 const NEW_MELEE = ['knife', 'machete', 'bat', 'axe', 'katana'];
 
@@ -92,6 +95,7 @@ export class BootScene extends Phaser.Scene {
     // 新風格物件與路障（art/ai/out/props）：尺寸與格數同 PropArt，載入後程式就不再畫那幾個
     for (const [id, w, h] of NEW_PROPS) this.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
     this.load.spritesheet('barricade', 'assets/sprites/props/barricade.png', { frameWidth: 28, frameHeight: 56 });
+    for (const n of SCENERY_IMAGES) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
     // 新風格近戰武器圖（art/ai/out/weapons）：wpn_<id>_body 與圖示共用同一張，握把點在 json
     for (const id of NEW_MELEE) {
       this.load.image(`wpn_${id}_body`, `assets/sprites/weapons/wpn_${id}_body.png`);
