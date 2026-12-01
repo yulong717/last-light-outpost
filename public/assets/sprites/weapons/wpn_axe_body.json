@@ -1,0 +1,12 @@
+{
+ "id": "axe",
+ "width": 28,
+ "height": 8,
+ "grip": [
+  6,
+  4
+ ],
+ "outline": 1,
+ "facing": "right",
+ "source": "art/meta/raw/batch4/E4_melee.jpg"
+}

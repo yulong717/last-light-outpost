@@ -1,0 +1,12 @@
+{
+ "id": "knife",
+ "width": 15,
+ "height": 5,
+ "grip": [
+  5,
+  2
+ ],
+ "outline": 1,
+ "facing": "right",
+ "source": "art/meta/raw/batch4/E4_melee.jpg"
+}

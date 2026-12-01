@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GRIP_SHEETS, gripDataKey, gripKey } from '../art/MeleeGrip';
-import { createWeaponTextures, stripArms } from '../art/WeaponArt';
+import { PAD, createWeaponTextures, setWeaponGrip, stripArms } from '../art/WeaponArt';
 import { PLACEHOLDER_COLORS } from '../config';
 import { ENEMIES } from '../data/enemies';
 import { createBarricadeStyles, createBarricadeTexture, registerHeadFrames } from '../art/ProceduralArt';
@@ -10,6 +10,16 @@ import { ZOMBIE_SHEETS } from '../art/sprites';
 import { createFxTextures } from '../fx/FxTextures';
 import { createPropTextures } from '../art/PropArt';
 import { createHeroTextures } from '../art/HeroArt';
+
+/** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
+const NEW_PROPS: [string, number, number][] = [
+  ['barrel', 20, 30], ['crate', 22, 20], ['ammobox', 24, 14], ['gascan', 13, 13], ['jersey', 68, 28],
+  ['sandbags', 66, 30], ['tires', 24, 22], ['dumpster', 62, 44], ['trashbags', 30, 20], ['cone', 14, 24],
+  ['boxes', 40, 36], ['pallet', 42, 44], ['debris', 36, 12], ['hydrant', 16, 26], ['lamppost', 52, 202],
+  ['car_white', 156, 50],
+];
+/** 新風格近戰武器圖 */
+const NEW_MELEE = ['knife', 'machete', 'bat', 'axe', 'katana'];
 
 /** 新風格阿凱的影格表：'grip' 表示有同名 .json 握把資料 */
 const AKAI_NEW_SHEETS: [string, 'grip' | ''][] = [
@@ -79,6 +89,15 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(k, `assets/sprites/akai/${k}.png`, { frameWidth: 64, frameHeight: 64 });
       if (n === 'grip') this.load.json(`${k}_data`, `assets/sprites/akai/${k}.json`);
     }
+    // 新風格物件與路障（art/ai/out/props）：尺寸與格數同 PropArt，載入後程式就不再畫那幾個
+    for (const [id, w, h] of NEW_PROPS) this.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
+    this.load.spritesheet('barricade', 'assets/sprites/props/barricade.png', { frameWidth: 28, frameHeight: 56 });
+    // 新風格近戰武器圖（art/ai/out/weapons）：wpn_<id>_body 與圖示共用同一張，握把點在 json
+    for (const id of NEW_MELEE) {
+      this.load.image(`wpn_${id}_body`, `assets/sprites/weapons/wpn_${id}_body.png`);
+      this.load.image(`wpn_${id}_icon`, `assets/sprites/weapons/wpn_${id}_body.png`);
+      this.load.json(`wpn_${id}_body_data`, `assets/sprites/weapons/wpn_${id}_body.json`);
+    }
     this.load.spritesheet('player_reload', 'assets/sprites/player_reload.png', { frameWidth: 64, frameHeight: 64 });
     // 霧屍底圖：一般霧屍 64×64、巨屍 72×72（H3 生成的 26 格，見 ZOMBIE_BASES）；跑屍是舊的 15 格
     for (const key of ZOMBIE_SHEETS) {
@@ -89,7 +108,8 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     createFxTextures(this);
-    createBarricadeTexture(this);
+    // 有新風格路障圖就不再用程式畫
+    if (!this.textures.exists('barricade')) createBarricadeTexture(this);
     // 各據點的在地化路障（垃圾桶、課桌椅、輪胎堆…）
     createBarricadeStyles(this);
     createBuildingTextures(this);
@@ -98,6 +118,11 @@ export class BootScene extends Phaser.Scene {
     // 霧屍頭飾與變異標記（身體外觀在出怪時才依職業合成，見 ZombieComposer）
     createGearTexture(this);
     // 武器像素圖（手持部件、圖示、彈殼、槍口火光），見 src/art/weaponMaps.ts
+    // 新風格近戰武器圖的握把點（含外框座標）蓋過像素圖的設定
+    for (const id of NEW_MELEE) {
+      const d = this.cache.json.get(`wpn_${id}_body_data`) as { grip?: [number, number] } | undefined;
+      if (d?.grip) setWeaponGrip(id, [d.grip[0] - PAD, d.grip[1] - PAD]);
+    }
     createWeaponTextures(this);
     this.placeholder('player', 20, 44, PLACEHOLDER_COLORS.player, true);
     this.placeholder('barricade', 16, 56, PLACEHOLDER_COLORS.barricade);
