@@ -1,0 +1,56 @@
+{
+ "id": "m4a1",
+ "width": 38,
+ "height": 13,
+ "outline": 1,
+ "facing": "right",
+ "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "grip": [
+  13,
+  7
+ ],
+ "muzzle": [
+  36,
+  3
+ ],
+ "eject": [
+  16,
+  3
+ ],
+ "reach": 6,
+ "drop": 1,
+ "parts": {
+  "mag": {
+   "box": [
+    16,
+    4,
+    7,
+    9
+   ]
+  },
+  "body": {
+   "box": [
+    0,
+    0,
+    38,
+    11
+   ]
+  },
+  "action": {
+   "box": [
+    9,
+    1,
+    4,
+    3
+   ],
+   "travel": [
+    -3,
+    0
+   ]
+  }
+ },
+ "fore": [
+  25,
+  4
+ ]
+}

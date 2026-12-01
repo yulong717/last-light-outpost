@@ -1,0 +1,49 @@
+{
+ "id": "coach",
+ "width": 37,
+ "height": 8,
+ "outline": 1,
+ "facing": "right",
+ "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "grip": [
+  10,
+  5
+ ],
+ "muzzle": [
+  35,
+  3
+ ],
+ "eject": [
+  15,
+  3
+ ],
+ "reach": 6,
+ "drop": 1,
+ "parts": {
+  "hinge": {
+   "box": [
+    15,
+    1,
+    22,
+    5
+   ],
+   "pivot": [
+    16,
+    4
+   ],
+   "openDeg": 35
+  },
+  "body": {
+   "box": [
+    0,
+    0,
+    17,
+    8
+   ]
+  }
+ },
+ "fore": [
+  21,
+  4
+ ]
+}

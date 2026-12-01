@@ -1,0 +1,56 @@
+{
+ "id": "barrett",
+ "width": 53,
+ "height": 13,
+ "outline": 1,
+ "facing": "right",
+ "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "grip": [
+  13,
+  9
+ ],
+ "muzzle": [
+  51,
+  5
+ ],
+ "eject": [
+  21,
+  4
+ ],
+ "reach": 6,
+ "drop": 2,
+ "parts": {
+  "mag": {
+   "box": [
+    17,
+    6,
+    7,
+    6
+   ]
+  },
+  "body": {
+   "box": [
+    0,
+    0,
+    53,
+    13
+   ]
+  },
+  "action": {
+   "box": [
+    26,
+    3,
+    4,
+    3
+   ],
+   "travel": [
+    -5,
+    0
+   ]
+  }
+ },
+ "fore": [
+  34,
+  7
+ ]
+}

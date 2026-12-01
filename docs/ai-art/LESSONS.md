@@ -33,3 +33,5 @@
 - 2026-12-01｜隊員 18 人（無手臂底圖）｜版型＝ready_idle 第 0 格用 H3「WITHOUT ARMS」重畫一次（4/4 可用），18 人都以它當 Picture 1、舊 Q 版底圖擦掉手臂和槍當 Picture 2（只取服裝配色），每人 2 seed、約 30 秒一張。提示詞要寫「natural warm skin tone, never grey」，否則約 1/4 會畫成霧屍灰膚（評分加「頭部暖色膚色 ≥12 px」抓）。肌肉男要寫「no biceps, small rounded stumps」才不畫上臂。
 - 2026-12-01｜隊員部位遮罩｜頭部用位置分（臉前下半的暖色＝皮膚、其餘＝頭髮／帽子），身體依腰線（下巴＋2＋0.28 身高）分上衣褲子，長大衣與大肚子才改用顏色在哪段常見來分；棕髮和膚色同色相，膚色要取「臉那塊比頭頂後腦常見」的暖色。龐克粉紅髮 H3 4 個 seed 都畫棕色，改程式依明暗染。
 - 2026-12-01｜截圖｜headless Chrome＋CDP（--remote-debugging-port）也行：等 Boot 場景結束才 start('Defense')（否則整個畫面是 __MISSING 綠框），用 renderer.snapshot 取圖；vite 用自己的 cacheDir，別跟主 checkout 共用 node_modules/.vite。
+- 2026-12-01｜槍枝 10 把（新風格）｜槍只有 15–50 px 又要精準拆件，AI 縮圖會把 1–2 px 的滑套／彈匣糊掉：改用 `tools/art/ai/build_guns.py` 程式畫（材質字元圖→每部件自動 3 階明暗、鏽點刮痕、4 鄰外框），所有部件同一張畫布。左輪轉輪從主體的「窗」露出來：主體外框要排除轉輪那塊（`window=True`），否則外框把轉輪蓋黑。
+- 2026-12-01｜截圖｜白天隊員不跑 update，WeaponRig 不會動：截開火／換彈要手動呼叫 `c.updateRig(dt, null)` 推進；隊員要拿指定的槍得把槍加進 `armory.owned`、補彈藥，否則載彈時打光退回 M1911。阿凱 = hero `student`。

@@ -1,0 +1,56 @@
+{
+ "id": "mp5",
+ "width": 31,
+ "height": 12,
+ "outline": 1,
+ "facing": "right",
+ "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "grip": [
+  12,
+  6
+ ],
+ "muzzle": [
+  29,
+  3
+ ],
+ "eject": [
+  17,
+  2
+ ],
+ "reach": 7,
+ "drop": 1,
+ "parts": {
+  "mag": {
+   "box": [
+    15,
+    4,
+    6,
+    8
+   ]
+  },
+  "body": {
+   "box": [
+    0,
+    0,
+    31,
+    10
+   ]
+  },
+  "action": {
+   "box": [
+    21,
+    0,
+    4,
+    3
+   ],
+   "travel": [
+    -4,
+    0
+   ]
+  }
+ },
+ "fore": [
+  22,
+  5
+ ]
+}

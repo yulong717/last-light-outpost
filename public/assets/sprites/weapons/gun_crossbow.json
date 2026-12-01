@@ -1,0 +1,48 @@
+{
+ "id": "crossbow",
+ "width": 29,
+ "height": 12,
+ "outline": 1,
+ "facing": "right",
+ "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "grip": [
+  10,
+  8
+ ],
+ "muzzle": [
+  27,
+  5
+ ],
+ "eject": [
+  13,
+  4
+ ],
+ "reach": 6,
+ "drop": 1,
+ "parts": {
+  "body": {
+   "box": [
+    0,
+    0,
+    29,
+    12
+   ]
+  },
+  "action": {
+   "box": [
+    8,
+    3,
+    18,
+    3
+   ],
+   "travel": [
+    3,
+    0
+   ]
+  }
+ },
+ "fore": [
+  18,
+  6
+ ]
+}

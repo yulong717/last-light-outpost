@@ -83,9 +83,83 @@ function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number, d
   tex.refresh();
 }
 
+/**
+ * 新風格槍枝圖（tools/art/ai/build_guns.py 產生的 gun_<id>.json）。座標都是 PNG 像素（含 1 px 外框）；
+ * 部件 PNG 由 BootScene 直接載成 wpn_<id>_<part>，全部同一張畫布大小、疊起來就是整把槍。
+ */
+export interface GunArtData {
+  width: number;
+  height: number;
+  grip: [number, number];
+  fore?: [number, number];
+  muzzle: [number, number];
+  eject: [number, number];
+  reach: number;
+  drop: number;
+  parts: {
+    body: { box: number[] };
+    action?: { box: number[]; travel: [number, number] };
+    mag?: { box: number[] };
+    hinge?: { box: number[]; pivot: [number, number]; openDeg: number };
+  };
+}
+
+const pngGuns = new Map<string, GunArtData>();
+
+/**
+ * 用新風格槍枝圖的錨點與部件位置蓋掉字元圖的設定（要在 createWeaponTextures 之前呼叫）。
+ * 部件只留位置與大小（WeaponRig 用來算換彈時手要去哪），像素本身來自 PNG。
+ */
+export function setGunArt(id: string, d: GunArtData): void {
+  const map = WEAPON_MAPS[id];
+  if (!map) return;
+  const pt = (p: [number, number]): [number, number] => [p[0] - PAD, p[1] - PAD];
+  // box 含外框：外框左上角的 PNG 座標剛好等於填色區左上角的字元圖座標
+  const part = (box: number[]): PartMap => ({
+    map: new Array<string>(Math.max(1, box[3] - 2)).fill(' '.repeat(Math.max(1, box[2] - 2))),
+    x: box[0],
+    y: box[1],
+  });
+  const { action, mag, hinge } = d.parts;
+  WEAPON_MAPS[id] = {
+    body: new Array<string>(d.height - PAD * 2).fill(' '.repeat(d.width - PAD * 2)),
+    action: action ? { ...part(action.box), travel: action.travel } : undefined,
+    mag: mag ? part(mag.box) : undefined,
+    hinge: hinge ? { ...part(hinge.box), pivot: pt(hinge.pivot), openDeg: hinge.openDeg } : undefined,
+    grip: pt(d.grip),
+    fore: d.fore ? pt(d.fore) : undefined,
+    muzzle: pt(d.muzzle),
+    eject: pt(d.eject),
+    reach: d.reach ?? map.reach,
+    drop: d.drop ?? map.drop,
+  };
+  pngGuns.set(id, d);
+}
+
+/** 新風格槍：部件已經載好，只補圖示（部件疊起來）和掉落彈匣（從 mag 裁出來） */
+function createPngGun(scene: Phaser.Scene, id: string, d: GunArtData): void {
+  const map = WEAPON_MAPS[id];
+  const order: PartName[] = ['hinge', 'mag', 'body', 'action'];
+  const parts = order.filter((p) => d.parts[p] && scene.textures.exists(`wpn_${id}_${p}`));
+  const img = (p: PartName) => scene.textures.get(`wpn_${id}_${p}`).getSourceImage() as CanvasImageSource;
+  canvasTexture(scene, `wpn_${id}_icon`, d.width, d.height, (ctx) => {
+    for (const p of parts) ctx.drawImage(img(p), 0, 0);
+  });
+  const mb = d.parts.mag?.box;
+  if (mb && parts.includes('mag')) {
+    canvasTexture(scene, `wpn_${id}_magdrop`, mb[2], mb[3], (ctx) => ctx.drawImage(img('mag'), mb[0], mb[1], mb[2], mb[3], 0, 0, mb[2], mb[3]));
+  }
+  info.set(id, { map, w: d.width, h: d.height, parts: (['body', 'action', 'mag', 'hinge'] as PartName[]).filter((p) => parts.includes(p)) });
+}
+
 /** 產生所有武器貼圖（BootScene 呼叫一次） */
 export function createWeaponTextures(scene: Phaser.Scene): void {
   for (const [id, map] of Object.entries(WEAPON_MAPS)) {
+    const png = pngGuns.get(id);
+    if (png && scene.textures.exists(`wpn_${id}_body`)) {
+      createPngGun(scene, id, png);
+      continue;
+    }
     const { w, h } = size(map);
     const parts: PartName[] = ['body'];
     canvasTexture(scene, `wpn_${id}_body`, w, h, (ctx) => paint(ctx, map.body, PAD, PAD));

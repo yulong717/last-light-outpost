@@ -1,0 +1,69 @@
+{
+ "id": "m249",
+ "width": 48,
+ "height": 11,
+ "outline": 1,
+ "facing": "right",
+ "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "grip": [
+  12,
+  7
+ ],
+ "muzzle": [
+  46,
+  4
+ ],
+ "eject": [
+  18,
+  5
+ ],
+ "reach": 6,
+ "drop": 2,
+ "parts": {
+  "hinge": {
+   "box": [
+    8,
+    0,
+    15,
+    4
+   ],
+   "pivot": [
+    21,
+    2
+   ],
+   "openDeg": 40
+  },
+  "mag": {
+   "box": [
+    16,
+    4,
+    8,
+    7
+   ]
+  },
+  "body": {
+   "box": [
+    0,
+    1,
+    48,
+    10
+   ]
+  },
+  "action": {
+   "box": [
+    19,
+    3,
+    4,
+    3
+   ],
+   "travel": [
+    -4,
+    0
+   ]
+  }
+ },
+ "fore": [
+  28,
+  5
+ ]
+}
