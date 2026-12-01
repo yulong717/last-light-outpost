@@ -14,6 +14,7 @@ import {
   type PropWeights,
   type Setting,
 } from '../data/scenery';
+import type { NightLight } from '../fx/Atmosphere';
 import { pixelText } from '../utils/text';
 
 /**
@@ -66,6 +67,10 @@ export interface SceneryResult {
   darkness: number;
   /** 室內燈光顏色 */
   light: number;
+  /** 亮著的招牌：入夜時加回一圈光（DefenseScene 交給 nightGrade） */
+  glows: NightLight[];
+  /** 亮著的招牌面（加色混合、白天透明）：入夜時調亮，讓燈箱壓得過夜色 */
+  neon: Phaser.GameObjects.Image[];
 }
 
 const WALL_Y = GROUND_Y + 1;
@@ -94,13 +99,15 @@ export function buildScenery(scene: Phaser.Scene, o: SceneryOptions): SceneryRes
   const W = o.worldW;
   const uid = `${o.seed}-${Math.floor(Math.random() * 1e9)}`;
   const signs: Sign[] = [];
+  const glows: NightLight[] = [];
+  const neon: Phaser.GameObjects.Image[] = [];
   let darkness = 0;
   if (o.setting === 'ext') {
     const street = (o.facade ?? t.facade) === 'street';
     drawSky(scene, t, uid, street);
     drawFar(scene, t.far, t, W, uid, rnd, street);
     drawMid(scene, t, W, uid, rnd, street);
-    drawFacade(scene, o.facade ?? t.facade, t, W, uid, rnd, signs);
+    drawFacade(scene, o.facade ?? t.facade, t, W, uid, rnd, signs, { glows, neon });
     // 頂樓：腳下是水泥樓板，不是操場
     drawGround(scene, o.facade === 'rooftop' ? 'concrete' : t.floorExt, t, W, uid, rnd, o.facade ?? t.facade);
     darkness = o.mood === 'dark' ? 0.4 : o.mood === 'dim' ? 0.2 : 0.08;
@@ -110,7 +117,7 @@ export function buildScenery(scene: Phaser.Scene, o: SceneryOptions): SceneryRes
     darkness = o.mood === 'dark' ? 0.5 : o.mood === 'dim' ? 0.32 : 0.18;
   }
   for (const s of signs) {
-    pixelText(scene, s.x, s.y, s.text, s.size ?? 9, s.color).setOrigin(0.5).setDepth(-64).setStroke('#000000', 2);
+    pixelText(scene, s.x, s.y, s.text, s.size ?? 9, s.color).setOrigin(0.5).setDepth(-64).setStroke('#000000', 2).setAngle(s.angle ?? 0);
   }
 
   // ── 擺件 ──
@@ -167,7 +174,7 @@ export function buildScenery(scene: Phaser.Scene, o: SceneryOptions): SceneryRes
       props.push({ id: 'tubelight', x, y: Math.max(4, ceilingY(o.interior ?? t.interior)), kind: 'light', flip: false, frame: 0, wall: true, scale: 1 });
     }
   }
-  return { setting: o.setting, props, darkness, light: t.light };
+  return { setting: o.setting, props, darkness, light: t.light, glows, neon };
 }
 
 /** 只當背景用：把擺件全部畫成靜態圖片（事件卡背景） */
@@ -227,6 +234,8 @@ interface Sign {
   text: string;
   color: string;
   size?: number;
+  /** 歪掉的招牌，字跟著歪（度） */
+  angle?: number;
 }
 
 // ───────────────────── 室外 ─────────────────────
@@ -356,8 +365,9 @@ function drawFacade(
   uid: string,
   rnd: Phaser.Math.RandomDataGenerator,
   signs: Sign[],
+  lit: SignLights,
 ): void {
-  if (style === 'street' && shopfrontImages(scene, W, t, uid, rnd, signs)) return;
+  if (style === 'street' && shopfrontImages(scene, W, t, uid, rnd, signs, lit)) return;
   layer(scene, `fac-${uid}`, W, GROUND_Y + 2, 0, 1, -70, (p) => {
     switch (style) {
       case 'gas':
@@ -445,11 +455,14 @@ function upperWindows(p: Painter, x: number, w: number, top: number, rnd: Phaser
 }
 
 /** 新風格店面圖（scenery_shopfront_1..6，高 208、招牌板在第 101–125 列）依序排滿；招牌字照舊由 signs 畫 */
-function shopfrontImages(scene: Phaser.Scene, W: number, t: LocationTheme, uid: string, rnd: Phaser.Math.RandomDataGenerator, signs: Sign[]): boolean {
+function shopfrontImages(scene: Phaser.Scene, W: number, t: LocationTheme, uid: string, rnd: Phaser.Math.RandomDataGenerator, signs: Sign[], lit: SignLights): boolean {
   const keys = [1, 2, 3, 4, 5, 6].map((i) => `scenery_shopfront_${i}`).filter((k) => scene.textures.exists(k));
   if (!keys.length) return false;
   const names = ['五金行', '小吃', '藥局', '當舖', '網咖', '早餐', '機車行', '眼鏡', '自助餐', '理髮'];
   rnd.shuffle(names);
+  // 招牌模組（public/assets/sprites/scenery/signs）：有圖就照店家目錄疊招牌，沒有就照舊只寫店名
+  const useSigns = scene.textures.exists('sign_box_112') && scene.textures.exists('sign_icons');
+  const shops = rnd.shuffle([...SHOPS]);
   rnd.shuffle(keys);
   let last = '';
   let shop = 0;
@@ -476,10 +489,136 @@ function shopfrontImages(scene: Phaser.Scene, W: number, t: LocationTheme, uid: 
     last = key;
     const w = scene.textures.get(key).getSourceImage().width;
     scene.add.image(x, 0, key).setOrigin(0).setScrollFactor(1, 1).setDepth(-70);
-    signs.push({ x: x + w / 2, y: B - FLOOR_H + 16, text: names[shop++ % names.length], color: '#f4ecd8', size: 11 });
+    if (useSigns) shopSign(scene, x, w, key, shops[shop++ % shops.length], rnd, signs, lit);
+    else signs.push({ x: x + w / 2, y: B - FLOOR_H + 16, text: names[shop++ % names.length], color: '#f4ecd8', size: 11 });
     x += w;
   }
   return true;
+}
+
+// ───────────── 台灣街頭招牌模組 ─────────────
+
+type SignStyle = 'box' | 'tin' | 'faded' | 'cracked' | 'wood';
+type VSignStyle = 'box' | 'tin' | 'cracked';
+
+interface ShopDef {
+  name: string;
+  style: SignStyle;
+  /** 招牌主色（灰階底板染色） */
+  color: number;
+  /** 字色 */
+  ink: string;
+  /** sign_icons 的格號，見 SIGN_ICON */
+  icon: SignIcon;
+  /** 直招文字（一字一行）；沒有就不掛直招 */
+  vert?: string;
+  vstyle?: VSignStyle;
+}
+
+/** sign_icons.png 的順序（tools/art/ai/build_signs.py ICONS） */
+const SIGN_ICON = ['cross', 'wrench', 'scissors', 'bowl', 'cup', 'glasses', 'coin', 'pc', 'betel', 'rice', 'hammer', 'gourd', 'mic', 'book', 'bed', 'clover'] as const;
+type SignIcon = (typeof SIGN_ICON)[number];
+
+const SHOPS: ShopDef[] = [
+  { name: '五金行', style: 'tin', color: 0xd0a838, ink: '#2a1a10', icon: 'hammer', vert: '五金百貨', vstyle: 'tin' },
+  { name: '小吃', style: 'box', color: 0xc8402e, ink: '#fff0d0', icon: 'bowl', vert: '古早味', vstyle: 'box' },
+  { name: '藥局', style: 'box', color: 0xe8e6da, ink: '#1f6a34', icon: 'cross', vert: '健保藥局', vstyle: 'box' },
+  { name: '當舖', style: 'wood', color: 0x8a2a22, ink: '#f0d070', icon: 'coin', vert: '當舖', vstyle: 'tin' },
+  { name: '網咖', style: 'cracked', color: 0x2e4c9e, ink: '#b8ecff', icon: 'pc', vert: '網路咖啡', vstyle: 'cracked' },
+  { name: '早餐', style: 'faded', color: 0xe0a030, ink: '#5a1a10', icon: 'cup' },
+  { name: '機車行', style: 'tin', color: 0x2e5cb0, ink: '#f4ecd8', icon: 'wrench', vert: '機車修理', vstyle: 'tin' },
+  { name: '眼鏡', style: 'box', color: 0xe8e6da, ink: '#1a3a7a', icon: 'glasses', vert: '眼鏡', vstyle: 'box' },
+  { name: '自助餐', style: 'faded', color: 0xc83a2a, ink: '#fff4d0', icon: 'rice' },
+  { name: '理髮', style: 'box', color: 0x3a6ac8, ink: '#ffffff', icon: 'scissors', vert: '家庭理髮', vstyle: 'cracked' },
+  { name: '檳榔', style: 'box', color: 0xd82a40, ink: '#fff060', icon: 'betel', vert: '檳榔', vstyle: 'box' },
+  { name: '彩券行', style: 'cracked', color: 0xd8b020, ink: '#a01818', icon: 'clover', vert: '彩券', vstyle: 'box' },
+  { name: '中醫診所', style: 'wood', color: 0xe4dcc4, ink: '#3a2a18', icon: 'gourd', vert: '中醫', vstyle: 'tin' },
+  { name: '補習班', style: 'tin', color: 0xe8e6da, ink: '#2a4a9a', icon: 'book', vert: '數理補習', vstyle: 'box' },
+  { name: 'KTV', style: 'cracked', color: 0x7a3ab0, ink: '#ffd0ff', icon: 'mic', vert: 'KTV', vstyle: 'cracked' },
+  { name: '旅社', style: 'faded', color: 0x2a6a6a, ink: '#f4ecd8', icon: 'bed', vert: '旅社', vstyle: 'tin' },
+];
+
+/** 店面圖自己沒有雨遮的（3、6 已畫了雨遮） */
+const AWNING_OK = new Set(['scenery_shopfront_1', 'scenery_shopfront_2', 'scenery_shopfront_4', 'scenery_shopfront_5']);
+
+function hexStr(c: number): string {
+  return `#${c.toString(16).padStart(6, '0')}`;
+}
+
+function dimInk(ink: string, t: number): string {
+  return hexStr(mix(parseInt(ink.slice(1), 16), 0x000000, t));
+}
+
+/** 招牌底板：先畫染色的面（第 2、3 格），再疊不染色的框（第 0、1 格） */
+function signPlate(scene: Phaser.Scene, key: string, cx: number, cy: number, off: boolean, tint: number, angle: number, depth: number, neon?: Phaser.GameObjects.Image[]): void {
+  scene.add.image(cx, cy, key, off ? 3 : 2).setTint(tint).setAngle(angle).setDepth(depth);
+  scene.add.image(cx, cy, key, off ? 1 : 0).setAngle(angle).setDepth(depth + 0.5);
+  // 夜裡會亮的燈箱：同一張面再疊一份加色、疊在夜色之上（DefenseScene 入夜時調亮）
+  if (neon && !off) neon.push(scene.add.image(cx, cy, key, 2).setTint(tint).setAngle(angle).setDepth(56).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0));
+}
+
+interface SignLights {
+  glows: NightLight[];
+  neon: Phaser.GameObjects.Image[];
+}
+
+/** 一間店的招牌：橫招（疊在店面圖的空白招牌板上）＋圖示＋店名，約一半的店在左右邊緣掛直招 */
+function shopSign(scene: Phaser.Scene, x: number, w: number, frontKey: string, s: ShopDef, rnd: Phaser.Math.RandomDataGenerator, signs: Sign[], lit: SignLights): void {
+  const sw = w >= 200 ? 176 : w >= 160 ? 140 : 112;
+  const key = `sign_${s.style}_${sw}`;
+  const lights = s.style === 'box' || s.style === 'cracked';
+  const faded = s.style === 'faded';
+  // 末日感：約 3 成熄燈／破損，2 成歪掉 1–2 px
+  const off = rnd.frac() < 0.3;
+  const angle = rnd.frac() < 0.2 ? rnd.pick([-1, 1]) * rnd.realInRange(0.5, 0.9) : 0;
+  const cx = x + w / 2;
+  const cy = B - FLOOR_H + 4 + 12;
+  const tint = faded ? mix(s.color, 0xb0aca0, 0.35) : s.color;
+  if (scene.textures.exists(key)) signPlate(scene, key, cx, cy, off, tint, angle, -68, lights ? lit.neon : undefined);
+  // 圖示在左、店名在右半部置中
+  const left = cx - sw / 2;
+  const iconX = left + 15;
+  const rad = Phaser.Math.DegToRad(angle);
+  scene.add.image(iconX, cy + Math.sin(rad) * (iconX - cx), 'sign_icons', SIGN_ICON.indexOf(s.icon)).setAngle(angle).setDepth(-66).setAlpha(off && lights ? 0.75 : 1);
+  const tx = left + 24 + (sw - 30) / 2;
+  const size = s.name.length >= 4 ? 10 : 11;
+  signs.push({ x: tx, y: cy + Math.sin(rad) * (tx - cx), text: s.name, color: off ? dimInk(s.ink, 0.45) : s.ink, size, angle });
+  if (lights && !off) lit.glows.push({ x: cx, y: cy + 4, scale: sw / 260, color: mix(s.color, 0xffffff, 0.4) });
+
+  // 帆布雨遮（店面圖沒畫雨遮的那幾張，約 4 成）
+  if (AWNING_OK.has(frontKey) && rnd.frac() < 0.4) {
+    const ak = `awning_${rnd.pick(['red', 'green', 'blue'])}_${w}`;
+    if (scene.textures.exists(ak)) scene.add.image(x, B - FLOOR_H + 4 + 26, ak).setOrigin(0).setDepth(-68);
+  }
+
+  // 直招：約一半的店，掛在店面左或右邊緣，往上延伸到二樓
+  if (!s.vert || rnd.frac() >= 0.5) return;
+  const tall = s.vert.length > 3 || rnd.frac() < 0.4;
+  const vw = tall ? 22 : 18;
+  const vh = tall ? 88 : 64;
+  const vkey = `vsign_${s.vstyle ?? 'box'}_${vw}`;
+  if (!scene.textures.exists(vkey)) return;
+  const rightSide = rnd.frac() < 0.5;
+  const vx = rightSide ? x + w - vw / 2 - 3 : x + vw / 2 + 3;
+  const vBottom = B - FLOOR_H + 1;
+  const vy = vBottom - vh / 2;
+  const voff = rnd.frac() < 0.3;
+  const vlit = s.vstyle !== 'tin';
+  signPlate(scene, vkey, vx, vy, voff, s.color, 0, -67, vlit ? lit.neon : undefined);
+  // 固定架：兩支鐵件從牆面伸出
+  const bx = rightSide ? vx + vw / 2 : vx - vw / 2 - 3;
+  for (const by of [vy - vh / 2 + 6, vy + vh / 2 - 8]) scene.add.rectangle(bx, by, 3, 2, 0x3a3c42).setOrigin(0).setDepth(-67);
+  const chars = [...s.vert];
+  const vsize = tall ? 10 : 9;
+  const step = Math.min(fontStep(vsize), (vh - 10) / chars.length);
+  const y0 = vy - (step * (chars.length - 1)) / 2;
+  chars.forEach((ch, i) => signs.push({ x: vx, y: y0 + i * step, text: ch, color: voff ? dimInk(s.ink, 0.45) : s.ink, size: vsize }));
+  if (vlit && !voff) lit.glows.push({ x: vx, y: vy, scale: 0.3, color: mix(s.color, 0xffffff, 0.4) });
+}
+
+/** 直書一個字佔的高度（text.ts fontPx + 1） */
+function fontStep(size: number): number {
+  return Math.max(9, Math.round((size * 4) / 3)) + 1;
 }
 
 /** 一排店面：一樓鐵捲門＋招牌，上面是二樓窗戶；偶爾是倒塌的空地 */
