@@ -10,6 +10,7 @@ import {
   type Ramp,
 } from '../data/crewLooks';
 import { crewBase } from '../data/crewBases';
+import { CREW_BASE_ANCHORS, type BaseAnchors } from '../data/crewBaseAnchors';
 
 /**
  * 紙娃娃換裝：把主角射擊圖依「部位遮罩」換色，再一層層疊上髮型、配件、帽子。
@@ -189,6 +190,8 @@ export interface Decorator {
   eachPart(part: Part, fn: (x: number, y: number, lum: number) => number | null): void;
   /** 這格這個位置是什麼部位 */
   partAt(x: number, y: number): Part;
+  /** 新風格底圖的頭、臉、軀幹位置（舊圖沒有） */
+  anchors?: BaseAnchors;
 }
 
 /** 換裝結果：圖＋給 WeaponRig 畫手臂用的袖子與膚色（從畫好的圖裡取樣） */
@@ -219,18 +222,20 @@ export function paintCrewSheet(src: Pixels, mask: Pixels, look: CrewLook, opt: P
 
   // 底圖模式（不同的人）：髮型、頭帶、護膝都跟著底圖，只換允許的部位
   const based = !!look.base;
+  // 新風格底圖（6.5 頭身）：配件、體型變形依錨點對位
+  const A = based && look.base ? CREW_BASE_ANCHORS[look.base] : undefined;
   const rc = look.recolor ?? { hair: true, top: true, bottom: true };
 
   for (let f = 0; f < frames; f++) {
     const ox = f * F;
     const dy = based ? 0 : headOffset(c, ox);
-    const ctx: FrameCtx = { c, ox, dy, look, hairRamp, skinRamp, gearRamp, headRamp };
+    const ctx: FrameCtx = { c, ox, dy, look, hairRamp, skinRamp, gearRamp, headRamp, a: A };
 
     // 1) 不綁頭帶：頭帶當成頭髮
     if (look.band === null) retag(c, ox, Part.Band, Part.Hair);
     // 2) 髮型修剪（帽子會再剪一次）
     if (!based) shapeHair(ctx);
-    if (look.head) clipForHat(ctx, HATS[look.head].clipY);
+    if (look.head && !A) clipForHat(ctx, HATS[look.head].clipY);
 
     // 3) 依部位換色
     recolor(c, ox, ranges, (part, t, x, y) => {
@@ -262,10 +267,16 @@ export function paintCrewSheet(src: Pixels, mask: Pixels, look: CrewLook, opt: P
     // 4) 加長的頭髮（畫在身後）
     if (!based || opt.extraHair) addHair(ctx);
     // 5) 身上配件、臉部配件、帽子
-    for (const id of look.body) BODY[id](ctx);
-    for (const id of look.face) FACE[id](ctx);
-    if (look.head) drawBitmap(ctx, HATS[look.head].art, headRamp, 'over', dy);
-    if (look.head === 'helmet') line(ctx, 22, 15 + dy, 23, 24 + dy, FIXED.b);
+    if (A) {
+      for (const id of look.body) BODY_N[id](ctx, A);
+      for (const id of look.face) FACE_N[id](ctx, A);
+      if (look.head) drawHatN(ctx, A, look.head);
+    } else {
+      for (const id of look.body) BODY[id](ctx);
+      for (const id of look.face) FACE[id](ctx);
+      if (look.head) drawBitmap(ctx, HATS[look.head].art, headRamp, 'over', dy);
+      if (look.head === 'helmet') line(ctx, 22, 15 + dy, 23, 24 + dy, FIXED.b);
+    }
     if (opt.decorate) {
       opt.decorate({
         frame: f,
@@ -282,31 +293,37 @@ export function paintCrewSheet(src: Pixels, mask: Pixels, look: CrewLook, opt: P
             }
         },
         partAt: (x, y) => (c.inside(ox + x, y + dy, ox) ? c.get(ox + x, y + dy) : Part.None),
+        anchors: A,
       });
     }
 
     // 6) 體格：脖子以下整段加寬或變窄（像素欄位複製／移除，不會糊）
-    if (look.widen) widenBody(c, ox, F, look.widen);
+    const geo: BodyGeo = A
+      ? { cx: A.cx, top: A.neckY + 1, bellyY0: A.neckY + 6, bellyY1: A.waistY + 2, front: 60, neck: A.chinY + 1, headX1: 63 }
+      : OLD_GEO;
+    if (look.widen) widenBody(c, ox, F, look.widen, geo);
     // 7) 啤酒肚、駝背
-    if (look.belly) addBelly(c, ox, look.belly);
-    if (look.hunch) hunchHead(c, ox, F, look.hunch);
+    if (look.belly) addBelly(c, ox, look.belly, geo);
+    if (look.hunch) hunchHead(c, ox, F, look.hunch, geo);
     // 8) 修外框
     reoutline(c, ox, F);
   }
-  return { width: c.w, height: c.h, data: c.px, colors: sampleArmColors(c, look, skinRamp, jacketRamp) };
+  return { width: c.w, height: c.h, data: c.px, colors: sampleArmColors(c, look, skinRamp, jacketRamp, A) };
 }
 
 /**
  * WeaponRig 畫手臂用的袖子顏色：取軀幹上衣像素（底圖手臂多半被手和槍擋住，取樣不準）。
  * 無袖的底圖（背心）手臂就是皮膚。
  */
-function sampleArmColors(c: Canvas, look: CrewLook, skinRamp: Ramp, jacketRamp: Ramp): PaintedCrew['colors'] {
+function sampleArmColors(c: Canvas, look: CrewLook, skinRamp: Ramp, jacketRamp: Ramp, A?: BaseAnchors): PaintedCrew['colors'] {
   const toHex = (p: RGB): number => (Math.round(p[0]) << 16) | (Math.round(p[1]) << 8) | Math.round(p[2]);
   const byLum = (a: RGB, b: RGB): number => lumOf(...a) - lumOf(...b);
   const sleeve: RGB[] = [];
   const skin: RGB[] = [];
-  for (let y = 26; y <= 40; y++) for (let x = 18; x <= 34; x++) if (c.get(x, y) === Part.Jacket) sleeve.push(c.rgb(x, y));
-  for (let y = 10; y <= 24; y++) for (let x = 20; x <= 36; x++) if (c.get(x, y) === Part.Skin) skin.push(c.rgb(x, y));
+  const [ty0, ty1, tx0, tx1] = A ? [A.neckY, A.waistY, A.torsoX0, A.torsoX1] : [26, 40, 18, 34];
+  const [hy0, hy1, hx0, hx1] = A ? [A.top, A.chinY, A.headX0, A.headX1] : [10, 24, 20, 36];
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (c.get(x, y) === Part.Jacket) sleeve.push(c.rgb(x, y));
+  for (let y = hy0; y <= hy1; y++) for (let x = hx0; x <= hx1; x++) if (c.get(x, y) === Part.Skin) skin.push(c.rgb(x, y));
   sleeve.sort(byLum);
   skin.sort(byLum);
   const skinMid = skin.length ? skin[Math.floor(skin.length * 0.6)] : hex(skinRamp[2]);
@@ -340,6 +357,8 @@ interface FrameCtx {
   skinRamp: Ramp;
   gearRamp: Ramp;
   headRamp: Ramp;
+  /** 新風格底圖的錨點 */
+  a?: BaseAnchors;
 }
 
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -489,19 +508,29 @@ function paintZone(
     }
 }
 
-/** 軀幹中線（第 0 格座標）與開始加寬的列 */
-const BODY_CENTER_X = 27;
-const BODY_TOP_Y = 25;
+/** 體型變形用的位置：軀幹中線、開始加寬的列、啤酒肚範圍、肚子最多推到哪、脖子那列 */
+interface BodyGeo {
+  cx: number;
+  top: number;
+  bellyY0: number;
+  bellyY1: number;
+  front: number;
+  neck: number;
+  /** 駝背時頭部搬移的右界（舊圖要避開手臂和槍） */
+  headX1: number;
+}
+/** 舊 Q 版圖（主角射擊圖）的位置 */
+const OLD_GEO: BodyGeo = { cx: 27, top: 25, bellyY0: 32, bellyY1: 47, front: 40, neck: 26, headX1: 41 };
 
 /**
  * 加寬：從中線往兩側推開，中間複製中線那一欄；變窄：從中線往內收。
  * 頭不動，所以壯的人看起來肩寬體厚、頭相對小；瘦的人反過來。
  */
-function widenBody(c: Canvas, ox: number, F: number, d: number): void {
-  const cx = ox + BODY_CENTER_X;
+function widenBody(c: Canvas, ox: number, F: number, d: number, geo: BodyGeo): void {
+  const cx = ox + geo.cx;
   const L = Math.ceil(Math.abs(d) / 2);
   const R = Math.floor(Math.abs(d) / 2);
-  for (let y = BODY_TOP_Y; y < c.h; y++) {
+  for (let y = geo.top; y < c.h; y++) {
     const rowPx: number[][] = [];
     const rowPart: number[] = [];
     for (let x = ox; x < ox + F; x++) {
@@ -541,29 +570,29 @@ function widenBody(c: Canvas, ox: number, F: number, d: number): void {
  * 啤酒肚：胸口以下、胯下以上，肚子那一段的前半身往前推（複製中線那欄），中間凸最多。
  * 手臂在更前面（x ≥ 37）且高度在肚子之上，不會被推到。
  */
-function addBelly(c: Canvas, ox: number, amount: number): void {
-  const y0 = 32;
-  const y1 = 47;
-  const cx = ox + BODY_CENTER_X;
+function addBelly(c: Canvas, ox: number, amount: number, geo: BodyGeo): void {
+  const y0 = geo.bellyY0;
+  const y1 = geo.bellyY1;
+  const cx = ox + geo.cx;
   for (let y = y0; y <= y1; y++) {
     const b = Math.round(amount * Math.sin((Math.PI * (y - y0)) / (y1 - y0)));
     if (b <= 0) continue;
     // 找這一列的前緣（中線往前第一個透明處）
     let edge = cx;
-    while (edge < ox + 63 && c.part[c.idx(edge + 1, y)] !== Part.None && edge < ox + 40) edge++;
+    while (edge < ox + 63 && c.part[c.idx(edge + 1, y)] !== Part.None && edge < ox + geo.front) edge++;
     for (let x = Math.min(ox + 63, edge + b); x > cx + b; x--) copyPx(c, x - b, y, x, y);
     for (let x = cx + 1; x <= cx + b; x++) copyPx(c, cx, y, x, y);
   }
 }
 
 /** 駝背：頭（肩膀以上）往前、往下移，像彎著腰 */
-function hunchHead(c: Canvas, ox: number, F: number, amount: number): void {
-  const neck = 26;
+function hunchHead(c: Canvas, ox: number, F: number, amount: number, geo: BodyGeo): void {
+  const neck = geo.neck;
   const dx = amount;
   const dy = Math.ceil(amount / 2);
   const buf: { x: number; y: number; px: number[]; part: number }[] = [];
   for (let y = 0; y < neck; y++)
-    for (let x = ox; x < ox + 41; x++) {
+    for (let x = ox; x < ox + geo.headX1; x++) {
       const i = c.idx(x, y);
       if (c.part[i] === Part.None || c.part[i] === Part.Gun) continue;
       buf.push({ x, y, px: [c.px[i * 4], c.px[i * 4 + 1], c.px[i * 4 + 2], c.px[i * 4 + 3]], part: c.part[i] });
@@ -582,7 +611,7 @@ function hunchHead(c: Canvas, ox: number, F: number, amount: number): void {
   }
   // 脖子後面露出的縫：用上衣補
   for (let y = neck - 2; y < neck + dy; y++)
-    for (let x = ox + 14; x < ox + BODY_CENTER_X + dx; x++) {
+    for (let x = ox + 14; x < ox + geo.cx + dx; x++) {
       const i = c.idx(x, y);
       if (c.part[i] !== Part.None) continue;
       const below = c.idx(x, y + 1);
@@ -933,5 +962,255 @@ const BODY: Record<BodyGearId, (ctx: FrameCtx) => void> = {
       'over',
     );
     drawBitmap(ctx, { x: 16, y: 26, rows: ['oooo', 'o23o', 'o22o', 'o12o', 'o12o', 'o11o', 'oooo'] }, ctx.gearRamp, 'behind');
+  },
+};
+
+// ───────────────────── 新風格底圖（6.5 頭身）的配件 ─────────────────────
+// 頭只有十來格高，舊的大頭點陣套不上去：帽子依頭的寬度程式畫，臉部、身上配件依錨點擺。
+// 都畫在駝背位移之前，駝背會把頭連同帽子、眼鏡一起搬。
+
+/** 在單格座標畫一點（不檢查底下是什麼） */
+function putN(ctx: FrameCtx, x: number, y: number, rgb: RGB, part: Part = Part.Gear): void {
+  if (y < 0 || !ctx.c.inside(ctx.ox + x, y, ctx.ox)) return;
+  ctx.c.set(ctx.ox + x, y, rgb, part);
+}
+
+function partN(ctx: FrameCtx, x: number, y: number): Part {
+  return y >= 0 && ctx.c.inside(ctx.ox + x, y, ctx.ox) ? ctx.c.get(ctx.ox + x, y) : Part.None;
+}
+
+/** 光從左上來：越右越暗 */
+function shadeN(r: Ramp, x: number, x0: number, x1: number, lift = 0): RGB {
+  const k = x1 > x0 ? (x - x0) / (x1 - x0) : 0.5;
+  return rampAt(r, 0.92 - 0.62 * k + lift);
+}
+
+function drawHatN(ctx: FrameCtx, A: BaseAnchors, id: HeadGearId): void {
+  const r = ctx.headRamp;
+  const t = A.top;
+  const x0 = A.headX0;
+  const x1 = A.headX1;
+  const xc = (x0 + x1) / 2;
+  const half = (x1 - x0) / 2 + 1;
+  // 每頂帽子：帽冠上緣、帽帶那列、帽冠半寬倍率
+  const spec: Record<HeadGearId, { top: number; band: number; w: number }> = {
+    cap: { top: t - 1, band: t + 2, w: 1 },
+    beanie: { top: t - 2, band: t + 3, w: 1 },
+    helmet: { top: t - 2, band: t + 4, w: 1.1 },
+    hardhat: { top: t - 2, band: t + 3, w: 1.05 },
+    bucket: { top: t - 1, band: t + 2, w: 0.9 },
+    cowboy: { top: t - 3, band: t + 1, w: 0.8 },
+  };
+  const s = spec[id];
+  // 帽冠以上的頭髮剪掉
+  for (let y = 0; y < s.top; y++)
+    for (let x = x0 - 3; x <= x1 + 3; x++) {
+      const p = partN(ctx, x, y);
+      if (p === Part.Hair || p === Part.Outline || p === Part.Gear || p === Part.Detail) ctx.c.clear(ctx.ox + x, y);
+    }
+  const H = s.band - s.top + 1;
+  for (let y = s.top; y <= s.band; y++) {
+    // 半橢圓：越上面越窄
+    const k = (s.band - y + 0.5) / (H + 0.5);
+    const hw = half * s.w * Math.sqrt(Math.max(0, 1 - k * k));
+    const a = Math.round(xc - hw);
+    const b = Math.round(xc + hw);
+    for (let x = a; x <= b; x++) {
+      let col = shadeN(r, x, a, b, y === s.band ? -0.25 : 0);
+      if (id === 'beanie' && y >= s.band - 1) col = rampAt(r, (x + y) % 2 ? 0.25 : 0.55);
+      if (id === 'hardhat' && Math.abs(x - xc) < 1) col = rampAt(r, 1);
+      if (id === 'cap' && y === s.top + 1 && x === Math.round(xc)) col = FIXED.w;
+      putN(ctx, x, y, col);
+    }
+  }
+  const brim = (y: number, a: number, b: number, lift = -0.3): void => {
+    for (let x = a; x <= b; x++) putN(ctx, x, y, shadeN(r, x, a, b, lift));
+  };
+  const by = s.band + 1;
+  if (id === 'cap') {
+    brim(by, Math.round(xc), x1 + 3);
+    for (let x = Math.round(xc) + 1; x <= x1 + 3; x++) if (partN(ctx, x, by + 1) !== Part.None) putN(ctx, x, by + 1, OUTLINE_RGB, Part.Outline);
+  } else if (id === 'helmet') {
+    brim(by, x0 - 1, x1 + 1, -0.4);
+    putN(ctx, x0 + 1, by + 1, FIXED.b);
+  } else if (id === 'hardhat') {
+    brim(by, x0 - 1, x1 + 3);
+  } else if (id === 'bucket') {
+    brim(by, x0 - 1, x1 + 1, -0.45);
+  } else if (id === 'cowboy') {
+    brim(by, x0 - 4, x1 + 4);
+    putN(ctx, x0 - 4, by - 1, rampAt(r, 0.6));
+    putN(ctx, x1 + 4, by - 1, rampAt(r, 0.4));
+    for (let x = Math.round(xc - half * s.w) + 1; x < Math.round(xc + half * s.w); x++) putN(ctx, x, s.band, FIXED.k);
+  }
+}
+
+const FACE_N: Record<FaceGearId, (ctx: FrameCtx, A: BaseAnchors) => void> = {
+  glasses: (ctx, A) => {
+    const F = A.faceX;
+    const E = A.eyeY;
+    for (let x = A.headX0 + 2; x < F - 6; x++) putN(ctx, x, E, FIXED.k);
+    const row: [number, RGB | 'g'][] = [[-6, OUTLINE_RGB], [-5, 'g'], [-4, 'g'], [-3, OUTLINE_RGB], [-2, 'g'], [-1, 'g'], [0, OUTLINE_RGB]];
+    for (const [ddx, col] of row) {
+      const x = F + ddx;
+      putN(ctx, x, E, col === 'g' ? mix(ctx.c.rgb(ctx.ox + x, E), [170, 210, 230], 0.5) : col);
+    }
+  },
+  sunglasses: (ctx, A) => {
+    const F = A.faceX;
+    const E = A.eyeY;
+    for (let x = A.headX0 + 2; x <= F; x++) putN(ctx, x, E, FIXED.k);
+    putN(ctx, F - 2, E, FIXED.w);
+    for (const x of [F - 5, F - 4, F - 2, F - 1]) putN(ctx, x, E + 1, FIXED.k);
+  },
+  goggles: (ctx, A) => {
+    const F = A.faceX;
+    const E = A.eyeY;
+    for (let x = A.headX0; x <= F; x++) putN(ctx, x, E - 1, FIXED.k);
+    for (const x of [F - 5, F - 4, F - 2, F - 1]) {
+      putN(ctx, x, E - 1, FIXED.a);
+      putN(ctx, x, E, x % 2 ? FIXED.y : FIXED.a);
+    }
+    putN(ctx, F - 3, E, OUTLINE_RGB, Part.Outline);
+    putN(ctx, F, E, OUTLINE_RGB, Part.Outline);
+  },
+  eyepatch: (ctx, A) => {
+    const F = A.faceX;
+    const E = A.eyeY;
+    line(ctx, A.headX0 + 1, E - 3, F - 3, E, FIXED.k);
+    for (const [x, y] of [[F - 3, E], [F - 2, E], [F - 3, E + 1], [F - 2, E + 1]]) putN(ctx, x, y, FIXED.k);
+  },
+  mask: (ctx, A) => {
+    for (let y = A.eyeY + 2; y <= A.chinY + 1; y++)
+      for (let x = A.faceX - 7; x <= A.faceX + 1; x++) {
+        const p = partN(ctx, x, y);
+        if (p === Part.Skin || p === Part.Detail || p === Part.Hair) putN(ctx, x, y, shadeN(ctx.gearRamp, x, A.faceX - 7, A.faceX + 1));
+      }
+  },
+  beard: (ctx, A) => {
+    for (let y = A.eyeY + 3; y <= A.chinY; y++)
+      for (let x = A.headX0 + 2; x <= A.faceX; x++) {
+        const p = partN(ctx, x, y);
+        if (p !== Part.Skin && p !== Part.Detail) continue;
+        if (y === A.eyeY + 3 && x >= A.faceX - 2) continue; // 嘴
+        putN(ctx, x, y, rampAt(ctx.hairRamp, ctx.c.lum(ctx.ox + x, y) / 255 + 0.1));
+      }
+  },
+  stubble: (ctx, A) => {
+    for (let y = A.eyeY + 3; y <= A.chinY; y++)
+      for (let x = A.headX0 + 2; x <= A.faceX; x++)
+        if (partN(ctx, x, y) === Part.Skin && hash2(x, y, 3) < 0.45) putN(ctx, x, y, mix(ctx.c.rgb(ctx.ox + x, y), hex(ctx.hairRamp[0]), 0.45), Part.Skin);
+  },
+  bandage: (ctx, A) => {
+    const y = A.eyeY + 2;
+    const x = A.faceX - 5;
+    putN(ctx, x, y, FIXED.w);
+    putN(ctx, x + 1, y, FIXED.l);
+    putN(ctx, x, y + 1, FIXED.l);
+    putN(ctx, x + 1, y + 1, FIXED.w);
+  },
+  cigarette: (ctx, A) => {
+    const y = A.eyeY + 3;
+    const x = A.faceX + 1;
+    putN(ctx, x, y, FIXED.w);
+    putN(ctx, x + 1, y, FIXED.w);
+    putN(ctx, x + 2, y, FIXED.a);
+  },
+};
+
+/** 某列最右（前緣）的不透明像素 x；沒有回傳 -1 */
+function frontAt(ctx: FrameCtx, y: number): number {
+  for (let x = 63; x >= 0; x--) if (partN(ctx, x, y) !== Part.None && partN(ctx, x, y) !== Part.Outline) return x;
+  return -1;
+}
+
+function backAt(ctx: FrameCtx, y: number): number {
+  for (let x = 0; x < 64; x++) if (partN(ctx, x, y) !== Part.None && partN(ctx, x, y) !== Part.Outline) return x;
+  return -1;
+}
+
+const BODY_N: Record<BodyGearId, (ctx: FrameCtx, A: BaseAnchors) => void> = {
+  vest: (ctx, A) => {
+    for (let y = A.neckY + 1; y < A.waistY; y++)
+      for (let x = A.torsoX0 - 1; x <= A.torsoX1 + 1; x++) {
+        if (partN(ctx, x, y) !== Part.Jacket) continue;
+        if (y <= A.neckY + 3 && Math.abs(x - A.cx - 1) <= 1) continue; // 領口露出裡面的衣服
+        putN(ctx, x, y, rampAt(ctx.gearRamp, ctx.c.lum(ctx.ox + x, y) / 150));
+      }
+    // 胸前兩個口袋
+    const py = A.neckY + 6;
+    if (py + 1 < A.waistY)
+      for (const px of [A.cx - 3, A.cx + 2])
+        for (const [ddx, ddy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) putN(ctx, px + ddx, py + ddy, rampAt(ctx.gearRamp, ddy ? 0.15 : 0.45));
+  },
+  hivis: (ctx, A) => {
+    const stripes = [A.neckY + 5, A.neckY + 10];
+    for (let y = A.neckY + 1; y < A.waistY; y++)
+      for (let x = A.torsoX0 - 1; x <= A.torsoX1 + 1; x++) {
+        if (partN(ctx, x, y) !== Part.Jacket) continue;
+        if (y <= A.neckY + 3 && Math.abs(x - A.cx - 1) <= 1) continue;
+        putN(ctx, x, y, stripes.includes(y) ? (x % 2 ? FIXED.w : FIXED.l) : rampAt(ctx.gearRamp, ctx.c.lum(ctx.ox + x, y) / 130 + 0.15));
+      }
+  },
+  armband: (ctx, A) => {
+    // 肩膀斷口（前側）綁一圈白底紅十字
+    for (let y = A.neckY + 2; y <= A.neckY + 4; y++) {
+      const f = frontAt(ctx, y);
+      if (f < 0) continue;
+      putN(ctx, f - 1, y, y === A.neckY + 3 ? FIXED.r : FIXED.w);
+      putN(ctx, f, y, FIXED.w);
+    }
+  },
+  toolbelt: (ctx, A) => {
+    const y = A.waistY;
+    const a = backAt(ctx, y);
+    const b = frontAt(ctx, y);
+    if (a < 0) return;
+    for (let x = a; x <= b; x++) putN(ctx, x, y, x === b - 2 ? FIXED.y : FIXED.b);
+    // 後腰的工具袋
+    const r = CLOTH[7].ramp;
+    for (let yy = y + 1; yy <= y + 3; yy++) for (let x = a - 1; x <= a + 2; x++) putN(ctx, x, yy, shadeN(r, x, a - 1, a + 2, yy === y + 3 ? -0.3 : 0));
+    putN(ctx, b - 1, y + 1, FIXED.m);
+    putN(ctx, b - 1, y + 2, FIXED.m);
+  },
+  bandolier: (ctx, A) => {
+    const n = A.waistY - 1 - (A.neckY + 1);
+    for (let i = 0; i <= n; i++) {
+      const y = A.neckY + 1 + i;
+      const x = Math.round(A.torsoX1 - 1 - (i * (A.torsoX1 - A.torsoX0 - 2)) / Math.max(1, n));
+      for (const [ddx, col] of [[0, i % 2 ? FIXED.y : FIXED.b], [1, FIXED.b]] as [number, RGB][]) {
+        const p = partN(ctx, x + ddx, y);
+        if (p === Part.Jacket || p === Part.Gear || p === Part.Skin || p === Part.Detail) putN(ctx, x + ddx, y, col);
+      }
+    }
+  },
+  backpack: (ctx, A) => {
+    const r = ctx.gearRamp;
+    for (let y = A.neckY + 1; y <= A.waistY; y++) {
+      const back = backAt(ctx, y);
+      if (back < 0) continue;
+      const w = y === A.neckY + 1 || y === A.waistY ? 3 : 4;
+      for (let x = back - w; x < back; x++)
+        if (partN(ctx, x, y) === Part.None) putN(ctx, x, y, shadeN(r, x, back - w, back, y === A.neckY + 6 ? -0.3 : 0));
+    }
+    // 肩帶
+    for (let y = A.neckY + 1; y <= A.neckY + 6; y++) {
+      const x = A.torsoX0 + 2 + Math.floor((y - A.neckY) / 3);
+      if (partN(ctx, x, y) === Part.Jacket || partN(ctx, x, y) === Part.Skin) putN(ctx, x, y, rampAt(r, 0.2));
+    }
+  },
+  scarf: (ctx, A) => {
+    const r = ctx.gearRamp;
+    for (let y = A.chinY + 1; y <= A.neckY + 1; y++)
+      for (let x = A.headX0; x <= A.headX1 + 1; x++) {
+        const p = partN(ctx, x, y);
+        if (p === Part.None || p === Part.Outline) continue;
+        putN(ctx, x, y, shadeN(r, x, A.headX0, A.headX1 + 1, y === A.neckY + 1 ? -0.3 : 0));
+      }
+    // 垂在背後的一截
+    for (let y = A.neckY + 1; y <= A.neckY + 6; y++) {
+      const back = backAt(ctx, y);
+      if (back > 0 && partN(ctx, back - 1, y) === Part.None) putN(ctx, back - 1, y, rampAt(r, 0.35));
+    }
   },
 };
