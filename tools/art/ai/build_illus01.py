@@ -35,7 +35,7 @@ SLOTS = ["s1", "s2", "great", "ok", "fail"]
 # id -> (key, w, h, kind, colors, vertical anchor 0 top .. 1 bottom)
 SPEC: dict[str, tuple[str, int, int, str, int, float]] = {
     "menu": ("illus_menu", 320, 180, "scene", 40, 0.5),
-    "logo": ("illus_logo", 200, 48, "cut", 20, 0.5),
+    "logo": ("illus_logo", 144, 50, "cut", 20, 0.5),
     "pro_roof": ("cine_pro_roof", 200, 75, "dusk", 32, 0.5),
     "pro_wake": ("cine_pro_wake", 100, 90, "dusk", 32, 0.5),
     "pro_yard": ("cine_pro_yard", 140, 85, "dusk", 32, 0.5),

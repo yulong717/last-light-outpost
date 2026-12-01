@@ -24,7 +24,7 @@
 | id | 比例 | key | 提示詞（後面接 STYLE） |
 | --- | --- | --- | --- |
 | menu | 16:9 | illus_menu 320×180 | Wide shot at night: a small fortified outpost built from a corner convenience store, sandbag walls, barbed wire, one warm lamp still burning on the roof. In the foreground center-bottom, AKAI seen from behind, holding a baseball bat, facing the outpost. Thick fog over the street, silhouettes of ZOMBIE crowd far away in the fog on the left and right, crescent moon, empty upper third of the image for a title. |
-| logo | 21:9 | illus_logo 200×48（透明底） | A decorative empty title plaque for a game logo, weathered dark metal plate with rivets, rusty edges, a small warm lamp glow on top, barbed wire wrapped at the corners, completely blank center, flat solid magenta (#FF00FF) background. |
+| logo | 21:9 | illus_logo 144×50（透明底，顯示 2 倍） | A decorative empty title plaque for a game logo, weathered dark metal plate with rivets, rusty edges, a small warm lamp glow on top, barbed wire wrapped at the corners, completely blank center, flat solid magenta (#FF00FF) background. |
 
 ### 序章（黃昏）
 | id | 比例 | key | 提示詞 |

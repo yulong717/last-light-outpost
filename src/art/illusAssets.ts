@@ -10,4 +10,14 @@
  * - evart_<事件>：探索事件分鏡 284×86，各區域共用（EventArt）
  * - comic_<事件>_<格>：QTE 漫畫格 128×78，各區域共用（ComicArt）
  */
-export const ILLUS_ASSETS: string[] = [];
+export const ILLUS_ASSETS: string[] = [
+  'cine_missing',
+  'cine_pro_door',
+  'cine_pro_grab',
+  'cine_pro_hand',
+  'cine_pro_roof',
+  'cine_pro_wake',
+  'cine_pro_yard',
+  'illus_logo',
+  'illus_menu',
+];

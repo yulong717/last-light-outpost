@@ -33,7 +33,7 @@ export class MenuScene extends Phaser.Scene {
     });
     // 文字底下壓一條暗帶，插畫上也讀得清楚
     const band = this.add.graphics();
-    band.fillStyle(0x000000, 0.4).fillRect(0, 60, GAME_WIDTH, 108);
+    band.fillStyle(0x000000, newArt ? 0.15 : 0.4).fillRect(0, 60, GAME_WIDTH, 108);
     band.fillStyle(0x000000, 0.2).fillRect(0, 56, GAME_WIDTH, 4).fillRect(0, 168, GAME_WIDTH, 4);
     band.fillStyle(0x000000, 0.5).fillRect(0, GAME_HEIGHT - 30, GAME_WIDTH, 30);
     // 標題底框（透明底，字仍由程式畫）
