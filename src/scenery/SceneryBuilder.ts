@@ -16,6 +16,7 @@ import {
 } from '../data/scenery';
 import type { NightLight } from '../fx/Atmosphere';
 import { pixelText } from '../utils/text';
+import { FAC_MODULES, type FacModule } from './FacadeModules';
 
 /**
  * 場景生成：依地點主題畫出天空、遠景、中景、主建築（或室內牆面）、地板，
@@ -103,10 +104,10 @@ export function buildScenery(scene: Phaser.Scene, o: SceneryOptions): SceneryRes
   const neon: Phaser.GameObjects.Image[] = [];
   let darkness = 0;
   if (o.setting === 'ext') {
-    const street = (o.facade ?? t.facade) === 'street';
-    drawSky(scene, t, uid, street);
-    drawFar(scene, t.far, t, W, uid, rnd, street);
-    drawMid(scene, t, W, uid, rnd, street);
+    const fac = o.facade ?? t.facade;
+    drawSky(scene, t, uid);
+    drawFar(scene, t.far, t, W, uid, rnd);
+    drawMid(scene, t, W, uid, rnd, fac);
     drawFacade(scene, o.facade ?? t.facade, t, W, uid, rnd, signs, { glows, neon });
     // 頂樓：腳下是水泥樓板，不是操場
     drawGround(scene, o.facade === 'rooftop' ? 'concrete' : t.floorExt, t, W, uid, rnd, o.facade ?? t.facade);
@@ -245,7 +246,7 @@ function layer(scene: Phaser.Scene, key: string, w: number, h: number, y: number
   scene.add.image(0, y, key).setOrigin(0).setScrollFactor(sf, 1).setDepth(depth);
 }
 
-/** 新風格背景圖（BootScene 載入的 scenery_<name>）：只有街道風格先換，其他風格仍用程式畫 */
+/** 新風格背景圖（BootScene 載入的 scenery_<name>）：圖存在就用圖，不存在退回程式畫 */
 function sceneryImg(scene: Phaser.Scene, use: boolean, name: string): string | null {
   const key = `scenery_${name}`;
   return use && scene.textures.exists(key) ? key : null;
@@ -257,8 +258,8 @@ function tileLayer(scene: Phaser.Scene, key: string, w: number, y: number, sf: n
   scene.add.tileSprite(0, y, w, h, key).setOrigin(0).setScrollFactor(sf, 1).setDepth(depth);
 }
 
-function drawSky(scene: Phaser.Scene, t: LocationTheme, uid: string, street = false): void {
-  const img = sceneryImg(scene, street, 'sky_night');
+function drawSky(scene: Phaser.Scene, t: LocationTheme, uid: string): void {
+  const img = sceneryImg(scene, true, 'sky_night');
   if (img) {
     tileLayer(scene, img, GAME_WIDTH, 0, 0, -100);
     return;
@@ -279,9 +280,9 @@ function drawSky(scene: Phaser.Scene, t: LocationTheme, uid: string, street = fa
   });
 }
 
-function drawFar(scene: Phaser.Scene, style: FarStyle, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator, street = false): void {
+function drawFar(scene: Phaser.Scene, style: FarStyle, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator): void {
   const fw = Math.ceil(GAME_WIDTH + (W - GAME_WIDTH) * 0.2) + 20;
-  const img = sceneryImg(scene, street && style === 'city', 'far_city');
+  const img = sceneryImg(scene, true, `far_${style}`);
   if (img) {
     tileLayer(scene, img, fw, GROUND_Y - scene.textures.get(img).getSourceImage().height, 0.2, -90);
     return;
@@ -320,9 +321,12 @@ function drawFar(scene: Phaser.Scene, style: FarStyle, t: LocationTheme, W: numb
   });
 }
 
-function drawMid(scene: Phaser.Scene, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator, street = false): void {
+/** 郊區風格的中景（樹、矮房、電線桿）；其他用街道中景 */
+const MID_SUBURB = new Set<FacadeStyle>(['homes', 'school', 'military', 'gas', 'gascenter', 'islandshop', 'site']);
+
+function drawMid(scene: Phaser.Scene, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator, facade: FacadeStyle): void {
   const mw = Math.ceil(GAME_WIDTH + (W - GAME_WIDTH) * 0.5) + 20;
-  const img = sceneryImg(scene, street, 'mid_street');
+  const img = sceneryImg(scene, true, MID_SUBURB.has(facade) ? 'mid_suburb' : 'mid_street');
   if (img) {
     tileLayer(scene, img, mw, GROUND_Y - scene.textures.get(img).getSourceImage().height, 0.5, -80);
     return;
@@ -368,6 +372,7 @@ function drawFacade(
   lit: SignLights,
 ): void {
   if (style === 'street' && shopfrontImages(scene, W, t, uid, rnd, signs, lit)) return;
+  if (style !== 'street' && facadeImages(scene, style, W, uid, rnd, signs)) return;
   layer(scene, `fac-${uid}`, W, GROUND_Y + 2, 0, 1, -70, (p) => {
     switch (style) {
       case 'gas':
@@ -492,6 +497,91 @@ function shopfrontImages(scene: Phaser.Scene, W: number, t: LocationTheme, uid: 
     if (useSigns) shopSign(scene, x, w, key, shops[shop++ % shops.length], rnd, signs, lit);
     else signs.push({ x: x + w / 2, y: B - FLOOR_H + 16, text: names[shop++ % names.length], color: '#f4ecd8', size: 11 });
     x += w;
+  }
+  return true;
+}
+
+/**
+ * 新風格建築模組（FacadeModules.ts、scenery_fac_<name>）：依風格排版，空白牌面上的字照舊由 signs 畫。
+ * 該風格有任何一張模組沒載入就回傳 false（整個退回程式畫法）。
+ */
+function facadeImages(scene: Phaser.Scene, style: FacadeStyle, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator, signs: Sign[]): boolean {
+  const base: FacadeStyle = style === 'gascenter' ? 'gas' : style;
+  const mods = FAC_MODULES[base];
+  if (!mods || !mods.every((m) => scene.textures.exists(`scenery_fac_${m.name}`))) return false;
+  const by = (n: string): FacModule => mods.find((m) => m.name === n)!;
+  const put = (m: FacModule, x: number): void => {
+    scene.add.image(x, 0, `scenery_fac_${m.name}`).setOrigin(0).setScrollFactor(1, 1).setDepth(-70);
+    for (const pl of m.plates ?? []) {
+      let text = pl.text;
+      if (text === 'class') text = `${rnd.between(1, 6)}年${rnd.between(1, 5)}班`;
+      else if (text === 'vert') text = rnd.pick(['診所', '補習', '小吃', '奉茶']).split('').join('\n');
+      signs.push({ x: x + pl.x + pl.w / 2, y: pl.y + pl.h / 2, text, color: pl.color, size: pl.size });
+    }
+  };
+  /** 依序排滿 */
+  const row = (seq: string[]): void => {
+    for (let x = 0, i = 0; x < W; i++) {
+      const m = by(seq[i % seq.length]);
+      put(m, x);
+      x += m.w;
+    }
+  };
+  /** 隨機排滿、不連續重複同一張 */
+  const shuffled = (names: string[]): void => {
+    let last = '';
+    for (let x = 0; x < W; ) {
+      let n = rnd.pick(names);
+      if (n === last) n = names[(names.indexOf(n) + 1) % names.length];
+      last = n;
+      put(by(n), x);
+      x += by(n).w;
+    }
+  };
+  switch (base) {
+    case 'gas': {
+      // 每 760 一組：雨棚、價目牌、便利商店、修車間（雙向公路版讓便利商店落在戰場中間）
+      const start = style === 'gascenter' ? Math.round(W / 2) - 458 - 760 : 0;
+      for (let x0 = start; x0 < W; x0 += 760) {
+        put(by('gas_canopy'), x0 + 20);
+        put(by('gas_pole'), x0 + 314);
+        put(by('gas_store'), x0 + 368);
+        put(by('gas_garage'), x0 + 556);
+      }
+      break;
+    }
+    case 'homes':
+      shuffled(mods.map((m) => m.name));
+      break;
+    case 'hospital':
+      row(['hospital_win', 'hospital_er', 'hospital_win', 'hospital_cross', 'hospital_win', 'hospital_win']);
+      break;
+    case 'police':
+      row(['police_win', 'police_win', 'police_door', 'police_win', 'police_win', 'police_win']);
+      break;
+    case 'school':
+      row(['school_room1', 'school_room2', 'school_room1']);
+      // 前面 1.8m 的圍牆與鐵欄（可平鋪）
+      scene.add.tileSprite(0, 0, W, 208, 'scenery_fac_school_wall').setOrigin(0).setDepth(-69);
+      break;
+    case 'market':
+      row(['market_front']);
+      break;
+    case 'alley':
+      shuffled(['alley_1', 'alley_2', 'alley_3']);
+      // 頭上的電線照舊程式畫
+      layer(scene, `fac-wire-${uid}`, W, 60, 0, 1, -69, (p) => {
+        for (let k = 0; k < 3; k++) {
+          const y0 = 34 + k * 9;
+          for (let x = 0; x < W; x += 2) p.rect(x, y0 + Math.round(Math.sin(x / 90 + k) * 4), 2, 1, 0x101114);
+        }
+      });
+      break;
+    case 'parking':
+      row(['parking_1', 'parking_1', 'parking_2']);
+      break;
+    default:
+      return false;
   }
   return true;
 }
@@ -1094,9 +1184,17 @@ function sidewalkTrim(p: Painter, W: number, c = 0x4a4c50): void {
 
 function drawGround(scene: Phaser.Scene, style: FloorStyle, t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator, facade: FacadeStyle): void {
   const H = GAME_HEIGHT - GROUND_Y;
-  const img = sceneryImg(scene, facade === 'street' && style === 'asphalt', 'ground_street');
+  const name = style === 'asphalt' ? (facade === 'parking' ? 'ground_asphalt' : 'ground_street') : `ground_${style}`;
+  const img = sceneryImg(scene, true, name);
   if (img) {
     tileLayer(scene, img, W, GROUND_Y, 1, -60);
+    // 停車場的斜線標線照舊程式畫，疊在地面圖上
+    if (facade === 'parking') {
+      layer(scene, `gnd-park-${uid}`, W, H, GROUND_Y, 1, -59, (p) => {
+        const top = LANE_TOP - GROUND_Y - 2;
+        for (let x = 30; x < W; x += 76) p.line(x, top + 6, x - 14, H - 4, 0xd8d8c8, 0.4);
+      });
+    }
     return;
   }
   layer(scene, `gnd-${uid}`, W, H, GROUND_Y, 1, -60, (p) => {

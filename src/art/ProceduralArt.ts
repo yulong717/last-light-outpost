@@ -325,7 +325,8 @@ export function createBarricadeStyles(scene: Phaser.Scene): void {
   const H = 56;
   for (const style of BARRICADE_STYLES) {
     const key = barricadeKey(style);
-    if (scene.textures.exists(key)) scene.textures.remove(key);
+    // 新風格路障圖（BootScene 載入的 barricade_<style>.png）存在就不再用程式畫
+    if (scene.textures.exists(key)) continue;
     const t = scene.textures.createCanvas(key, W * BARRICADE_FRAMES, H)!;
     const ctx = t.getContext();
     for (let f = 0; f < BARRICADE_FRAMES; f++) {

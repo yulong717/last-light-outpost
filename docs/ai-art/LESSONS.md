@@ -35,3 +35,6 @@
 - 2026-12-01｜截圖｜headless Chrome＋CDP（--remote-debugging-port）也行：等 Boot 場景結束才 start('Defense')（否則整個畫面是 __MISSING 綠框），用 renderer.snapshot 取圖；vite 用自己的 cacheDir，別跟主 checkout 共用 node_modules/.vite。
 - 2026-12-01｜槍枝 10 把（新風格）｜槍只有 15–50 px 又要精準拆件，AI 縮圖會把 1–2 px 的滑套／彈匣糊掉：改用 `tools/art/ai/build_guns.py` 程式畫（材質字元圖→每部件自動 3 階明暗、鏽點刮痕、4 鄰外框），所有部件同一張畫布。左輪轉輪從主體的「窗」露出來：主體外框要排除轉輪那塊（`window=True`），否則外框把轉輪蓋黑。
 - 2026-12-01｜截圖｜白天隊員不跑 update，WeaponRig 不會動：截開火／換彈要手動呼叫 `c.updateRig(dt, null)` 推進；隊員要拿指定的槍得把槍加進 `armory.owned`、補彈藥，否則載彈時打光退回 M1911。阿凱 = hero `student`。
+- 2026-12-02｜背景第 2 批（Meta AI）｜內建瀏覽器開 meta.ai：新對話（JS 點 `a[href="/"]`）→ 打字送出 → 等約 25 秒；同一對話裡「Edit the FIRST image … but damaged」就能做損壞格。圖網址要點縮圖開檢視器才載入（`img[alt="AI 產生的影音內容"]` 依序就是本對話所有圖），用 curl 抓 webp 轉 png（`tools/art/ai/build_bg02.py`）。
+- 2026-12-02｜背景第 2 批｜Meta 的「洋紅」常是髒紫（183,44,141）：改用 `bg_key`（取邊框粉紫色中位數、距離 <70 從邊框灌水）才去得乾淨。多張分開生的模組配色、窗型完全對不起來：一棟建築改成生一張 21:9 長立面再切模組（crops.json `{"src","box","vfull":true}`），`vfull` 讓同一棟的模組共用垂直範圍，橫帶才會對齊。
+- 2026-12-02｜背景第 2 批｜Meta 圖常偏亮像白天：模組夜色後中位亮度 >96 就整張壓暗；Meta 偶爾會在圖下方多畫一排人物或地面，用 crops.json 切掉。
