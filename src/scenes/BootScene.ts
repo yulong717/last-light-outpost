@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GRIP_SHEETS, gripDataKey, gripKey } from '../art/MeleeGrip';
-import { PAD, createWeaponTextures, setWeaponGrip, stripArms } from '../art/WeaponArt';
+import { PAD, createWeaponTextures, setGunArt, setWeaponGrip, stripArms, type GunArtData } from '../art/WeaponArt';
 import { PLACEHOLDER_COLORS } from '../config';
 import { ENEMIES } from '../data/enemies';
 import { createBarricadeStyles, createBarricadeTexture, registerHeadFrames } from '../art/ProceduralArt';
@@ -25,6 +25,8 @@ const SCENERY_IMAGES = ['sky_night', 'far_city', 'mid_street', 'ground_street', 
 const SIGN_STYLES = ['box', 'tin', 'faded', 'cracked', 'wood'];
 /** 新風格近戰武器圖 */
 const NEW_MELEE = ['knife', 'machete', 'bat', 'axe', 'katana'];
+/** 新風格槍枝（tools/art/ai/build_guns.py）：gun_<id>.json 列出有哪些部件，部件 PNG 載成 wpn_<id>_<part> */
+const NEW_GUNS = ['m1911', 'python', 'mp5', 'm4a1', 'ak47', 'coach', 'm1014', 'barrett', 'm249', 'crossbow'];
 
 /** 新風格阿凱的影格表：'grip' 表示有同名 .json 握把資料 */
 const AKAI_NEW_SHEETS: [string, 'grip' | ''][] = [
@@ -104,6 +106,14 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('sign_icons', 'assets/sprites/scenery/signs/sign_icons.png', { frameWidth: 16, frameHeight: 16 });
     for (const c of ['red', 'green', 'blue']) for (const w of [136, 170, 204]) this.load.image(`awning_${c}_${w}`, `assets/sprites/scenery/signs/awning_${c}_${w}.png`);
     // 新風格近戰武器圖（art/ai/out/weapons）：wpn_<id>_body 與圖示共用同一張，握把點在 json
+    for (const id of NEW_GUNS) {
+      const key = `gun_${id}_data`;
+      // json 載完才知道有哪些部件，再把部件圖排進同一輪載入
+      this.load.once(`filecomplete-json-${key}`, (_k: string, _t: string, d: GunArtData) => {
+        for (const p of Object.keys(d?.parts ?? {})) this.load.image(`wpn_${id}_${p}`, `assets/sprites/weapons/gun_${id}_${p}.png`);
+      });
+      this.load.json(key, `assets/sprites/weapons/gun_${id}.json`);
+    }
     for (const id of NEW_MELEE) {
       this.load.image(`wpn_${id}_body`, `assets/sprites/weapons/wpn_${id}_body.png`);
       this.load.image(`wpn_${id}_icon`, `assets/sprites/weapons/wpn_${id}_body.png`);
@@ -133,6 +143,11 @@ export class BootScene extends Phaser.Scene {
     for (const id of NEW_MELEE) {
       const d = this.cache.json.get(`wpn_${id}_body_data`) as { grip?: [number, number] } | undefined;
       if (d?.grip) setWeaponGrip(id, [d.grip[0] - PAD, d.grip[1] - PAD]);
+    }
+    // 新風格槍枝：部件圖載到了才用它的錨點，否則照舊畫字元圖
+    for (const id of NEW_GUNS) {
+      const d = this.cache.json.get(`gun_${id}_data`) as GunArtData | undefined;
+      if (d?.parts && this.textures.exists(`wpn_${id}_body`)) setGunArt(id, d);
     }
     createWeaponTextures(this);
     this.placeholder('player', 20, 44, PLACEHOLDER_COLORS.player, true);

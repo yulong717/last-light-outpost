@@ -1,0 +1,40 @@
+{
+ "id": "python",
+ "width": 19,
+ "height": 12,
+ "outline": 1,
+ "facing": "right",
+ "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "grip": [
+  3,
+  7
+ ],
+ "muzzle": [
+  17,
+  3
+ ],
+ "eject": [
+  6,
+  4
+ ],
+ "reach": 13,
+ "drop": 0,
+ "parts": {
+  "mag": {
+   "box": [
+    3,
+    2,
+    7,
+    5
+   ]
+  },
+  "body": {
+   "box": [
+    0,
+    0,
+    19,
+    12
+   ]
+  }
+ }
+}

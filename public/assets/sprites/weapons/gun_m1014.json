@@ -1,0 +1,48 @@
+{
+ "id": "m1014",
+ "width": 38,
+ "height": 11,
+ "outline": 1,
+ "facing": "right",
+ "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "grip": [
+  13,
+  7
+ ],
+ "muzzle": [
+  36,
+  3
+ ],
+ "eject": [
+  16,
+  3
+ ],
+ "reach": 6,
+ "drop": 1,
+ "parts": {
+  "body": {
+   "box": [
+    0,
+    0,
+    38,
+    11
+   ]
+  },
+  "action": {
+   "box": [
+    16,
+    2,
+    4,
+    3
+   ],
+   "travel": [
+    -3,
+    0
+   ]
+  }
+ },
+ "fore": [
+  25,
+  4
+ ]
+}

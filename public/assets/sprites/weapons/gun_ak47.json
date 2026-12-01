@@ -1,0 +1,56 @@
+{
+ "id": "ak47",
+ "width": 38,
+ "height": 13,
+ "outline": 1,
+ "facing": "right",
+ "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "grip": [
+  13,
+  6
+ ],
+ "muzzle": [
+  36,
+  3
+ ],
+ "eject": [
+  19,
+  2
+ ],
+ "reach": 6,
+ "drop": 1,
+ "parts": {
+  "mag": {
+   "box": [
+    17,
+    4,
+    8,
+    9
+   ]
+  },
+  "body": {
+   "box": [
+    0,
+    0,
+    38,
+    10
+   ]
+  },
+  "action": {
+   "box": [
+    19,
+    2,
+    4,
+    3
+   ],
+   "travel": [
+    -5,
+    0
+   ]
+  }
+ },
+ "fore": [
+  26,
+  4
+ ]
+}
