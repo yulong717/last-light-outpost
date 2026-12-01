@@ -1,0 +1,162 @@
+{
+ "prop_barrel": {
+  "frameWidth": 20,
+  "frameHeight": 30,
+  "frames": 2,
+  "bottomRow": 29,
+  "states": [
+   "intact",
+   "dented_leaking"
+  ]
+ },
+ "prop_crate": {
+  "frameWidth": 22,
+  "frameHeight": 20,
+  "frames": 2,
+  "bottomRow": 19,
+  "states": [
+   "intact",
+   "smashed"
+  ]
+ },
+ "prop_ammobox": {
+  "frameWidth": 24,
+  "frameHeight": 14,
+  "frames": 2,
+  "bottomRow": 13,
+  "states": [
+   "closed",
+   "open"
+  ]
+ },
+ "prop_gascan": {
+  "frameWidth": 13,
+  "frameHeight": 13,
+  "frames": 1,
+  "bottomRow": 12,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_jersey": {
+  "frameWidth": 68,
+  "frameHeight": 28,
+  "frames": 1,
+  "bottomRow": 27,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_sandbags": {
+  "frameWidth": 66,
+  "frameHeight": 30,
+  "frames": 1,
+  "bottomRow": 29,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_tires": {
+  "frameWidth": 24,
+  "frameHeight": 22,
+  "frames": 1,
+  "bottomRow": 21,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_dumpster": {
+  "frameWidth": 62,
+  "frameHeight": 44,
+  "frames": 1,
+  "bottomRow": 43,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_trashbags": {
+  "frameWidth": 30,
+  "frameHeight": 20,
+  "frames": 1,
+  "bottomRow": 19,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_cone": {
+  "frameWidth": 14,
+  "frameHeight": 24,
+  "frames": 1,
+  "bottomRow": 23,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_boxes": {
+  "frameWidth": 40,
+  "frameHeight": 36,
+  "frames": 1,
+  "bottomRow": 35,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_pallet": {
+  "frameWidth": 42,
+  "frameHeight": 44,
+  "frames": 1,
+  "bottomRow": 43,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_debris": {
+  "frameWidth": 36,
+  "frameHeight": 12,
+  "frames": 1,
+  "bottomRow": 11,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_hydrant": {
+  "frameWidth": 16,
+  "frameHeight": 26,
+  "frames": 1,
+  "bottomRow": 25,
+  "states": [
+   "intact"
+  ]
+ },
+ "prop_lamppost": {
+  "frameWidth": 52,
+  "frameHeight": 202,
+  "frames": 2,
+  "bottomRow": 201,
+  "states": [
+   "lit",
+   "broken"
+  ]
+ },
+ "prop_car_white": {
+  "frameWidth": 156,
+  "frameHeight": 50,
+  "frames": 2,
+  "bottomRow": 49,
+  "states": [
+   "intact",
+   "burnt"
+  ]
+ },
+ "barricade": {
+  "frameWidth": 28,
+  "frameHeight": 56,
+  "frames": 3,
+  "bottomRow": 55,
+  "states": [
+   "intact",
+   "plank_missing",
+   "half"
+  ]
+ }
+}
