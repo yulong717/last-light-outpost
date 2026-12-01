@@ -59,6 +59,8 @@ export function hasEventArt(id: string): boolean {
 export function ensureEventArt(scene: Phaser.Scene, eventId: string, zone: string): string {
   const key = `evart_${eventId}_${zone}`;
   if (scene.textures.exists(key)) return key;
+  // 新風格插圖各區域共用一張（src/art/illusAssets.ts）
+  if (scene.textures.exists(`evart_${eventId}`)) return `evart_${eventId}`;
   const l = lookFor(zone);
   const draw = PAINTERS[eventId] ?? paintStash;
   canvasTexture(scene, key, W, H, (p) => {

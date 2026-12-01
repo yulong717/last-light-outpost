@@ -11,6 +11,7 @@ import { createFxTextures } from '../fx/FxTextures';
 import { createPropTextures } from '../art/PropArt';
 import { createHeroTextures } from '../art/HeroArt';
 import { facModuleFiles } from '../scenery/FacadeModules';
+import { ILLUS_ASSETS } from '../art/illusAssets';
 
 /** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
 const NEW_PROPS: [string, number, number][] = [
@@ -104,6 +105,8 @@ export class BootScene extends Phaser.Scene {
     // 新風格物件與路障（art/ai/out/props）：尺寸與格數同 PropArt，載入後程式就不再畫那幾個
     for (const [id, w, h] of NEW_PROPS) this.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
     this.load.spritesheet('barricade', 'assets/sprites/props/barricade.png', { frameWidth: 28, frameHeight: 56 });
+    // 新風格靜態插圖（首頁、序章、章節、事件分鏡、QTE 漫畫）：同名 key 優先於程式畫的占位圖
+    for (const k of ILLUS_ASSETS) this.load.image(k, `assets/sprites/illus/${k}.png`);
     for (const n of SCENERY_IMAGES) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
     for (const n of SCENERY_IMAGES_2) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
     for (const st of NEW_BARRICADES) this.load.spritesheet(`barricade_${st}`, `assets/sprites/props/barricade_${st}.png`, { frameWidth: 28, frameHeight: 56 });
