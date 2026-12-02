@@ -77,10 +77,33 @@ export const FAC_MODULES: Partial<Record<FacadeStyle, FacModule[]>> = {
     { name: 'parking_1', w: 220 },
     { name: 'parking_2', w: 220, plates: [{ x: 100, y: 108, w: 26, h: 26, text: 'P', color: '#ffffff', size: 16 }] },
   ],
+  // 第 3 批（Meta AI，tools/art/ai/build_bg03.py）
+  military: [
+    { name: 'mil_wall_a', w: 111 },
+    { name: 'mil_wall_b', w: 107 },
+    { name: 'mil_bunker', w: 92 },
+    { name: 'mil_wall_c', w: 143 },
+    { name: 'mil_tower', w: 64 },
+  ],
+  rooftop: [
+    { name: 'roof_tank', w: 111 },
+    { name: 'roof_rail', w: 66 },
+    { name: 'roof_ac', w: 153 },
+    { name: 'roof_hut', w: 153 },
+  ],
+  islandshop: [
+    { name: 'island_lot_l', w: 277 },
+    { name: 'island_store', w: 231, plates: [{ x: 68, y: 68, w: 88, h: 18, text: '孤島小店　24H', color: '#e8f0e0', size: 9 }] },
+    { name: 'island_lot_r', w: 258 },
+  ],
+  site: [
+    { name: 'site_frame', w: 341 },
+    { name: 'site_crane', w: 150 },
+  ],
 };
 
 /** 已經做好、要載入的模組（沒做的風格不列，免得 404） */
-export const FAC_READY: FacadeStyle[] = ['homes', 'hospital', 'police', 'school', 'gas', 'market', 'alley', 'parking'];
+export const FAC_READY: FacadeStyle[] = ['homes', 'hospital', 'police', 'school', 'gas', 'market', 'alley', 'parking', 'military', 'rooftop', 'islandshop', 'site'];
 
 export function facModuleFiles(): string[] {
   return FAC_READY.flatMap((s) => (FAC_MODULES[s] ?? []).map((m) => `fac_${m.name}`));
