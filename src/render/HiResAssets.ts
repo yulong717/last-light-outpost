@@ -9,15 +9,15 @@ import { HIRES_GEN_IMAGES, HIRES_GEN_SHEETS } from './hiresManifest';
  * 「顯示尺寸」減半、UV 不變：遊戲程式看到的寬高、座標、握把點都和 64 版一樣，畫面上 1 個貼圖像素＝1 個螢幕像素。
  * 沒有 2 倍版的素材照舊用 64 版（在 2 倍畫布上像素比較粗）。
  *
- * 開關：網址加 ?hires=1（?hires=0 關），或 localStorage llo_hires=1。預設關。
+ * 預設開啟（全面 128，2026-12-02）。除錯用：網址加 ?hires=0 或 localStorage llo_hires=0 改回 64 素材。
  */
 export const HIRES: boolean = (() => {
   try {
     const q = new URLSearchParams(window.location.search);
     if (q.has('hires')) return q.get('hires') !== '0';
-    return window.localStorage?.getItem('llo_hires') === '1';
+    return window.localStorage?.getItem('llo_hires') !== '0';
   } catch {
-    return false;
+    return true;
   }
 })();
 
@@ -71,8 +71,10 @@ const SHEETS: [string, number, number, boolean][] = [
 ];
 
 const ALL_IMAGES = [...IMAGES, ...HIRES_GEN_IMAGES];
+/** 圖示直接用本體圖的近戰武器（BootScene NEW_MELEE） */
+const MELEE_ICON = new Set(['knife', 'machete', 'bat', 'axe', 'katana']);
 const ALL_SHEETS: [string, number, number, boolean][] = [...SHEETS, ...HIRES_GEN_SHEETS.map(([k, w, h]) => [k, w, h, false] as [string, number, number, boolean])];
-const KEYS = new Set<string>([...ALL_IMAGES, ...ALL_SHEETS.map((s) => s[0])]);
+const KEYS = new Set<string>([...ALL_IMAGES, ...ALL_SHEETS.map((s) => s[0]), ...[...MELEE_ICON].map((id) => `wpn_${id}_icon`)]);
 
 /**
  * 在 BootScene.preload() 最前面呼叫：先排進 2 倍版，之後同 key 的 64 版會被 Loader 當成重複而略過。
@@ -81,6 +83,11 @@ export function loadHiRes(load: Phaser.Loader.LoaderPlugin): void {
   if (!HIRES) return;
   patchCrop();
   for (const k of ALL_IMAGES) load.image(k, `${DIR}/${k}.png`);
+  // 近戰武器的圖示和本體是同一張圖（BootScene 也是這樣載）
+  for (const k of ALL_IMAGES) {
+    const m = /^wpn_(\w+)_body$/.exec(k);
+    if (m && MELEE_ICON.has(m[1])) load.image(`wpn_${m[1]}_icon`, `${DIR}/${k}.png`);
+  }
   for (const [k, w, h, grip] of ALL_SHEETS) {
     load.spritesheet(k, `${DIR}/${k}.png`, { frameWidth: w * HIRES_K, frameHeight: h * HIRES_K });
     if (grip) load.json(`${k}_data`, `${DIR}/${k}.json`);
@@ -116,7 +123,7 @@ export function applyHiResAssets(scene: Phaser.Scene): void {
     const tex = scene.textures.get(key);
     if (tex.source[0].width < 2) continue;
     // TileSprite 會照影格的 cut 範圍把來源複製成平鋪用貼圖，縮過的影格只會複製到左上 1/4：另存一份原尺寸給平鋪用
-    if (ALL_IMAGES.includes(key)) scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
+    if (key.startsWith('scenery_') && ALL_IMAGES.includes(key)) scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
     shrinkTexture(tex, HIRES_K);
   }
   for (const [k, , , grip] of SHEETS) {
