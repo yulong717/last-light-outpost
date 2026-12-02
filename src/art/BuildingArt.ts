@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { isHiRes } from '../render/HiResAssets';
 
 /**
  * 據點建築的像素圖，全部用程式畫（規則同 ProceduralArt：整數像素、固定調色盤、1px 深色外框）。
@@ -20,7 +21,11 @@ function sheet(
   frames: number,
   draw: (px: Px, frame: number, rnd: Phaser.Math.RandomDataGenerator) => void,
 ): void {
-  if (scene.textures.exists(key)) scene.textures.remove(key);
+  if (scene.textures.exists(key)) {
+    // 2 倍模式已載入 AI 重畫的版本（public/assets/sprites/hires/bld_*.png）就用它
+    if (isHiRes(scene, key)) return;
+    scene.textures.remove(key);
+  }
   const t = scene.textures.createCanvas(key, w * frames, h)!;
   const ctx = t.getContext();
   for (let f = 0; f < frames; f++) {
