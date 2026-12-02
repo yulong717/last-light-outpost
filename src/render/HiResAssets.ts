@@ -79,6 +79,12 @@ function shrinkFrame(f: Phaser.Textures.Frame, k: number): void {
   fr.centerY = Math.floor(fr.height / 2);
 }
 
+/** 貼圖（或其中幾格）的顯示尺寸除以 K，並標記成 2 倍貼圖 */
+export function shrinkTexture(tex: Phaser.Textures.Texture, K: number, frames?: Phaser.Textures.Frame[]): void {
+  for (const f of frames ?? tex.getFrameNames(true).map((n) => tex.get(n))) shrinkFrame(f, K);
+  (tex as unknown as { __hires?: true }).__hires = true;
+}
+
 /** BootScene.create() 最前面呼叫：載入成功的 2 倍貼圖縮成 64 版的顯示尺寸，握把 json 換算回 64 座標 */
 export function applyHiResAssets(scene: Phaser.Scene): void {
   if (!HIRES) return;
@@ -88,8 +94,7 @@ export function applyHiResAssets(scene: Phaser.Scene): void {
     if (tex.source[0].width < 2) continue;
     // TileSprite 會照影格的 cut 範圍把來源複製成平鋪用貼圖，縮過的影格只會複製到左上 1/4：另存一份原尺寸給平鋪用
     if (IMAGES.includes(key)) scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
-    for (const name of tex.getFrameNames(true)) shrinkFrame(tex.get(name), HIRES_K);
-    (tex as unknown as { __hires?: true }).__hires = true;
+    shrinkTexture(tex, HIRES_K);
   }
   for (const [k, , , grip] of SHEETS) {
     if (!grip) continue;

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GORE_REGION, goreBase, widenOf, type GoreBase } from './ZombieComposer';
 import { registerHeadFrames } from './ProceduralArt';
+import { addHiResCanvas, canvasOf, downK, liftK, nativePixels, texK } from '../render/HiResPixels';
 
 /**
  * 霧屍斷肢的執行期貼圖：拿合成好的霧屍貼圖（zb_*、zombie_basic、zombie_brute）再切一次。
@@ -145,6 +146,9 @@ export function warmGore(scene: Phaser.Scene, key: string, urgent = false): void
 
 /** 讀出整張貼圖的像素 */
 function pixels(scene: Phaser.Scene, key: string): ImageData {
+  // 2 倍貼圖：在縮回 64 的複本上切（src/render/HiResPixels.ts），輸出時再升回 2 倍
+  const K = texK(scene, key);
+  if (K !== 1) return downK(nativePixels(scene, key), K);
   const src = scene.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
   const cv = document.createElement('canvas');
   cv.width = src.width;
@@ -311,12 +315,18 @@ function* buildArmless(scene: Phaser.Scene, key: string): Job {
   yield;
   // 分段執行期間可能已被別人做好（理論上不會，保險）
   if (scene.textures.exists(out)) return out;
-  const cv = document.createElement('canvas');
-  cv.width = W;
-  cv.height = F;
-  cv.getContext('2d')!.putImageData(img, 0, 0);
-  const tex = scene.textures.addCanvas(out, cv)!;
-  for (let f = 0; f < frames; f++) tex.add(f, 0, f * F, 0, F, F);
+  const K = texK(scene, key);
+  if (K === 1) {
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = F;
+    cv.getContext('2d')!.putImageData(img, 0, 0);
+    const tex = scene.textures.addCanvas(out, cv)!;
+    for (let f = 0; f < frames; f++) tex.add(f, 0, f * F, 0, F, F);
+  } else {
+    const cv = canvasOf(liftK(img, pixels(scene, key), nativePixels(scene, key), K));
+    addHiResCanvas(scene, out, cv, K, Array.from({ length: frames }, (_, f) => [f, f * F, 0, F, F] as [number, number, number, number, number]));
+  }
   registerAnims(scene, out, false);
   registerHeadFrames(scene, out, base.neck, F);
   return out;
@@ -418,10 +428,21 @@ function* buildCrawl(scene: Phaser.Scene, key: string, armless: boolean): Job {
   }
   yield;
   if (scene.textures.exists(out)) return out;
-  cx.putImageData(dst, 0, 0);
   info.cx = (minX + maxX + 1) / 2;
-  const tex = scene.textures.addCanvas(out, cv)!;
-  CRAWL_SRC.forEach((_, n) => tex.add(n, 0, n * F, 0, F, F));
+  const K = texK(scene, srcKey);
+  if (K === 1) {
+    cx.putImageData(dst, 0, 0);
+    const tex = scene.textures.addCanvas(out, cv)!;
+    CRAWL_SRC.forEach((_, n) => tex.add(n, 0, n * F, 0, F, F));
+  } else {
+    // 輸出第 n 格的 MX 欄 = 來源第 CRAWL_SRC[n] 格的 F-1-MX 欄（左右翻轉）
+    const map = (x: number, y: number) => {
+      const n = Math.floor(x / F);
+      return { x: CRAWL_SRC[n] * F + F - 1 - (x - n * F), y, mirror: true };
+    };
+    const hiCv = canvasOf(liftK(dst, img, nativePixels(scene, srcKey), K, map));
+    addHiResCanvas(scene, out, hiCv, K, CRAWL_SRC.map((_, n) => [n, n * F, 0, F, F] as [number, number, number, number, number]));
+  }
   crawlInfo.set(out, info);
   registerAnims(scene, out, true);
   return out;
@@ -480,10 +501,10 @@ function* buildParts(scene: Phaser.Scene, key: string): Job {
   }
   yield;
   if (scene.textures.exists(out)) return out;
-  cx.putImageData(dst, 0, 0);
-  const tex = scene.textures.addCanvas(out, cv)!;
+  const K = texK(scene, key);
+  const frames: [string, number, number, number, number][] = [];
   const add = (name: string, slot: number, l: number, t: number, w: number, h: number) => {
-    if (w > 0 && h > 0) tex.add(name, 0, slot * F + l, t, w, h);
+    if (w > 0 && h > 0) frames.push([name, slot * F + l, t, w, h]);
   };
   const [a, l, h] = box;
   add('arm', 0, a.l, a.t, a.r - a.l + 1, a.b - a.t + 1);
@@ -499,6 +520,15 @@ function* buildParts(scene: Phaser.Scene, key: string): Job {
       const y1 = h.t + Math.floor((hh * (gy + 1)) / 2);
       add(`h${gy * 3 + gx}`, 2, x0, y0, x1 - x0, y1 - y0);
     }
+  }
+  if (K === 1) {
+    cx.putImageData(dst, 0, 0);
+    const tex = scene.textures.addCanvas(out, cv)!;
+    for (const [n, x, y, w, h] of frames) tex.add(n, 0, x, y, w, h);
+  } else {
+    // 碎塊都取自第 0 格、位置不變：輸出第 slot 格的 X 欄 = 來源的 X 欄
+    const hiCv = canvasOf(liftK(dst, img, nativePixels(scene, key), K, (x, y) => ({ x: x % F, y })));
+    addHiResCanvas(scene, out, hiCv, K, frames);
   }
   return out;
 }

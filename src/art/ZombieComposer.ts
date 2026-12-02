@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { HatId, HsvShift, PantsPattern, ShirtPattern } from '../data/zombies';
 import { registerHeadFrames } from './ProceduralArt';
+import { addHiResCanvas, canvasOf, liftK, logicalSource, nativePixels, texK } from '../render/HiResPixels';
 import { ZOMBIE_NECK_ROW } from './sprites';
 
 /**
@@ -152,6 +153,9 @@ interface BaseData {
   /** 影格邊長 */
   F: number;
   spec: ZombieBaseSpec;
+  /** 底圖實際像素倍率（128 試做的 2 倍底圖 = 2）；hi = 2 倍原圖像素，合成完用它把細節升回去 */
+  K: number;
+  hi?: ImageData;
 }
 
 interface FrameInfo {
@@ -214,7 +218,9 @@ function loadBase(scene: Phaser.Scene, spec: ZombieBaseSpec = ZOMBIE_BASES.basic
   if (cache.has(spec.key)) return cache.get(spec.key)!;
   const F = spec.size;
   const tex = tm.get(spec.key);
-  const img = tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  // 2 倍底圖：在縮回 64 的複本上分類、合成（src/render/HiResPixels.ts）
+  const K = texK(scene, spec.key);
+  const img = K === 1 ? (tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement) : logicalSource(scene, spec.key);
   if (!img || img.width < F * FRAMES || img.height < F) {
     cache.set(spec.key, null);
     return null;
@@ -244,7 +250,7 @@ function loadBase(scene: Phaser.Scene, spec: ZombieBaseSpec = ZOMBIE_BASES.basic
   keepEyes(region, cv.width, cv.height, F);
   const frames: FrameInfo[] = [];
   for (let f = 0; f < FRAMES; f++) frames.push(frameInfo(region, cv.width, f, spec));
-  const data: BaseData = { w: cv.width, h: cv.height, rgba, region, hsv, vRange, frames, F, spec };
+  const data: BaseData = { w: cv.width, h: cv.height, rgba, region, hsv, vRange, frames, F, spec, K, hi: K === 1 ? undefined : nativePixels(scene, spec.key) };
   cache.set(spec.key, data);
   return data;
 }
@@ -509,30 +515,40 @@ export function composeZombie(scene: Phaser.Scene, look: BodyLook): string {
   }
   rc.putImageData(img, 0, 0);
 
+  // 2 倍底圖：64 座標的合成結果升回 2 倍，沒換色的地方用 2 倍原圖的像素（K = 1 時就是 raw）
+  const K = base.K;
+  const FK = F * K;
+  const rawK = K === 1 ? raw : canvasOf(liftK(img, { width: W, height: F, data: base.rgba }, base.hi!, K));
+
   // 加寬：每格以身體中心為軸水平縮放（最近鄰，保持像素硬邊）
   const cv = document.createElement('canvas');
-  cv.width = W;
-  cv.height = F;
+  cv.width = W * K;
+  cv.height = FK;
   const cc = cv.getContext('2d')!;
   cc.imageSmoothingEnabled = false;
   for (let f = 0; f < FRAMES; f++) {
     if (Math.abs(look.widen - 1) < 0.01) {
-      cc.drawImage(raw, f * F, 0, F, F, f * F, 0, F, F);
+      cc.drawImage(rawK, f * FK, 0, FK, FK, f * FK, 0, FK, FK);
       continue;
     }
     const cxm = frameCenter(base, f);
-    const w = Math.round(F * look.widen);
-    const dx = Math.round(cxm - cxm * look.widen);
+    const w = Math.round(F * look.widen) * K;
+    const dx = Math.round(cxm - cxm * look.widen) * K;
     cc.save();
     cc.beginPath();
-    cc.rect(f * F, 0, F, F);
+    cc.rect(f * FK, 0, FK, FK);
     cc.clip();
-    cc.drawImage(raw, f * F, 0, F, F, f * F + dx, 0, w, F);
+    cc.drawImage(rawK, f * FK, 0, FK, FK, f * FK + dx, 0, w, FK);
     cc.restore();
   }
 
-  const tex = scene.textures.addCanvas(key, cv)!;
-  for (let f = 0; f < FRAMES; f++) tex.add(f, 0, f * F, 0, F, F);
+  let tex: Phaser.Textures.CanvasTexture;
+  if (K === 1) {
+    tex = scene.textures.addCanvas(key, cv)!;
+    for (let f = 0; f < FRAMES; f++) tex.add(f, 0, f * F, 0, F, F);
+  } else {
+    tex = addHiResCanvas(scene, key, cv, K, Array.from({ length: FRAMES }, (_, f) => [f, f * F, 0, F, F] as [number, number, number, number, number]));
+  }
   registerAnims(scene, key);
   registerHeadFrames(scene, key, spec.neck, F);
   widenByKey.set(key, look.widen);
