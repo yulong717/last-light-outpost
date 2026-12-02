@@ -60,6 +60,10 @@ const SHEETS: [string, number, number, boolean][] = [
   ['akai_grip_swing', 64, 64, true],
   ['akai_grip_stab', 64, 64, true],
   ['akai_grip_chop', 64, 64, true],
+  // 霧屍底圖（ZombieComposer 換裝、斷肢都依倍率運作）：一般 128、巨屍 144
+  ['zombie_basic', 64, 64, false],
+  ['zombie_brute', 72, 72, false],
+  ['zombie_runner', 64, 64, false],
 ];
 
 const KEYS = new Set<string>([...IMAGES, ...SHEETS.map((s) => s[0])]);
