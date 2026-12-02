@@ -72,3 +72,24 @@ ZombieComposer、ZombieGore、CrewArt（crewPaint）、MeleeGrip、WeaponArt、P
 | 本分支 `?hires=1`＋把來源換成最近鄰 2 倍（`fake_2x_sources.js`），每 2 格取 1 格 vs main | 未加寬的霧屍與其斷肢、隊員 24 人全部相同（隊員只有完全透明像素的 RGB 不同）；加寬 1.1 的霧屍約 12% 像素不同（2 倍畫布上加寬取樣的欄不一樣，不是錯誤）；武器旋轉在 2 倍像素上做，邊緣取樣比較細 |
 
 防禦畫面截圖無法逐像素比：同一版本連跑兩次就有約 5 萬像素不同（招牌、雨、動畫時間），main 與 `?hires=0` 的差異（約 2 萬像素）在這個範圍內。
+
+## 第 2 階段：阿凱全套 128（`tools/art/ai/build_hires_akai2.py`）
+
+新風格阿凱實際用到的 11 張影格表全部有 128 版（`public/assets/sprites/hires/`）：
+
+| 影格表 | 格數 | 來源 |
+| --- | --- | --- |
+| akai_ready_idle／ready_walk | 4／8 | 試做（第 0 階段） |
+| akai_walk | 8 | 1024 靜態（still_akai_walk s3）→ 128 關鍵 → H3 影片 seed 1 |
+| akai_run | 8 | 新生 1024 靜態（跑步）→ 128 關鍵 → H3 影片 seed 1 |
+| akai_hit | 3 | 1024 靜態 hitA／hitB 直接縮成 128，排 A／B／A |
+| akai_death | 6 | 新生 1024 站姿與倒地 → H3 影片「站→倒」取 5 格＋倒地關鍵 |
+| akai_ai_idle／akai_ai_walk（拿槍的無手臂身體） | 4／8 | 1024 無手臂靜態 → H3 影片 seed 1 |
+| akai_grip_swing／stab／chop（＋json） | 6 | 1024 舉起／收招靜態 → 128 關鍵 → H3 三段影片（起手、出手、收招）；揮擊用 seed 1、出手格取進度 0.7（seed 2 有白色刀光弧），劈砍用 seed 2，刺用 seed 1 |
+
+- 128 關鍵姿勢共 14 張（`art/ai/out/hires/akai128_keys_x2.png`），共用一組 24 色調色盤（akai128_palette.npy）。
+- 握把 json：hand 是 128 影格像素、`"scale": 2`，遊戲載入時換算回 64；角度沿用 64 版（含手調的格）。
+- H3：新靜態 6 張（每張 15～31 秒）、影片 28 支（23～43 秒），GPU 合計約 17 分鐘。
+- 舊的 Q 版持武器影格（akai_ai_melee*、*_bat／knife／machete）在新風格下不使用（新風格用握姿＋WeaponRig），不轉 128。
+
+截圖：`23_akai_64_128.png`（11 張影格表 64 與 128 並排）、`23_akai_game_off.png`／`23_akai_game_on.png`（入夜揮棒的實際畫面）。

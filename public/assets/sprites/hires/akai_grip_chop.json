@@ -1,0 +1,63 @@
+{
+ "frameWidth": 128,
+ "frameHeight": 128,
+ "footRow": 125,
+ "scale": 2,
+ "frames": [
+  {
+   "hand": [
+    90,
+    69
+   ],
+   "angle": 260
+  },
+  {
+   "hand": [
+    89,
+    46
+   ],
+   "angle": 211
+  },
+  {
+   "hand": [
+    94,
+    56
+   ],
+   "angle": 40
+  },
+  {
+   "hand": [
+    92,
+    69
+   ],
+   "angle": 55
+  },
+  {
+   "hand": [
+    86,
+    71
+   ],
+   "angle": 65
+  },
+  {
+   "hand": [
+    63,
+    77
+   ],
+   "angle": 80
+  }
+ ],
+ "_notes": {
+  "frames": "0-1 wind-up (1 = raise key), 2 hit, 3 end key, 4-5 recover",
+  "hand": "128-frame pixels (game divides by scale); angle kept from the 64 sheet",
+  "seed": 2,
+  "video_frames": {
+   "windup": 9,
+   "strike": 20,
+   "recover": [
+    3,
+    8
+   ]
+  }
+ }
+}

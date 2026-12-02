@@ -49,6 +49,17 @@ const IMAGES: string[] = [
 const SHEETS: [string, number, number, boolean][] = [
   ['akai_ready_idle', 64, 64, true],
   ['akai_ready_walk', 64, 64, true],
+  ['akai_walk', 64, 64, false],
+  ['akai_run', 64, 64, false],
+  ['akai_hit', 64, 64, false],
+  ['akai_death', 64, 64, false],
+  // 拿槍用的無手臂身體
+  ['akai_ai_idle', 64, 64, false],
+  ['akai_ai_walk', 64, 64, false],
+  // 新風格近戰握姿（揮、刺、劈）＋握把 json
+  ['akai_grip_swing', 64, 64, true],
+  ['akai_grip_stab', 64, 64, true],
+  ['akai_grip_chop', 64, 64, true],
 ];
 
 const KEYS = new Set<string>([...IMAGES, ...SHEETS.map((s) => s[0])]);
