@@ -162,3 +162,12 @@ ZombieComposer、ZombieGore、CrewArt（crewPaint）、MeleeGrip、WeaponArt、P
 開關在上面第 2 項決定、處理完之前先保留。
 
 截圖：`28_default_menu.png`、`28_default_night.png`（不加任何參數，預設就是 128）。
+
+## 特效與霧屍頭飾改 2 倍（分支 ai-art/hires-fx）
+
+- `src/fx/FxTextures.ts`：煙、霧（抖色圓）、光暈（同心圓）、暗角（2×2 抖色）、曳光彈在 2 倍像素上畫，抖色與圓更細；彈殼、木屑、影子、血點照比例放大。
+- `src/art/WeaponArt.ts`：槍口火光 4 種以 2 倍像素重算形狀（核心、尖刺更細）；彈殼、彈頭、快速裝填器照比例放大。
+- `src/art/ZombieComposer.ts` 頭飾 `zgear`（9 種帽子＋變異標記）：像素圖放大 2 倍後外框收成 1 個 2 倍像素（和 128 霧屍線寬一致），輪廓大小不變。
+- 全部以 `HIRES` 判斷；64 模式下這 21 張貼圖與 main 逐位元相同（已比對）。
+
+截圖：`29_fx_64_128.png`（左 64 放大、右 2 倍）、`29_fx_game.png`（第 6 夜）。
