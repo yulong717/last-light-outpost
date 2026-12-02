@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { OUTLINE, PALETTE, WEAPON_MAPS, type PartMap, type WeaponMap } from './weaponMaps';
+import { addHiResCanvas, texK } from '../render/HiResPixels';
 
 /**
  * 把 weaponMaps.ts 的像素圖畫成 Phaser 貼圖：
@@ -75,8 +76,19 @@ function size(map: WeaponMap): { w: number; h: number } {
   return { w: w + PAD * 2, h: h + PAD * 2 };
 }
 
-function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): void {
+function canvasTexture(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, K = 1): void {
   if (scene.textures.exists(key)) return;
+  if (K !== 1) {
+    // 2 倍部件（128 試做）：畫在 K 倍畫布上，顯示尺寸縮回 w×h；draw 用的是 K 倍座標
+    const cv = document.createElement('canvas');
+    cv.width = w * K;
+    cv.height = h * K;
+    const ctx = cv.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    draw(ctx);
+    addHiResCanvas(scene, key, cv, K, []);
+    return;
+  }
   const tex = scene.textures.createCanvas(key, w, h);
   if (!tex) return;
   draw(tex.getContext());
@@ -142,12 +154,14 @@ function createPngGun(scene: Phaser.Scene, id: string, d: GunArtData): void {
   const order: PartName[] = ['hinge', 'mag', 'body', 'action'];
   const parts = order.filter((p) => d.parts[p] && scene.textures.exists(`wpn_${id}_${p}`));
   const img = (p: PartName) => scene.textures.get(`wpn_${id}_${p}`).getSourceImage() as CanvasImageSource;
+  // 部件是 2 倍圖時（128 試做）圖示與掉落彈匣也做成 2 倍；K = 1 時座標不變
+  const K = texK(scene, `wpn_${id}_body`);
   canvasTexture(scene, `wpn_${id}_icon`, d.width, d.height, (ctx) => {
     for (const p of parts) ctx.drawImage(img(p), 0, 0);
-  });
+  }, K);
   const mb = d.parts.mag?.box;
   if (mb && parts.includes('mag')) {
-    canvasTexture(scene, `wpn_${id}_magdrop`, mb[2], mb[3], (ctx) => ctx.drawImage(img('mag'), mb[0], mb[1], mb[2], mb[3], 0, 0, mb[2], mb[3]));
+    canvasTexture(scene, `wpn_${id}_magdrop`, mb[2], mb[3], (ctx) => ctx.drawImage(img('mag'), mb[0] * K, mb[1] * K, mb[2] * K, mb[3] * K, 0, 0, mb[2] * K, mb[3] * K), K);
   }
   info.set(id, { map, w: d.width, h: d.height, parts: (['body', 'action', 'mag', 'hinge'] as PartName[]).filter((p) => parts.includes(p)) });
 }
@@ -277,6 +291,8 @@ export function stripArms(scene: Phaser.Scene, srcKey: string, frame: string | n
   if (!scene.textures.exists(srcKey)) return null;
   const src = scene.textures.getFrame(srcKey, frame);
   if (!src || src.width < 64) return null;
+  const K = texK(scene, srcKey);
+  if (K !== 1) return stripArmsK(scene, key, src, K);
   const tex = scene.textures.createCanvas(key, 64, 64);
   if (!tex) return null;
   const ctx = tex.getContext();
@@ -307,5 +323,43 @@ export function stripArms(scene: Phaser.Scene, srcKey: string, frame: string | n
   }
   ctx.putImageData(img, 0, 0);
   tex.refresh();
+  return key;
+}
+
+/** stripArms 的 2 倍版：手臂範圍照 64 座標判斷，在 2 倍像素上擦除、切口補 1 px 外框 */
+function stripArmsK(scene: Phaser.Scene, key: string, src: Phaser.Textures.Frame, K: number): string | null {
+  const S = 64 * K;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const ctx = cv.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(src.source.image as CanvasImageSource, src.cutX, src.cutY, S, S, 0, 0, S, S);
+  const img = ctx.getImageData(0, 0, S, S);
+  const d = img.data;
+  const erased = new Uint8Array(S * S);
+  for (let Y = 0; Y < S; Y++) {
+    for (let X = 0; X < S; X++) {
+      const x = Math.floor(X / K);
+      const y = Math.floor(Y / K);
+      const arm = (y >= 25 && y <= 37 && x >= 37) || (y >= 17 && y <= 24 && x >= 40);
+      if (!arm) continue;
+      const i = (Y * S + X) * 4;
+      if (d[i + 3] === 0) continue;
+      d[i + 3] = 0;
+      erased[Y * S + X] = 1;
+    }
+  }
+  for (let Y = 0; Y < S; Y++) {
+    for (let X = 0; X < S - 1; X++) {
+      if (!erased[Y * S + X + 1]) continue;
+      const i = (Y * S + X) * 4;
+      if (d[i + 3] === 0) continue;
+      d[i] = 20;
+      d[i + 1] = 8;
+      d[i + 2] = 4;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  addHiResCanvas(scene, key, cv, K, []);
   return key;
 }

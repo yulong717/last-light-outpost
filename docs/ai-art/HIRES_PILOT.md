@@ -1,0 +1,74 @@
+# 128 解析度試做（hires-pilot）
+
+目的：評估把人物從 64×64 升到 128×128、其他素材同步 2 倍。這是試做，預設關閉，不影響目前的遊戲。
+
+## 開關與做法
+
+- 開：網址加 `?hires=1`（`?hires=0` 關），或 `localStorage.llo_hires = '1'`。預設關。
+- 畫布本來就以 `RENDER_SCALE`（2～4）倍繪製、鏡頭放大回 640×360（`src/render/RenderScale.ts`），
+  所以 UI 文字早就是 2 倍以上字級，不用另外改；`GAME_WIDTH/HEIGHT` 不變。
+- `src/render/HiResAssets.ts`：
+  - `loadHiRes()` 在 BootScene.preload 最前面排入 2 倍 PNG（`public/assets/sprites/hires/<key>.png`），同 key 的 64 版被 Loader 當成重複略過。
+  - `applyHiResAssets()` 在 BootScene.create 最前面把 2 倍貼圖每個影格的顯示尺寸減半、UV 不變：
+    遊戲程式看到的寬高、座標、腳底線都和 64 版一樣，畫面上 1 個貼圖像素 = 1 個螢幕像素（RENDER_SCALE 2 時）。
+  - 握把 json 有 `"scale": 2` 時換算回 64 座標（frameWidth、footRow、hand）。
+  - TileSprite 會照影格的 cut 範圍複製來源，縮過的影格只會複製到 1/4：另存 `<key>__full` 原尺寸貼圖給平鋪用，
+    `hiResTile()` 回傳它和 tileScale 1/2（`SceneryBuilder.tileLayer` 已改用）。
+- 沒有 2 倍版的素材照舊用 64 版（在 2 倍畫布上像素比較粗）。
+
+## 這次做的 2 倍素材（`public/assets/sprites/hires/`）
+
+| 素材 | 來源 | 腳本 |
+| --- | --- | --- |
+| 阿凱 ready_idle（4 格）、ready_walk（8 格），128×128、腳底第 125 列 | H3 1024 靜態圖縮成 128 關鍵姿勢 → H3 影片（key ×4＝512）重新生成 → 4×4 取眾數縮回 128 | `tools/art/ai/build_hires_akai.py`（llo-tools 執行） |
+| 天空、遠景、中景、地面、店面 1～3 | 與第 4 批同一張 Meta／H3 原圖，所有尺寸與列號 ×2 重新縮 | `tools/art/ai/build_hires_street.py` |
+| 首頁主視覺、標題底框、序章 7 張 | 同一張 Meta 原圖重新縮成 2 倍 | `build_illus01.py build2 …` |
+
+H3 影片 4 支（2 動作 × 2 seed）每支 30～47 秒，VRAM 峰值約 15.5 GB。選 seed 1。
+
+## 截圖
+
+- `docs/screenshots/art-style/22_hires_off.png`、`22_hires_on.png`：同一個防禦畫面（第 1 夜，阿凱備戰姿勢）
+- `22_hires_off_day.png`、`22_hires_on_day.png`：白天同一畫面（看得到背景差異）
+- `22_akai_64_128.png`：阿凱 64（放大 4 倍）與 128（放大 2 倍）並排
+- `22_menu_hires.png`：首頁 2 倍
+
+## 全面改 128 的估計
+
+| 類別 | 做法 | 生成量 | GPU／額度 |
+| --- | --- | --- | --- |
+| 阿凱全部動作（待機、走、跑、受擊、倒地、射擊、換彈、三種武器的備戰待機／走路與各段招式，約 25 組） | 每組先做 128 關鍵姿勢（H3 Image 2～4 seed），再 H3 影片 2 seed | 約 75 張 H3 Image＋50 支影片 | 約 70 分鐘 GPU |
+| 霧屍 3 型（一般、跑屍、巨屍，各 26 格） | 姿勢類 stills 3 seed、死亡／爬起影片 | 約 90 張 Image＋24 支影片 | 約 45 分鐘 GPU |
+| 隊員 18 人無手臂底圖＋部位遮罩 | H3 Image 2 seed／人 | 36 張 | 約 20 分鐘 GPU |
+| 物件、車輛、路障、立面模組、背景 | 原圖多為 1024 以上，重新後處理即可 | 0（少數小原圖重生） | 幾分鐘 |
+| 插圖 67 張 | Meta 原圖都在，重新縮 | 0 張 Meta | — |
+| 招牌、槍枝（程式畫） | 腳本改 2 倍材質圖／重畫部件 | — | 人工為主 |
+
+合計 H3 約 2～2.5 小時 GPU；挑 seed、修格、對齊握把與遮罩是主要工時，估 10～14 小時。Meta 幾乎不用新額度（只有修正時照探索矩陣規則出圖）。
+
+## 遇到的問題與風險
+
+1. **像素級讀取的系統要改**：`ZombieComposer`、`ZombieGore`、`CrewArt`、`MeleeGrip`、`WeaponArt` 直接讀貼圖像素、在 64 座標合成新貼圖。霧屍、隊員、武器升 128 前，這些合成要改成依貼圖實際倍率工作。這次沒碰（只換了阿凱備戰兩組、背景、插圖）。
+2. **`setCrop`** 用在 2 倍貼圖上會以減半後的尺寸裁，位置不對；目前用到 crop 的地方沒有換成 2 倍素材。
+3. **手機 3 倍畫布**：2 倍貼圖 ×1.5 不是整數倍，像素會不均勻；要在手機上清楚得做 3 倍素材或把手機鎖 2 倍／4 倍。
+4. **記憶體**：2 倍素材 4 倍像素；全面換掉後貼圖記憶體約 ×4（目前 sprites 總共數 MB，仍在可接受範圍）。
+5. **截圖環境**：無頭 Chrome 用 swiftshader 時入夜畫面整片 __MISSING 綠框；改用 GPU（`--enable-gpu`）才正常。`applyHiResAssets` 最初改 `realWidth`（getter）會丟錯，讓 Boot 之後的貼圖都沒建，已改成改 `data.sourceSize`。
+6. 64 與 128 同時存在時，舊 64 素材在旁邊會顯得更粗；要全面換才看得出一致感。
+
+## 第 1 階段：合成程式依倍率運作（`src/render/HiResPixels.ts`）
+
+ZombieComposer、ZombieGore、CrewArt（crewPaint）、MeleeGrip、WeaponArt、ProceduralArt.registerHeadFrames 改成依貼圖實際倍率 K 運作：
+
+- K = 1（64 素材）：完全走原本的程式。
+- K = 2：合成邏輯照舊在 64 座標跑，輸入是 2 倍貼圖每 2×2 取眾數色的複本（部位分類、錨點、遮罩規則都不用改）；
+  合成完用 `liftK` 升回 2 倍：沒換色的像素用 2 倍原圖、換過色的保留 2 倍原圖的明暗、新畫的東西（背包、血、斷口）放大成 2×2。
+  加寬、旋轉的武器、拆手臂直接在 2 倍像素上做。輸出貼圖的影格顯示尺寸縮回 64 版，呼叫端不用改。
+
+驗證（`tools/hires/`：`compose_textures.js` 合成 16 種霧屍外觀（一般／巨屍、8 種花色、加寬、頭髮、裙子、背包）＋斷手／爬行／碎塊、24 個隊員、5 把近戰武器旋轉、拆手臂，共 66 張貼圖；`dump_textures.mjs` 存檔並比雜湊）：
+
+| 比對 | 結果 |
+| --- | --- |
+| main（cb88446）vs 本分支 `?hires=0` | 66 張貼圖 PNG 與影格資料**逐位元相同** |
+| 本分支 `?hires=1`＋把來源換成最近鄰 2 倍（`fake_2x_sources.js`），每 2 格取 1 格 vs main | 未加寬的霧屍與其斷肢、隊員 24 人全部相同（隊員只有完全透明像素的 RGB 不同）；加寬 1.1 的霧屍約 12% 像素不同（2 倍畫布上加寬取樣的欄不一樣，不是錯誤）；武器旋轉在 2 倍像素上做，邊緣取樣比較細 |
+
+防禦畫面截圖無法逐像素比：同一版本連跑兩次就有約 5 萬像素不同（招牌、雨、動畫時間），main 與 `?hires=0` 的差異（約 2 萬像素）在這個範圍內。

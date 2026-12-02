@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { hiResTile } from '../render/HiResAssets';
 import { GAME_HEIGHT, GAME_WIDTH, GROUND_Y, LANE_BOTTOM, LANE_TOP, depthForY } from '../config';
 import { OUTLINE, Painter, canvasTexture, mix, tone } from '../art/Painter';
 import { LAMP_HEAD, PROPS, propKey } from '../art/PropArt';
@@ -254,8 +255,9 @@ function sceneryImg(scene: Phaser.Scene, use: boolean, name: string): string | n
 
 /** 可水平平鋪的背景圖：寬 w、底部對齊 y + 圖高 */
 function tileLayer(scene: Phaser.Scene, key: string, w: number, y: number, sf: number, depth: number): void {
-  const h = scene.textures.get(key).getSourceImage().height;
-  scene.add.tileSprite(0, y, w, h, key).setOrigin(0).setScrollFactor(sf, 1).setDepth(depth);
+  const h = scene.textures.getFrame(key).height;
+  const t = hiResTile(scene, key);
+  scene.add.tileSprite(0, y, w, h, t.key).setOrigin(0).setScrollFactor(sf, 1).setDepth(depth).setTileScale(t.scale, t.scale);
 }
 
 function drawSky(scene: Phaser.Scene, t: LocationTheme, uid: string): void {
@@ -284,7 +286,7 @@ function drawFar(scene: Phaser.Scene, style: FarStyle, t: LocationTheme, W: numb
   const fw = Math.ceil(GAME_WIDTH + (W - GAME_WIDTH) * 0.2) + 20;
   const img = sceneryImg(scene, true, `far_${style}`);
   if (img) {
-    tileLayer(scene, img, fw, GROUND_Y - scene.textures.get(img).getSourceImage().height, 0.2, -90);
+    tileLayer(scene, img, fw, GROUND_Y - scene.textures.getFrame(img).height, 0.2, -90);
     return;
   }
   const col = mix(t.sky[1], 0x0c0e14, 0.55);
@@ -328,7 +330,7 @@ function drawMid(scene: Phaser.Scene, t: LocationTheme, W: number, uid: string, 
   const mw = Math.ceil(GAME_WIDTH + (W - GAME_WIDTH) * 0.5) + 20;
   const img = sceneryImg(scene, true, MID_SUBURB.has(facade) ? 'mid_suburb' : 'mid_street');
   if (img) {
-    tileLayer(scene, img, mw, GROUND_Y - scene.textures.get(img).getSourceImage().height, 0.5, -80);
+    tileLayer(scene, img, mw, GROUND_Y - scene.textures.getFrame(img).height, 0.5, -80);
     return;
   }
   const col = mix(t.sky[1], 0x0c0e14, 0.72);
@@ -492,7 +494,7 @@ function shopfrontImages(scene: Phaser.Scene, W: number, t: LocationTheme, uid: 
     let key = keys[i % keys.length];
     if (key === last && keys.length > 1) key = keys[(i + 1) % keys.length];
     last = key;
-    const w = scene.textures.get(key).getSourceImage().width;
+    const w = scene.textures.getFrame(key).width;
     scene.add.image(x, 0, key).setOrigin(0).setScrollFactor(1, 1).setDepth(-70);
     if (useSigns) shopSign(scene, x, w, key, shops[shop++ % shops.length], rnd, signs, lit);
     else signs.push({ x: x + w / 2, y: B - FLOOR_H + 16, text: names[shop++ % names.length], color: '#f4ecd8', size: 11 });

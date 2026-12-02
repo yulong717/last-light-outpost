@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { PAD, weaponArt } from './WeaponArt';
+import { addHiResCanvas, nativePixels, texK } from '../render/HiResPixels';
 
 /**
  * 近戰「空手握姿＋武器圖疊在手上」。
@@ -71,6 +72,9 @@ export function rotatedWeapon(scene: Phaser.Scene, id: string): RotatedWeapon | 
   const art = weaponArt(id);
   const srcKey = `wpn_${id}_body`;
   if (!art || !scene.textures.exists(srcKey)) return null;
+  // 2 倍武器圖（128 試做）：在 2 倍像素上旋轉，影格顯示尺寸照舊
+  const K = texK(scene, srcKey);
+  if (K !== 1) return rotatedWeaponK(scene, id, srcKey, art.w, art.h, art.map.grip, K);
   const src = scene.textures.get(srcKey).getSourceImage() as HTMLCanvasElement | HTMLImageElement;
   const sw = art.w;
   const sh = art.h;
@@ -116,6 +120,47 @@ export function rotatedWeapon(scene: Phaser.Scene, id: string): RotatedWeapon | 
   ctx.putImageData(out, 0, 0);
   tex.refresh();
   for (let i = 0; i < ROT_STEPS; i++) tex.add(i, 0, i * size, 0, size, size);
+  const r = { key, size };
+  rotated.set(id, r);
+  return r;
+}
+
+function rotatedWeaponK(scene: Phaser.Scene, id: string, srcKey: string, sw: number, sh: number, grip: number[], K: number): RotatedWeapon | null {
+  const hi = nativePixels(scene, srcKey);
+  const sp = hi.data;
+  const gx = grip[0] + PAD;
+  const gy = grip[1] + PAD;
+  const R = Math.ceil(Math.max(Math.hypot(gx, gy), Math.hypot(sw - gx, gy), Math.hypot(gx, sh - gy), Math.hypot(sw - gx, sh - gy))) + 1;
+  const size = R * 2 + 1;
+  const SK = size * K;
+  const key = `wpn_${id}_rot`;
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  const cv = document.createElement('canvas');
+  cv.width = SK * ROT_STEPS;
+  cv.height = SK;
+  const ctx = cv.getContext('2d')!;
+  const out = ctx.createImageData(cv.width, SK);
+  for (let i = 0; i < ROT_STEPS; i++) {
+    const a = (i / ROT_STEPS) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    for (let y = 0; y < SK; y++) {
+      for (let x = 0; x < SK; x++) {
+        // 子像素中心相對握把像素中心的位移（邏輯像素）
+        const dx = (x + 0.5) / K - (R + 0.5);
+        const dy = (y + 0.5) / K - (R + 0.5);
+        const ux = Math.floor((dx * ca + dy * sa + gx + 0.5) * K);
+        const uy = Math.floor((-dx * sa + dy * ca + gy + 0.5) * K);
+        if (ux < 0 || uy < 0 || ux >= hi.width || uy >= hi.height) continue;
+        const si = (uy * hi.width + ux) * 4;
+        if (sp[si + 3] === 0) continue;
+        const di = (y * cv.width + i * SK + x) * 4;
+        for (let c = 0; c < 4; c++) out.data[di + c] = sp[si + c];
+      }
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+  addHiResCanvas(scene, key, cv, K, Array.from({ length: ROT_STEPS }, (_, i) => [i, i * size, 0, size, size] as [number, number, number, number, number]));
   const r = { key, size };
   rotated.set(id, r);
   return r;

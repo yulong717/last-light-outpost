@@ -1,0 +1,122 @@
+import Phaser from 'phaser';
+
+/**
+ * 128 解析度試做（2 倍素材）。
+ *
+ * 畫布本來就以 RENDER_SCALE（≥2）倍繪製、鏡頭放大回 640×360 邏輯座標（src/render/RenderScale.ts）。
+ * HIRES 打開時，下面列的 key 改載入 2 倍尺寸的 PNG（public/assets/sprites/hires/），載入後把每個影格的
+ * 「顯示尺寸」減半、UV 不變：遊戲程式看到的寬高、座標、握把點都和 64 版一樣，畫面上 1 個貼圖像素＝1 個螢幕像素。
+ * 沒有 2 倍版的素材照舊用 64 版（在 2 倍畫布上像素比較粗）。
+ *
+ * 開關：網址加 ?hires=1（?hires=0 關），或 localStorage llo_hires=1。預設關。
+ */
+export const HIRES: boolean = (() => {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    if (q.has('hires')) return q.get('hires') !== '0';
+    return window.localStorage?.getItem('llo_hires') === '1';
+  } catch {
+    return false;
+  }
+})();
+
+/** 2 倍素材對 64 版的倍率 */
+export const HIRES_K = 2;
+
+const DIR = 'assets/sprites/hires';
+
+/** 單張圖：key → 檔名（不含副檔名） */
+const IMAGES: string[] = [
+  'scenery_sky_night',
+  'scenery_far_city',
+  'scenery_mid_street',
+  'scenery_ground_street',
+  'scenery_shopfront_1',
+  'scenery_shopfront_2',
+  'scenery_shopfront_3',
+  'illus_menu',
+  'illus_logo',
+  'cine_pro_roof',
+  'cine_pro_wake',
+  'cine_pro_yard',
+  'cine_pro_grab',
+  'cine_pro_door',
+  'cine_pro_hand',
+  'cine_missing',
+];
+
+/** 影格表：key、64 版影格寬高、有沒有握把 json（`${key}_data`） */
+const SHEETS: [string, number, number, boolean][] = [
+  ['akai_ready_idle', 64, 64, true],
+  ['akai_ready_walk', 64, 64, true],
+];
+
+const KEYS = new Set<string>([...IMAGES, ...SHEETS.map((s) => s[0])]);
+
+/**
+ * 在 BootScene.preload() 最前面呼叫：先排進 2 倍版，之後同 key 的 64 版會被 Loader 當成重複而略過。
+ */
+export function loadHiRes(load: Phaser.Loader.LoaderPlugin): void {
+  if (!HIRES) return;
+  for (const k of IMAGES) load.image(k, `${DIR}/${k}.png`);
+  for (const [k, w, h, grip] of SHEETS) {
+    load.spritesheet(k, `${DIR}/${k}.png`, { frameWidth: w * HIRES_K, frameHeight: h * HIRES_K });
+    if (grip) load.json(`${k}_data`, `${DIR}/${k}.json`);
+  }
+}
+
+/** 影格顯示尺寸除以 k，UV 不動（整張 2 倍貼圖縮在 64 版的大小裡畫） */
+function shrinkFrame(f: Phaser.Textures.Frame, k: number): void {
+  const fr = f as unknown as Record<string, number>;
+  for (const p of ['cutWidth', 'cutHeight', 'width', 'height', 'x', 'y']) fr[p] = fr[p] / k;
+  // realWidth／realHeight 是 getter（讀 data.sourceSize）
+  const ss = (f as unknown as { data: { sourceSize: { w: number; h: number } } }).data.sourceSize;
+  ss.w /= k;
+  ss.h /= k;
+  fr.halfWidth = Math.floor(fr.width / 2);
+  fr.halfHeight = Math.floor(fr.height / 2);
+  fr.centerX = Math.floor(fr.width / 2);
+  fr.centerY = Math.floor(fr.height / 2);
+}
+
+/** 貼圖（或其中幾格）的顯示尺寸除以 K，並標記成 2 倍貼圖 */
+export function shrinkTexture(tex: Phaser.Textures.Texture, K: number, frames?: Phaser.Textures.Frame[]): void {
+  for (const f of frames ?? tex.getFrameNames(true).map((n) => tex.get(n))) shrinkFrame(f, K);
+  (tex as unknown as { __hires?: true }).__hires = true;
+}
+
+/** BootScene.create() 最前面呼叫：載入成功的 2 倍貼圖縮成 64 版的顯示尺寸，握把 json 換算回 64 座標 */
+export function applyHiResAssets(scene: Phaser.Scene): void {
+  if (!HIRES) return;
+  for (const key of KEYS) {
+    if (!scene.textures.exists(key)) continue;
+    const tex = scene.textures.get(key);
+    if (tex.source[0].width < 2) continue;
+    // TileSprite 會照影格的 cut 範圍把來源複製成平鋪用貼圖，縮過的影格只會複製到左上 1/4：另存一份原尺寸給平鋪用
+    if (IMAGES.includes(key)) scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
+    shrinkTexture(tex, HIRES_K);
+  }
+  for (const [k, , , grip] of SHEETS) {
+    if (!grip) continue;
+    const d = scene.cache.json.get(`${k}_data`) as
+      | { scale?: number; frameWidth: number; frameHeight: number; footRow: number; frames: { hand: number[] | null }[] }
+      | undefined;
+    if (!d?.scale || d.scale === 1) continue;
+    const s = d.scale;
+    d.frameWidth /= s;
+    d.frameHeight /= s;
+    d.footRow = (d.footRow + 1) / s - 1;
+    for (const f of d.frames) if (f.hand) f.hand = [(f.hand[0] + 0.5) / s - 0.5, (f.hand[1] + 0.5) / s - 0.5];
+    d.scale = 1;
+  }
+}
+
+/** 這張貼圖是不是 2 倍版（除錯、截圖說明用） */
+export function isHiRes(scene: Phaser.Scene, key: string): boolean {
+  return HIRES && !!(scene.textures.exists(key) && (scene.textures.get(key) as unknown as { __hires?: true }).__hires);
+}
+
+/** 平鋪用：2 倍貼圖改用原尺寸那份＋tileScale 1/2，平鋪週期和顯示大小才跟 64 版一樣 */
+export function hiResTile(scene: Phaser.Scene, key: string): { key: string; scale: number } {
+  return isHiRes(scene, key) && scene.textures.exists(`${key}__full`) ? { key: `${key}__full`, scale: 1 / HIRES_K } : { key, scale: 1 };
+}

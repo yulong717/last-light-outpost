@@ -1,0 +1,48 @@
+{
+ "frameWidth": 128,
+ "frameHeight": 128,
+ "footRow": 125,
+ "fps": 6,
+ "loop": true,
+ "scale": 2,
+ "frames": [
+  {
+   "hand": [
+    81,
+    45
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    80,
+    44
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    80,
+    43
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    80,
+    45
+   ],
+   "angle": 300
+  }
+ ],
+ "_notes": "128 px frame = 2x the 64 sprite; hand in 128-frame pixels (game divides by scale)",
+ "_source": {
+  "video": "ready_idle_s1",
+  "picked": [
+   37,
+   41,
+   45,
+   50
+  ]
+ }
+}

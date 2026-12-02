@@ -3,6 +3,7 @@ QTE comic panels.
 
   python tools/art/ai/build_illus01.py build            # every id whose Meta source exists
   python tools/art/ai/build_illus01.py build pro_roof   # only some ids
+  python tools/art/ai/build_illus01.py build2 menu logo pro_roof …   # 2 倍版（128 試做）-> public/assets/sprites/hires
   python tools/art/ai/build_illus01.py sheet <old_dir>  # docs/screenshots/art-style/21_illus_sheet.png (old vs new)
 
 Sources: C:/AI/llo-tools/art/meta/raw/illus01/<id>.(jpg|png|webp) (picked from meta.ai, not in git).
@@ -161,8 +162,10 @@ def cut(im: Image.Image, w: int, h: int, n: int) -> Image.Image:
     return Image.fromarray(canvas, "RGBA")
 
 
-def build(only: list[str]) -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
+def build(only: list[str], k: int = 1) -> None:
+    """k=2: 128 解析度試做，輸出 2 倍尺寸到 public/assets/sprites/hires/（不改 illusAssets 清單）。"""
+    out_dir = OUT if k == 1 else REPO / "public/assets/sprites/hires"
+    out_dir.mkdir(parents=True, exist_ok=True)
     cr = crops()
     done = []
     for i, (key, w, h, kind, n, anchor) in SPEC.items():
@@ -174,12 +177,16 @@ def build(only: list[str]) -> None:
         im = Image.open(src)
         if i in cr:
             im = im.crop(tuple(cr[i]))
+        n2 = n if k == 1 else n + 16
         if kind == "cut":
-            out = cut(im, w, h, n)
+            out = cut(im, w * k, h * k, n2)
         else:
-            out = scene(crop_aspect(im, w, h, anchor), w, h, n, night=kind != "dusk")
-        out.save(OUT / f"{key}.png")
+            out = scene(crop_aspect(im, w, h, anchor), w * k, h * k, n2, night=kind != "dusk")
+        out.save(out_dir / f"{key}.png")
         done.append(key)
+    if k != 1:
+        print(f"built x{k} {len(done)}: {' '.join(done)}")
+        return
     keys = sorted(p.stem for p in OUT.glob("*.png"))
     head = LIST.read_text(encoding="utf8").split("export const ILLUS_ASSETS")[0]
     body = "export const ILLUS_ASSETS: string[] = [\n" + "".join(f"  '{k}',\n" for k in keys) + "];\n"
@@ -236,5 +243,7 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
     if cmd == "build":
         build(sys.argv[2:])
+    elif cmd == "build2":
+        build(sys.argv[2:], 2)
     elif cmd == "sheet":
         sheet(Path(sys.argv[2]))

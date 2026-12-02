@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addLogicalFrame, texK } from '../render/HiResPixels';
 
 /**
  * 用程式畫的像素圖（不用任何外部工具）。
@@ -77,10 +78,13 @@ export function createBarricadeTexture(scene: Phaser.Scene, key = 'barricade'): 
 export function registerHeadFrames(scene: Phaser.Scene, key: string, neckRow: number, frameSize = 64): void {
   const tex = scene.textures.get(key);
   const total = tex.frameTotal - 1; // 扣掉 __BASE
+  // 2 倍貼圖（128 試做）：cutX／cutY 是實際像素，大小乘 K 後再縮回顯示尺寸
+  const K = texK(scene, key);
   for (let i = 0; i < total; i++) {
     const fr = tex.get(i);
     if (tex.has(`head_${i}`)) continue;
-    tex.add(`head_${i}`, fr.sourceIndex, fr.cutX, fr.cutY, frameSize, neckRow);
+    if (K === 1) tex.add(`head_${i}`, fr.sourceIndex, fr.cutX, fr.cutY, frameSize, neckRow);
+    else addLogicalFrame(tex, `head_${i}`, fr.sourceIndex, fr.cutX / K, fr.cutY / K, frameSize, neckRow, K);
   }
 }
 
