@@ -923,7 +923,7 @@ export const PROPS: Record<string, PropArt> = {
       p.box(40, 20, 10, 8, 0x4a5a32);
     },
   },
-  /** 絆線＋生鏽手榴彈（走廊寬 1.8m → 62px） */
+  /** 絆線＋掛著的鐵罐（走廊寬 1.8m → 62px；遊戲中沒有手榴彈） */
   tripwire: {
     w: 62,
     h: 10,

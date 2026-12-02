@@ -797,7 +797,7 @@ export const EVENTS: ExploreEvent[] = [
   {
     id: 'trap',
     title: '可疑的絆線',
-    text: '走廊上拉著一條細線，連到一顆生鏽的手榴彈。',
+    text: '走廊上拉著一條細線，另一頭綁著架上一瓶塞了布條的燃燒瓶。',
     weight: 2,
     options: [
       {
@@ -806,10 +806,10 @@ export const EVENTS: ExploreEvent[] = [
         action: {
           type: 'qte',
           comic: 'trap',
-          qte: timing('穩住手，在綠區剪線', 2, 1.4),
-          great: { text: '引信完整拆下，連手榴彈的鐵罐都能拆成好零件。', bonus: { scrap: 16 } },
-          success: { text: '拆下來了，引信和鐵罐都能拆成零件。', bonus: { scrap: 8 } },
-          fail: { text: '轟！你被炸飛了出去。', hurt: 30, noise: 40 },
+          qte: timing('穩住手，在綠區解開線', 2, 1.4),
+          great: { text: '線完整解下，燃燒瓶的瓶子、布條和油都能拿來當材料。', bonus: { scrap: 16 } },
+          success: { text: '解下來了，瓶子和線都能拆成材料。', bonus: { scrap: 8 } },
+          fail: { text: '瓶子摔碎，火一下竄了起來！你被燒傷了。', hurt: 30, noise: 40 },
         },
       },
       { label: '跨過去', hint: '屬性：腳程', action: { type: 'check', attr: 'agi', base: 0.5, perPoint: 0.08, success: { text: '大家小心翼翼地跨了過去。' }, fail: { text: '有人勾到了線！', crewHurt: 25, noise: 40 } } },

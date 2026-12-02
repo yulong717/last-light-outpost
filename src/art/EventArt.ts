@@ -611,7 +611,7 @@ function paintWounded(p: Painter, l: Look): void {
   p.box(196, FY - 12, 14, 12, 0x3a5a3a);
 }
 
-/** 可疑的絆線：橫過走廊的細線，牆邊綁著生鏽的手榴彈 */
+/** 可疑的絆線：橫過走廊的細線，牆邊綁著燃燒瓶（目前占位圖仍畫成手榴彈形狀，補 QTE 圖時用 Meta 重畫） */
 function paintTrap(p: Painter, l: Look): void {
   interior(p, l);
   // 水管

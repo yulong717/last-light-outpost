@@ -78,13 +78,13 @@ export const COMICS: Record<string, ComicDef> = {
     id: 'trap',
     setup: [
       { caption: '腳邊，一條幾乎看不見的細線。', sfx: '' },
-      { caption: '線的另一頭，是一顆生鏽的手榴彈。', sfx: '滴……' },
+      { caption: '線的另一頭，綁著一瓶塞了布條的燃燒瓶。', sfx: '嘰……' },
     ],
-    action: '穩住手，剪斷引線。',
+    action: '穩住手，慢慢解開連著燃燒瓶的線。',
     result: {
-      great: { caption: '引信完整拆下來了。全是好零件。', sfx: '喀。' },
-      ok: { caption: '剪斷了。你這才發現自己沒在呼吸。', sfx: '呼——' },
-      fail: { caption: '剪錯了。', sfx: '轟！！' },
+      great: { caption: '線完整解下來了，燃燒瓶也原封不動。', sfx: '喀。' },
+      ok: { caption: '解開了。你這才發現自己沒在呼吸。', sfx: '呼——' },
+      fail: { caption: '線一扯，瓶子摔碎了。', sfx: '轟！！' },
     },
   },
   chase: {
