@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { HIRES_GEN_IMAGES, HIRES_GEN_SHEETS } from './hiresManifest';
 
 /**
  * 128 解析度試做（2 倍素材）。
@@ -69,15 +70,18 @@ const SHEETS: [string, number, number, boolean][] = [
   ['zombie_runner', 64, 64, false],
 ];
 
-const KEYS = new Set<string>([...IMAGES, ...SHEETS.map((s) => s[0])]);
+const ALL_IMAGES = [...IMAGES, ...HIRES_GEN_IMAGES];
+const ALL_SHEETS: [string, number, number, boolean][] = [...SHEETS, ...HIRES_GEN_SHEETS.map(([k, w, h]) => [k, w, h, false] as [string, number, number, boolean])];
+const KEYS = new Set<string>([...ALL_IMAGES, ...ALL_SHEETS.map((s) => s[0])]);
 
 /**
  * 在 BootScene.preload() 最前面呼叫：先排進 2 倍版，之後同 key 的 64 版會被 Loader 當成重複而略過。
  */
 export function loadHiRes(load: Phaser.Loader.LoaderPlugin): void {
   if (!HIRES) return;
-  for (const k of IMAGES) load.image(k, `${DIR}/${k}.png`);
-  for (const [k, w, h, grip] of SHEETS) {
+  patchCrop();
+  for (const k of ALL_IMAGES) load.image(k, `${DIR}/${k}.png`);
+  for (const [k, w, h, grip] of ALL_SHEETS) {
     load.spritesheet(k, `${DIR}/${k}.png`, { frameWidth: w * HIRES_K, frameHeight: h * HIRES_K });
     if (grip) load.json(`${k}_data`, `${DIR}/${k}.json`);
   }
@@ -91,6 +95,7 @@ function shrinkFrame(f: Phaser.Textures.Frame, k: number): void {
   const ss = (f as unknown as { data: { sourceSize: { w: number; h: number } } }).data.sourceSize;
   ss.w /= k;
   ss.h /= k;
+  fr.__k = k;
   fr.halfWidth = Math.floor(fr.width / 2);
   fr.halfHeight = Math.floor(fr.height / 2);
   fr.centerX = Math.floor(fr.width / 2);
@@ -111,7 +116,7 @@ export function applyHiResAssets(scene: Phaser.Scene): void {
     const tex = scene.textures.get(key);
     if (tex.source[0].width < 2) continue;
     // TileSprite 會照影格的 cut 範圍把來源複製成平鋪用貼圖，縮過的影格只會複製到左上 1/4：另存一份原尺寸給平鋪用
-    if (IMAGES.includes(key)) scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
+    if (ALL_IMAGES.includes(key)) scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
     shrinkTexture(tex, HIRES_K);
   }
   for (const [k, , , grip] of SHEETS) {
@@ -137,4 +142,48 @@ export function isHiRes(scene: Phaser.Scene, key: string): boolean {
 /** 平鋪用：2 倍貼圖改用原尺寸那份＋tileScale 1/2，平鋪週期和顯示大小才跟 64 版一樣 */
 export function hiResTile(scene: Phaser.Scene, key: string): { key: string; scale: number } {
   return isHiRes(scene, key) && scene.textures.exists(`${key}__full`) ? { key: `${key}__full`, scale: 1 / HIRES_K } : { key, scale: 1 };
+}
+
+/**
+ * setCrop 給的是顯示座標（64 版），縮過的影格要把裁切範圍乘 K 換成貼圖像素再算 UV（Phaser 原本用 cutX + x）。
+ * 只影響縮過的影格（frame.__k），其他影格走原本的計算。
+ */
+let cropPatched = false;
+function patchCrop(): void {
+  if (cropPatched) return;
+  cropPatched = true;
+  type Crop = Record<string, number | boolean>;
+  const proto = Phaser.Textures.Frame.prototype as unknown as {
+    setCropUVs: (crop: Crop, x: number, y: number, w: number, h: number, fx: boolean, fy: boolean) => Crop;
+  };
+  const orig = proto.setCropUVs;
+  proto.setCropUVs = function (this: Phaser.Textures.Frame & { __k?: number }, crop, x, y, width, height, flipX, flipY) {
+    const K = this.__k;
+    if (!K || (this as unknown as { data: { trim: boolean } }).data.trim) return orig.call(this, crop, x, y, width, height, flipX, flipY);
+    const rw = this.realWidth;
+    const rh = this.realHeight;
+    x = Phaser.Math.Clamp(x, 0, rw);
+    y = Phaser.Math.Clamp(y, 0, rh);
+    width = Phaser.Math.Clamp(width, 0, rw - x);
+    height = Phaser.Math.Clamp(height, 0, rh - y);
+    const ox = this.cutX + (flipX ? (rw - x - width) * K : x * K);
+    const oy = this.cutY + (flipY ? (rh - y - height) * K : y * K);
+    const tw = this.source.width;
+    const th = this.source.height;
+    crop.u0 = Math.max(0, ox / tw);
+    crop.v0 = Math.max(0, oy / th);
+    crop.u1 = Math.min(1, (ox + width * K) / tw);
+    crop.v1 = Math.min(1, (oy + height * K) / th);
+    crop.x = x;
+    crop.y = y;
+    crop.cx = ox;
+    crop.cy = oy;
+    crop.cw = width * K;
+    crop.ch = height * K;
+    crop.width = width;
+    crop.height = height;
+    crop.flipX = flipX;
+    crop.flipY = flipY;
+    return crop;
+  };
 }

@@ -114,3 +114,19 @@ ZombieComposer、ZombieGore、CrewArt（crewPaint）、MeleeGrip、WeaponArt、P
 - 驗證：24 組隨機隊員外觀（帽子、背心、護目鏡、啤酒肚、駝背、換色）在 2 倍下都正常合成。
 
 截圖：`25_crew_64_128.png`（上：底圖 64／128；下：換裝後 64／128）。
+
+## 第 5 階段（一）：道具、車輛、路障、背景（分支 ai-art/hires-world）
+
+全部從原本的 Meta／H3 原圖（都在 1024 以上）重新縮成 2 倍，不需要重新生成：
+
+| 類別 | 數量 | 腳本 |
+| --- | --- | --- |
+| 防守物件 16 種＋路燈＋白車＋木板路障 | 18 | `build_hires_props.py`（build_props 的格子尺寸 ×2，顏色數 ×2，上限 32） |
+| 機車、救護車、卡車、公車（含燒毀格）；紅／藍／綠車、計程車、警車換色＋車頂燈 | 9 | `build_hires_world.py`（輪胎遮罩、車頂燈、刪列位置都 ×2） |
+| 在地化路障 7 種、立面模組 22 個、遠景山丘／工業、中景郊區、地面 泥土／水泥／球場／柏油 | 36 | `build_hires_bg.py`（build_bg02 的模組寬度、物件框、招牌底板、色帶、平鋪寬度全部 ×2） |
+| 店面 4～6 | 3 | `build_hires_street.py` |
+
+- `src/render/hiresManifest.ts` 由 `tools/hires/gen_manifest.py` 掃 `public/assets/sprites/hires/` 自動產生（道具影格尺寸讀 BootScene 的 NEW_PROPS）。
+- 修正：`setCrop` 在縮過的影格上改用 K 倍座標算 UV（屍體斷頭裁切、軍械庫與地圖的頭像裁切都會用到）；學校圍牆平鋪改用原尺寸貼圖＋tileScale 1/2。
+
+截圖：`26_world_street_off.png`／`26_world_street_on.png`（白天街道同一畫面）、`26_world_crop_off_on.png`（右半局部並排）。
