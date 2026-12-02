@@ -22,6 +22,13 @@ for p in sorted(D.glob("*.png")):
         sheets.append((k, *props[k[5:]]))
     elif k == "barricade" or k.startswith("barricade_"):
         sheets.append((k, 28, 56))
+    elif k.startswith("sign_") and k != "sign_icons":
+        sheets.append((k, int(k.rsplit("_", 1)[1]), 24))
+    elif k.startswith("vsign_"):
+        w = int(k.rsplit("_", 1)[1])
+        sheets.append((k, w, {18: 64, 22: 88}[w]))
+    elif k == "sign_icons":
+        sheets.append((k, 16, 16))
     else:
         images.append(k)
 out = ["// 自動產生：python tools/hires/gen_manifest.py（public/assets/sprites/hires/ 的 2 倍素材）",

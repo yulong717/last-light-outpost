@@ -130,3 +130,18 @@ ZombieComposer、ZombieGore、CrewArt（crewPaint）、MeleeGrip、WeaponArt、P
 - 修正：`setCrop` 在縮過的影格上改用 K 倍座標算 UV（屍體斷頭裁切、軍械庫與地圖的頭像裁切都會用到）；學校圍牆平鋪改用原尺寸貼圖＋tileScale 1/2。
 
 截圖：`26_world_street_off.png`／`26_world_street_on.png`（白天街道同一畫面）、`26_world_crop_off_on.png`（右半局部並排）。
+
+## 第 5 階段（二）：招牌、槍、近戰武器、插圖
+
+| 類別 | 數量 | 做法 |
+| --- | --- | --- |
+| 招牌面板（橫 5 樣式×3 寬、直 3 樣式×2 尺寸） | 21 | `build_hires_signs.py`：build_signs 的程式畫法直接以 2 倍尺寸重畫（鉚釘、鏽痕、髒污更細） |
+| 招牌圖示 16 個、雨遮 9 張 | 10 | 像素地圖固定，最近鄰 2 倍 |
+| 槍 10 把（部件 22 張） | 22 | `build_hires_guns.py`：材質字元圖放大 2 倍後照原規則自動上 3 階明暗、鏽點刮痕、1 px 外框；尺寸補到正好 2 倍，gun_<id>.json 座標不變 |
+| 近戰武器本體 5 把 | 5 | 同一張 Meta E4 原圖縮到 2 倍格子、1 px 外框 |
+| 插圖（首頁、底框、序章 7、章節 10、事件分鏡 17） | 36 | `build_illus01.py build2`（Meta 原圖重縮） |
+
+- 軍械庫的武器圖示版面改讀影格的顯示尺寸（原本讀原圖寬高，2 倍時會排成兩倍大）。
+- QTE 漫畫 30 格與事件 walk 還沒有 Meta 圖（等額度），目前是程式畫，之後產圖時直接做 2 倍。
+
+截圖：`27_armory_off.png`／`27_armory_on.png`（軍械庫陳列架）。
