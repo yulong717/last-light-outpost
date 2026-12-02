@@ -52,11 +52,16 @@ SPEC.update({f"qte_{c}_{s}": (f"comic_{c}_{s}", 128, 78, "scene", 28, 0.5) for c
 MAX_MED = 92  # night scenes: median luminance above this gets darkened (Meta tends to paint too bright)
 
 
+# QTE 漫畫格、事件 walk、燃燒瓶版 trap（ai-art/qte01）放在另一個資料夾；同名時以這裡的為準
+RAW_QTE = Path("C:/AI/llo-tools/art/meta/raw/qte01")
+
+
 def src_of(i: str) -> Path | None:
-    for ext in ("png", "jpg", "jpeg", "webp"):
-        p = RAW / f"{i}.{ext}"
-        if p.exists():
-            return p
+    for d in (RAW_QTE, RAW):
+        for ext in ("png", "jpg", "jpeg", "webp"):
+            p = d / f"{i}.{ext}"
+            if p.exists():
+                return p
     return None
 
 
