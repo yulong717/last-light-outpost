@@ -1,0 +1,80 @@
+{
+ "frameWidth": 128,
+ "frameHeight": 128,
+ "footRow": 125,
+ "fps": 8,
+ "loop": true,
+ "scale": 2,
+ "frames": [
+  {
+   "hand": [
+    81,
+    46
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    80,
+    45
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    81,
+    46
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    81,
+    47
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    81,
+    47
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    81,
+    44
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    81,
+    44
+   ],
+   "angle": 300
+  },
+  {
+   "hand": [
+    81,
+    45
+   ],
+   "angle": 300
+  }
+ ],
+ "_notes": "128 px frame = 2x the 64 sprite; hand in 128-frame pixels (game divides by scale)",
+ "_source": {
+  "video": "ready_walk_s1",
+  "picked": [
+   4,
+   8,
+   12,
+   14,
+   16,
+   19,
+   22,
+   26
+  ]
+ }
+}

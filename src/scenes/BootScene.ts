@@ -12,6 +12,7 @@ import { createPropTextures } from '../art/PropArt';
 import { createHeroTextures } from '../art/HeroArt';
 import { facModuleFiles } from '../scenery/FacadeModules';
 import { ILLUS_ASSETS } from '../art/illusAssets';
+import { applyHiResAssets, loadHiRes } from '../render/HiResAssets';
 
 /** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
 const NEW_PROPS: [string, number, number][] = [
@@ -61,6 +62,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
+    // 128 試做：HIRES 打開時先排 2 倍素材，同 key 的 64 版會被略過（src/render/HiResAssets.ts）
+    loadHiRes(this.load);
     // PixelLab 產生的像素圖；之後有動畫時改用 this.load.aseprite(...)
     // 主角：3 格 64×64（0 待機瞄準、1 開火火光、2 後座力上揚）
     this.load.spritesheet('player', 'assets/sprites/player_shoot.png', { frameWidth: 64, frameHeight: 64 });
@@ -138,6 +141,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    applyHiResAssets(this);
     createFxTextures(this);
     // 有新風格路障圖就不再用程式畫
     if (!this.textures.exists('barricade')) createBarricadeTexture(this);
