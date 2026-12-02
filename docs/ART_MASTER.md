@@ -31,7 +31,13 @@
 | 招牌、雨遮 | **程式畫**（Meta 只當參考） | `tools/art/ai/build_signs.py` | — | LESSONS「招牌模組」 |
 | 靜態插圖（首頁、序章、章節、事件、QTE） | Meta AI | `tools/art/ai/build_illus01.py` | `art/meta/raw/illus01` | [`ai-art/ILLUS_01.md`](ai-art/ILLUS_01.md)、[`COMIC_CINEMATICS.md`](COMIC_CINEMATICS.md) |
 
-Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 25 秒→點縮圖開檢視器取圖網址→curl 抓 webp 轉 png（細節見 LESSONS 2026-12-02）。**每一批從 meta.ai 下載都要使用者先親口同意。**
+Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 25 秒→用 JS 取最後一張 `img[src*=scontent]` 的網址→下載轉 png（細節見 LESSONS 2026-12-02）。**每一批從 meta.ai 下載都要使用者先親口同意。** 免費額度一天約 37 張，用完就停下回報。
+
+**Meta 出圖規則：先出探索矩陣，再出正式圖**（2026-12-02 使用者訂，所有 Meta 出圖都照做）
+1. 要探索造型、風格或修正時，**不要一張一張試**。先用一次提示詞產出一張「探索矩陣」：同一張圖裡排出不同風格或些微差異的版本，**至少 4 組**；解析度需求不高時可以排 **9～12 組**（例如 3×3、3×4 格）。
+2. 從矩陣裡選定一格當參考（記下是第幾格、為什麼選），之後的正式圖都在提示詞裡沿用那一格的描述，或在同一對話裡指明「照第 N 格的風格」。
+3. 再逐張產正式圖。這樣省額度和嘗試時間。
+4. 例：QTE 漫畫先用矩陣定好漫畫風格（線條粗細、網點、速度線、配色）與分鏡構圖，選定後再逐格產 30 格；單張要修正（例如裁切不好、主體太小）也先出一張 4 格的修正矩陣再挑。
 
 ## 3. 遊戲怎麼接素材（共通原則）
 
@@ -106,11 +112,12 @@ Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 
 
 1. **登記**：在 §4 加一列（key、尺寸、狀態 ⬜），尺寸照 [`ART_STYLE_SPEC.md`](ART_STYLE_SPEC.md)（32 px/m）。
 2. **確認覆蓋機制**：找到畫占位圖的 `ensure*` 函式，確認它先檢查 `scene.textures.exists(key)`；沒有就補上。
-3. **提示詞**：寫進該批的文件（例如 `ai-art/ILLUS_01.md`），套用共用片段（風格、阿凱、霧屍的描述），一律寫 `no text, no letters`；透明底的素材要洋紅底。
-4. **產主圖**：使用者同意下載後，原始檔存 `C:\AI\llo-tools\art\meta\raw\<批次>\<id>.<ext>`（不進 git）；需要裁切就寫 `crops.json`。
-5. **後處理**：跑該類型的腳本，輸出到 `public/assets/sprites/...`，預載清單一起更新。
-6. **驗收**：`./node_modules/.bin/tsc --noEmit -p .`；新舊並排總覽圖放 `docs/screenshots/art-style/`；遊戲內實際畫面截圖。
-7. **收尾**：§4 狀態改成 ✅，LESSONS 追加學到的事，push 到 `ai-art/<批次>` 分支（不直接進 main）。
+3. **探索矩陣**：新風格、新角色造型或要修正時，先用一次提示詞產出至少 4 組（可到 9～12 組）的矩陣圖，選定一格當參考（見 §2「Meta 出圖規則」）。
+4. **提示詞**：寫進該批的文件（例如 `ai-art/ILLUS_01.md`），套用共用片段（風格、阿凱、霧屍的描述），一律寫 `no text, no letters`；透明底的素材要洋紅底。
+5. **產主圖**：使用者同意下載後，原始檔存 `C:\AI\llo-tools\art\meta\raw\<批次>\<id>.<ext>`（不進 git）；需要裁切就寫 `crops.json`。
+6. **後處理**：跑該類型的腳本，輸出到 `public/assets/sprites/...`，預載清單一起更新。
+7. **驗收**：`./node_modules/.bin/tsc --noEmit -p .`；新舊並排總覽圖放 `docs/screenshots/art-style/`；遊戲內實際畫面截圖。
+8. **收尾**：§4 狀態改成 ✅，LESSONS 追加學到的事，push 到 `ai-art/<批次>` 分支（不直接進 main）。
 
 ## 6. 待做
 
