@@ -564,7 +564,8 @@ function facadeImages(scene: Phaser.Scene, style: FacadeStyle, W: number, uid: s
     case 'school':
       row(['school_room1', 'school_room2', 'school_room1']);
       // 前面 1.8m 的圍牆與鐵欄（可平鋪）
-      scene.add.tileSprite(0, 0, W, 208, 'scenery_fac_school_wall').setOrigin(0).setDepth(-69);
+      const wt = hiResTile(scene, 'scenery_fac_school_wall');
+      scene.add.tileSprite(0, 0, W, 208, wt.key).setOrigin(0).setDepth(-69).setTileScale(wt.scale, wt.scale);
       break;
     case 'market':
       row(['market_front']);

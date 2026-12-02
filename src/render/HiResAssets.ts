@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { HIRES_GEN_IMAGES, HIRES_GEN_SHEETS } from './hiresManifest';
 
 /**
  * 128 解析度試做（2 倍素材）。
@@ -8,15 +9,15 @@ import Phaser from 'phaser';
  * 「顯示尺寸」減半、UV 不變：遊戲程式看到的寬高、座標、握把點都和 64 版一樣，畫面上 1 個貼圖像素＝1 個螢幕像素。
  * 沒有 2 倍版的素材照舊用 64 版（在 2 倍畫布上像素比較粗）。
  *
- * 開關：網址加 ?hires=1（?hires=0 關），或 localStorage llo_hires=1。預設關。
+ * 預設開啟（全面 128，2026-12-02）。除錯用：網址加 ?hires=0 或 localStorage llo_hires=0 改回 64 素材。
  */
 export const HIRES: boolean = (() => {
   try {
     const q = new URLSearchParams(window.location.search);
     if (q.has('hires')) return q.get('hires') !== '0';
-    return window.localStorage?.getItem('llo_hires') === '1';
+    return window.localStorage?.getItem('llo_hires') !== '0';
   } catch {
-    return false;
+    return true;
   }
 })();
 
@@ -43,23 +44,51 @@ const IMAGES: string[] = [
   'cine_pro_door',
   'cine_pro_hand',
   'cine_missing',
+  // 隊員底圖 18 人＋部位遮罩（遮罩是 64 版最近鄰放大，CrewArt 換裝時縮回 64 判斷）
+  'crew_bases',
+  'crew_bases_regions',
 ];
 
 /** 影格表：key、64 版影格寬高、有沒有握把 json（`${key}_data`） */
 const SHEETS: [string, number, number, boolean][] = [
   ['akai_ready_idle', 64, 64, true],
   ['akai_ready_walk', 64, 64, true],
+  ['akai_walk', 64, 64, false],
+  ['akai_run', 64, 64, false],
+  ['akai_hit', 64, 64, false],
+  ['akai_death', 64, 64, false],
+  // 拿槍用的無手臂身體
+  ['akai_ai_idle', 64, 64, false],
+  ['akai_ai_walk', 64, 64, false],
+  // 新風格近戰握姿（揮、刺、劈）＋握把 json
+  ['akai_grip_swing', 64, 64, true],
+  ['akai_grip_stab', 64, 64, true],
+  ['akai_grip_chop', 64, 64, true],
+  // 霧屍底圖（ZombieComposer 換裝、斷肢都依倍率運作）：一般 128、巨屍 144
+  ['zombie_basic', 64, 64, false],
+  ['zombie_brute', 72, 72, false],
+  ['zombie_runner', 64, 64, false],
 ];
 
-const KEYS = new Set<string>([...IMAGES, ...SHEETS.map((s) => s[0])]);
+const ALL_IMAGES = [...IMAGES, ...HIRES_GEN_IMAGES];
+/** 圖示直接用本體圖的近戰武器（BootScene NEW_MELEE） */
+const MELEE_ICON = new Set(['knife', 'machete', 'bat', 'axe', 'katana']);
+const ALL_SHEETS: [string, number, number, boolean][] = [...SHEETS, ...HIRES_GEN_SHEETS.map(([k, w, h]) => [k, w, h, false] as [string, number, number, boolean])];
+const KEYS = new Set<string>([...ALL_IMAGES, ...ALL_SHEETS.map((s) => s[0]), ...[...MELEE_ICON].map((id) => `wpn_${id}_icon`)]);
 
 /**
  * 在 BootScene.preload() 最前面呼叫：先排進 2 倍版，之後同 key 的 64 版會被 Loader 當成重複而略過。
  */
 export function loadHiRes(load: Phaser.Loader.LoaderPlugin): void {
   if (!HIRES) return;
-  for (const k of IMAGES) load.image(k, `${DIR}/${k}.png`);
-  for (const [k, w, h, grip] of SHEETS) {
+  patchCrop();
+  for (const k of ALL_IMAGES) load.image(k, `${DIR}/${k}.png`);
+  // 近戰武器的圖示和本體是同一張圖（BootScene 也是這樣載）
+  for (const k of ALL_IMAGES) {
+    const m = /^wpn_(\w+)_body$/.exec(k);
+    if (m && MELEE_ICON.has(m[1])) load.image(`wpn_${m[1]}_icon`, `${DIR}/${k}.png`);
+  }
+  for (const [k, w, h, grip] of ALL_SHEETS) {
     load.spritesheet(k, `${DIR}/${k}.png`, { frameWidth: w * HIRES_K, frameHeight: h * HIRES_K });
     if (grip) load.json(`${k}_data`, `${DIR}/${k}.json`);
   }
@@ -73,6 +102,7 @@ function shrinkFrame(f: Phaser.Textures.Frame, k: number): void {
   const ss = (f as unknown as { data: { sourceSize: { w: number; h: number } } }).data.sourceSize;
   ss.w /= k;
   ss.h /= k;
+  fr.__k = k;
   fr.halfWidth = Math.floor(fr.width / 2);
   fr.halfHeight = Math.floor(fr.height / 2);
   fr.centerX = Math.floor(fr.width / 2);
@@ -93,7 +123,7 @@ export function applyHiResAssets(scene: Phaser.Scene): void {
     const tex = scene.textures.get(key);
     if (tex.source[0].width < 2) continue;
     // TileSprite 會照影格的 cut 範圍把來源複製成平鋪用貼圖，縮過的影格只會複製到左上 1/4：另存一份原尺寸給平鋪用
-    if (IMAGES.includes(key)) scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
+    if (key.startsWith('scenery_') && ALL_IMAGES.includes(key)) scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
     shrinkTexture(tex, HIRES_K);
   }
   for (const [k, , , grip] of SHEETS) {
@@ -119,4 +149,48 @@ export function isHiRes(scene: Phaser.Scene, key: string): boolean {
 /** 平鋪用：2 倍貼圖改用原尺寸那份＋tileScale 1/2，平鋪週期和顯示大小才跟 64 版一樣 */
 export function hiResTile(scene: Phaser.Scene, key: string): { key: string; scale: number } {
   return isHiRes(scene, key) && scene.textures.exists(`${key}__full`) ? { key: `${key}__full`, scale: 1 / HIRES_K } : { key, scale: 1 };
+}
+
+/**
+ * setCrop 給的是顯示座標（64 版），縮過的影格要把裁切範圍乘 K 換成貼圖像素再算 UV（Phaser 原本用 cutX + x）。
+ * 只影響縮過的影格（frame.__k），其他影格走原本的計算。
+ */
+let cropPatched = false;
+function patchCrop(): void {
+  if (cropPatched) return;
+  cropPatched = true;
+  type Crop = Record<string, number | boolean>;
+  const proto = Phaser.Textures.Frame.prototype as unknown as {
+    setCropUVs: (crop: Crop, x: number, y: number, w: number, h: number, fx: boolean, fy: boolean) => Crop;
+  };
+  const orig = proto.setCropUVs;
+  proto.setCropUVs = function (this: Phaser.Textures.Frame & { __k?: number }, crop, x, y, width, height, flipX, flipY) {
+    const K = this.__k;
+    if (!K || (this as unknown as { data: { trim: boolean } }).data.trim) return orig.call(this, crop, x, y, width, height, flipX, flipY);
+    const rw = this.realWidth;
+    const rh = this.realHeight;
+    x = Phaser.Math.Clamp(x, 0, rw);
+    y = Phaser.Math.Clamp(y, 0, rh);
+    width = Phaser.Math.Clamp(width, 0, rw - x);
+    height = Phaser.Math.Clamp(height, 0, rh - y);
+    const ox = this.cutX + (flipX ? (rw - x - width) * K : x * K);
+    const oy = this.cutY + (flipY ? (rh - y - height) * K : y * K);
+    const tw = this.source.width;
+    const th = this.source.height;
+    crop.u0 = Math.max(0, ox / tw);
+    crop.v0 = Math.max(0, oy / th);
+    crop.u1 = Math.min(1, (ox + width * K) / tw);
+    crop.v1 = Math.min(1, (oy + height * K) / th);
+    crop.x = x;
+    crop.y = y;
+    crop.cx = ox;
+    crop.cy = oy;
+    crop.cw = width * K;
+    crop.ch = height * K;
+    crop.width = width;
+    crop.height = height;
+    crop.flipX = flipX;
+    crop.flipY = flipY;
+    return crop;
+  };
 }

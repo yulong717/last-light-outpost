@@ -246,7 +246,7 @@ export class ArmoryScene extends Phaser.Scene {
     const cx = x + w / 2;
     const cy = y + (h - 10) / 2 + 1;
     if (this.textures.exists(key)) {
-      const tex = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
+      const tex = this.textures.getFrame(key); // 顯示尺寸（2 倍貼圖也是邏輯尺寸）
       const s = Math.max(1, Math.min(2, Math.floor((w - 10) / tex.width), Math.floor((h - 12) / tex.height)));
       if (owned) {
         // 掛鉤
@@ -457,7 +457,7 @@ export class ArmoryScene extends Phaser.Scene {
   private showcase(x: number, y: number, id: string, boxW: number, silhouette: boolean): void {
     const key = `wpn_${id}_icon`;
     if (!this.textures.exists(key)) return;
-    const tex = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
+    const tex = this.textures.getFrame(key); // 顯示尺寸（2 倍貼圖也是邏輯尺寸）
     const s = Math.max(1, Math.min(4, Math.floor((boxW - 16) / tex.width), Math.floor(30 / tex.height)));
     const w = boxW;
     const h = Math.max(44, tex.height * s + 14);

@@ -11,11 +11,6 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../config';
  */
 
 const MAX_SCALE = 4;
-/**
- * 手機（觸控為主）最多 3 倍：4 倍時畫布是 2560×1440，比多數手機螢幕的實際像素還多，
- * 每幀都在填用不到的像素，打擊特效一多就掉幀。3 倍在手機螢幕上看起來沒有差別。
- */
-const MAX_SCALE_TOUCH = 3;
 
 function pickScale(): number {
   if (typeof window === 'undefined') return 2;
@@ -25,10 +20,13 @@ function pickScale(): number {
   const h = Math.max(window.innerHeight, Math.min(window.screen?.width ?? 0, window.screen?.height ?? 0)) * dpr;
   const fit = Math.min(w / GAME_WIDTH, h / GAME_HEIGHT);
   const touch = window.matchMedia?.('(pointer: coarse)').matches && (navigator.maxTouchPoints ?? 0) > 0;
-  return Phaser.Math.Clamp(Math.ceil(fit - 0.05), 2, touch ? MAX_SCALE_TOUCH : MAX_SCALE);
+  // 素材是 2 倍（128 人物）：畫布只用 2 或 4 倍，貼圖像素才會是整數個螢幕像素（3 倍時 2 倍素材會被放大 1.5 倍、像素不均）。
+  // 手機固定 2 倍（4 倍太吃效能），由瀏覽器放大到螢幕；桌機螢幕夠大（> 2.5 倍）用 4 倍、縮小顯示時平滑。
+  if (touch) return 2;
+  return fit > 2.5 ? MAX_SCALE : 2;
 }
 
-/** 畫布實際像素對邏輯像素的整數倍率（2～4）。 */
+/** 畫布實際像素對邏輯像素的整數倍率（2 或 4）。 */
 export const RENDER_SCALE = pickScale();
 
 /** 畫面（指標）座標 → 640×360 邏輯座標。pointer.x/y 是畫布像素，UI 判斷要先換算。 */
