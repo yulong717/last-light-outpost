@@ -132,3 +132,5 @@ Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 
 | [`COMIC_CINEMATICS.md`](COMIC_CINEMATICS.md) | 漫畫分鏡與過場系統 |
 | [`SCENERY.md`](SCENERY.md) | 場景組裝 |
 | [`UI_THEME.md`](UI_THEME.md) | UI 風格 |
+
+> 設定補充（2026-12-02，使用者）：遊戲中**沒有手榴彈**，之後只考慮加入燃燒彈。生成提示詞、道具、插圖都不要再畫手榴彈。
