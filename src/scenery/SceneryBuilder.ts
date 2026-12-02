@@ -583,6 +583,36 @@ function facadeImages(scene: Phaser.Scene, style: FacadeStyle, W: number, uid: s
     case 'parking':
       row(['parking_1', 'parking_1', 'parking_2']);
       break;
+    case 'military':
+      row(['mil_wall_a', 'mil_wall_b', 'mil_bunker', 'mil_wall_c', 'mil_tower', 'mil_wall_b', 'mil_wall_a', 'mil_wall_c']);
+      break;
+    case 'rooftop': {
+      // 女兒牆一路排過去，水塔、冷氣主機穿插；最右邊是樓梯間
+      const hut = by('roof_hut');
+      const seq = ['roof_tank', 'roof_rail', 'roof_ac', 'roof_rail', 'roof_rail'];
+      let x = 0;
+      for (let i = 0; x < W - hut.w; i++) {
+        const m = by(seq[i % seq.length]);
+        put(m, x);
+        x += m.w;
+      }
+      put(hut, W - hut.w);
+      break;
+    }
+    case 'islandshop': {
+      // 便利商店在正中間（DUAL.center），兩側是空地與倒掉的圍籬
+      const store = by('island_store');
+      const sx = Math.round(W / 2 - store.w / 2);
+      const l = by('island_lot_l');
+      const r = by('island_lot_r');
+      for (let x = sx - l.w; x > -l.w; x -= l.w) put(l, x);
+      for (let x = sx + store.w; x < W; x += r.w) put(r, x);
+      put(store, sx);
+      break;
+    }
+    case 'site':
+      row(['site_frame', 'site_crane', 'site_frame', 'site_frame', 'site_crane']);
+      break;
     default:
       return false;
   }
