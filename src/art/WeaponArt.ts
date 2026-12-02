@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { OUTLINE, PALETTE, WEAPON_MAPS, type PartMap, type WeaponMap } from './weaponMaps';
 import { addHiResCanvas, texK } from '../render/HiResPixels';
+import { HIRES, HIRES_K } from '../render/HiResAssets';
 
 /**
  * 把 weaponMaps.ts 的像素圖畫成 Phaser 貼圖：
@@ -197,34 +198,41 @@ export function createWeaponTextures(scene: Phaser.Scene): void {
     info.set(id, { map, w, h, parts });
   }
 
+  // 2 倍素材模式：小零件照比例放大、槍口火光在 2 倍像素上重畫（K = 1 時和原本一樣）
+  const FK = HIRES ? HIRES_K : 1;
+  const small = (key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) =>
+    canvasTexture(scene, key, w, h, (ctx) => {
+      if (FK !== 1) ctx.scale(FK, FK);
+      draw(ctx);
+    }, FK);
   // 彈殼：手槍短黃銅、步槍長黃銅、霰彈紅殼
-  canvasTexture(scene, 'shell_pistol', 3, 2, (ctx) => {
+  small('shell_pistol', 3, 2, (ctx) => {
     ctx.fillStyle = hex(0xc9a43a);
     ctx.fillRect(0, 0, 2, 2);
     ctx.fillStyle = hex(0x8a6a1e);
     ctx.fillRect(2, 0, 1, 2);
   });
-  canvasTexture(scene, 'shell_rifle', 5, 2, (ctx) => {
+  small('shell_rifle', 5, 2, (ctx) => {
     ctx.fillStyle = hex(0xd8b44a);
     ctx.fillRect(0, 0, 4, 2);
     ctx.fillStyle = hex(0x8a6a1e);
     ctx.fillRect(4, 0, 1, 2);
   });
-  canvasTexture(scene, 'shell_12ga', 5, 3, (ctx) => {
+  small('shell_12ga', 5, 3, (ctx) => {
     ctx.fillStyle = hex(0xb02a22);
     ctx.fillRect(0, 0, 4, 3);
     ctx.fillStyle = hex(0xc9a43a);
     ctx.fillRect(4, 0, 1, 3);
   });
   // 一般彈頭（塞子彈時手上拿的）
-  canvasTexture(scene, 'round_small', 4, 2, (ctx) => {
+  small('round_small', 4, 2, (ctx) => {
     ctx.fillStyle = hex(0xc9a43a);
     ctx.fillRect(0, 0, 3, 2);
     ctx.fillStyle = hex(0x8a5a2a);
     ctx.fillRect(3, 0, 1, 2);
   });
   // 左輪快速裝填器
-  canvasTexture(scene, 'speedloader', 4, 4, (ctx) => {
+  small('speedloader', 4, 4, (ctx) => {
     ctx.fillStyle = hex(0x24262c);
     ctx.fillRect(0, 0, 4, 4);
     ctx.fillStyle = hex(0xc9a43a);
@@ -232,10 +240,13 @@ export function createWeaponTextures(scene: Phaser.Scene): void {
   });
 
   // 槍口火光：小（手槍、衝鋒槍）、中（步槍）、大（狙擊、左輪）、寬（霰彈）
-  const flash = (key: string, len: number, half: number, spikes: number) =>
-    canvasTexture(scene, key, len + 2, half * 2 + 3, (ctx) => {
-      const cy = half + 1;
-      const core = Math.max(2, Math.round(len * 0.35));
+  // 2 倍時長度、高度、核心、尖刺都以 2 倍像素計算（形狀更細），畫布仍是 (len+2)×(half*2+3) 的 2 倍
+  const flash = (key: string, len0: number, half0: number, spikes: number) =>
+    canvasTexture(scene, key, len0 + 2, half0 * 2 + 3, (ctx) => {
+      const len = len0 * FK;
+      const half = half0 * FK;
+      const cy = half + FK;
+      const core = Math.max(2 * FK, Math.round(len * 0.35));
       for (let x = 0; x < len; x++) {
         const k = 1 - x / len;
         const hh = Math.round(half * Math.sin(Math.PI * Math.min(1, (x + 1) / (len * 0.7))) * (0.6 + 0.4 * k));
@@ -249,8 +260,8 @@ export function createWeaponTextures(scene: Phaser.Scene): void {
         for (let r = 0; r < half + 1; r++) ctx.fillRect(Math.round(core + Math.cos(a) * r * 0.6), Math.round(cy + Math.sin(a) * r), 1, 1);
       }
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, cy - 1, core, 3);
-    });
+      ctx.fillRect(0, cy - FK, core, 3 * FK);
+    }, FK);
   flash('flash_s', 6, 2, 2);
   flash('flash_m', 9, 3, 2);
   flash('flash_l', 13, 4, 3);

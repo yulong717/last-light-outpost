@@ -10,6 +10,10 @@ from PIL import Image
 REPO = Path(__file__).resolve().parents[2]
 D = REPO / "public/assets/sprites/hires"
 boot = (REPO / "src/scenes/BootScene.ts").read_text(encoding="utf8")
+pa = (REPO / "src/art/PropArt.ts").read_text(encoding="utf8")
+prop_art = {m[0]: (int(m[1]), int(m[2])) for m in re.findall(r"^  (\w+): \{\s*\n\s*w: (\d+),\s*\n\s*h: (\d+),", pa, re.M)}
+ba = (REPO / "src/art/BuildingArt.ts").read_text(encoding="utf8")
+bld = {m[0]: (int(m[1]), int(m[2])) for m in re.findall(r"sheet\(scene, '(bld_\w+)', (\d+), (\d+),", ba)}
 props = {m[0]: (int(m[1]), int(m[2])) for m in re.findall(r"\['(\w+)', (\d+), (\d+)\]", boot[boot.index("NEW_PROPS"):boot.index("];", boot.index("NEW_PROPS"))])}
 HAND = re.findall(r"\['(\w+)', \d+, \d+, (?:true|false)\]", (REPO / "src/render/HiResAssets.ts").read_text(encoding="utf8"))
 HAND += re.findall(r"^  '(\w+)',$", (REPO / "src/render/HiResAssets.ts").read_text(encoding="utf8"), re.M)
@@ -20,6 +24,10 @@ for p in sorted(D.glob("*.png")):
         continue
     if k.startswith("prop_") and k[5:] in props:
         sheets.append((k, *props[k[5:]]))
+    elif k.startswith("prop_") and k[5:] in prop_art:
+        sheets.append((k, *prop_art[k[5:]]))
+    elif k in bld:
+        sheets.append((k, *bld[k]))
     elif k == "barricade" or k.startswith("barricade_"):
         sheets.append((k, 28, 56))
     elif k.startswith("sign_") and k != "sign_icons":

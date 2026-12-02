@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { HatId, HsvShift, PantsPattern, ShirtPattern } from '../data/zombies';
 import { registerHeadFrames } from './ProceduralArt';
 import { addHiResCanvas, canvasOf, liftK, logicalSource, nativePixels, texK } from '../render/HiResPixels';
+import { HIRES, HIRES_K } from '../render/HiResAssets';
 import { ZOMBIE_NECK_ROW } from './sprites';
 
 /**
@@ -987,7 +988,84 @@ export function createGearTexture(scene: Phaser.Scene): void {
   diamond.forEach((row, y) => {
     for (let x = 0; x < 5; x++) if (row[x] !== '.') px(mx + x, y, row[x] === 'o' ? OUTLINE : 0xffffff);
   });
+  if (HIRES) {
+    // 2 倍素材模式：頭飾畫成 2 倍、外框收成 1 個 2 倍像素（和 128 霧屍的線寬一致），輪廓大小不變
+    const K = HIRES_K;
+    const big = thinOutline(cv, K);
+    addHiResCanvas(scene, GEAR_TEXTURE, big, K, [
+      ...entries.map(([id, art], i) => [id, i * cellW, 0, art.rows[0].length, art.rows.length] as [string, number, number, number, number]),
+      ['mark', mx, 0, 5, 5],
+    ]);
+    return;
+  }
   const tex = scene.textures.addCanvas(GEAR_TEXTURE, cv)!;
   entries.forEach(([id, art], i) => tex.add(id, 0, i * cellW, 0, art.rows[0].length, art.rows.length));
   tex.add('mark', 0, mx, 0, 5, 5);
+}
+
+/**
+ * 像素圖放大 K 倍，外框（OUTLINE 色）只留貼著透明那一圈的 1 個像素：外框格先換成相鄰的內部顏色，
+ * 再把整個輪廓最外一圈（K 倍像素）塗成外框色。內部的分色線同樣變細。
+ */
+function thinOutline(src: HTMLCanvasElement, K: number): HTMLCanvasElement {
+  const W = src.width;
+  const H = src.height;
+  const s = src.getContext('2d')!.getImageData(0, 0, W, H).data;
+  const [or, og, ob] = rgbOf(OUTLINE);
+  const isOl = (i: number) => s[i + 3] > 0 && s[i] === or && s[i + 1] === og && s[i + 2] === ob;
+  const fill = new Uint8ClampedArray(s);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (!isOl(i)) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const j = (ny * W + nx) * 4;
+        if (s[j + 3] > 0 && !isOl(j)) {
+          fill[i] = s[j];
+          fill[i + 1] = s[j + 1];
+          fill[i + 2] = s[j + 2];
+          break;
+        }
+      }
+    }
+  }
+  const out = new ImageData(W * K, H * K);
+  const d = out.data;
+  for (let y = 0; y < H * K; y++) {
+    for (let x = 0; x < W * K; x++) {
+      const i = (((y / K) | 0) * W + ((x / K) | 0)) * 4;
+      const o = (y * W * K + x) * 4;
+      for (let c = 0; c < 4; c++) d[o + c] = fill[i + c];
+    }
+  }
+  // 輪廓最外一圈＝外框；原本內部的分色外框格（兩邊都不透明）留 1 個像素寬：取格子的左上那一排／那一欄
+  for (let y = 0; y < H * K; y++) {
+    for (let x = 0; x < W * K; x++) {
+      const o = (y * W * K + x) * 4;
+      if (d[o + 3] === 0) continue;
+      let edge = false;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= W * K || ny >= H * K || d[(ny * W * K + nx) * 4 + 3] === 0) edge = true;
+      }
+      const cx = (x / K) | 0;
+      const cy = (y / K) | 0;
+      const opq = (u: number, v: number) => u >= 0 && v >= 0 && u < W && v < H && s[(v * W + u) * 4 + 3] > 0;
+      const inner = isOl((cy * W + cx) * 4) && opq(cx - 1, cy) && opq(cx + 1, cy) && opq(cx, cy - 1) && opq(cx, cy + 1) && (x % K === 0 || y % K === 0);
+      if (edge || inner) {
+        d[o] = or;
+        d[o + 1] = og;
+        d[o + 2] = ob;
+      }
+    }
+  }
+  const cv = document.createElement('canvas');
+  cv.width = W * K;
+  cv.height = H * K;
+  cv.getContext('2d')!.putImageData(out, 0, 0);
+  return cv;
 }

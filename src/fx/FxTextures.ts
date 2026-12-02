@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { HIRES, HIRES_K, shrinkTexture } from '../render/HiResAssets';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 
 /**
@@ -24,9 +25,16 @@ export const FX = {
 
 export const SPLAT_FRAMES = 3;
 
+/**
+ * 2 倍素材模式（128，HIRES）時特效貼圖直接畫成 2 倍：圓、抖色、光暈、暗角、曳光彈在 2 倍像素上畫（更細），
+ * 方塊類（彈殼、木屑、影子、血點）照比例放大；畫完把顯示尺寸縮回 64 版，呼叫端不用改。
+ */
+let K = 1;
+
 export function createFxTextures(scene: Phaser.Scene): void {
   const tex = scene.textures;
   if (tex.exists(FX.px)) return;
+  K = HIRES ? HIRES_K : 1;
 
   rects(scene, FX.px, 1, 1, [[0, 0, 1, 1, 0xffffff]]);
   rects(scene, FX.px2, 2, 2, [[0, 0, 2, 2, 0xffffff]]);
@@ -42,7 +50,7 @@ export function createFxTextures(scene: Phaser.Scene): void {
     let x = 0;
     steps.forEach((c, i) => {
       ctx.fillStyle = c;
-      ctx.fillRect(x, 0, widths[i], 1);
+      ctx.fillRect(x * K, 0, widths[i] * K, K);
       x += widths[i];
     });
   });
@@ -56,14 +64,14 @@ export function createFxTextures(scene: Phaser.Scene): void {
     [4, 5, 16, 1, 0x000000],
   ]);
 
-  canvas(scene, FX.smoke, 8, 8, (ctx) => ditherCircle(ctx, 4, 4, 4, '#ffffff', 0.55));
+  canvas(scene, FX.smoke, 8, 8, (ctx) => ditherCircle(ctx, 4 * K, 4 * K, 4 * K, '#ffffff', 0.55));
   canvas(scene, FX.fog, 64, 20, (ctx) => {
     // 幾顆抖色圓疊成一團霧
-    for (let i = 0; i < 6; i++) ditherCircle(ctx, 10 + i * 9, 10 + ((i * 7) % 5) - 2, 8 + (i % 3) * 2, '#ffffff', 0.5);
+    for (let i = 0; i < 6; i++) ditherCircle(ctx, (10 + i * 9) * K, (10 + ((i * 7) % 5) - 2) * K, (8 + (i % 3) * 2) * K, '#ffffff', 0.5);
   });
 
   // 血跡：3 種隨機形狀，左右攤平（地面透視）
-  const splat = tex.createCanvas(FX.splat, 16 * SPLAT_FRAMES, 6)!;
+  const splat = tex.createCanvas(FX.splat, 16 * SPLAT_FRAMES * K, 6 * K)!;
   const sctx = splat.getContext();
   const rnd = new Phaser.Math.RandomDataGenerator(['blood']);
   for (let f = 0; f < SPLAT_FRAMES; f++) {
@@ -72,25 +80,26 @@ export function createFxTextures(scene: Phaser.Scene): void {
       const w = rnd.between(2, 7);
       const x = f * 16 + rnd.between(1, 15 - w);
       const y = rnd.between(1, 4);
-      sctx.fillRect(x, y, w, rnd.between(1, 2));
+      sctx.fillRect(x * K, y * K, w * K, rnd.between(1, 2) * K);
     }
-    splat.add(f, 0, f * 16, 0, 16, 6);
+    splat.add(f, 0, f * 16 * K, 0, 16 * K, 6 * K);
   }
   splat.refresh();
+  if (K !== 1) shrinkTexture(splat, K);
 
   // 光暈：同心圓少階漸層（像素風不要平滑漸層）
   canvas(scene, FX.glow, 96, 96, (ctx) => {
     const steps = 6;
     for (let i = steps; i >= 1; i--) {
       ctx.fillStyle = `rgba(255,200,120,${0.03 + (steps - i) * 0.018})`;
-      pixelCircle(ctx, 48, 48, (48 * i) / steps);
+      pixelCircle(ctx, 48 * K, 48 * K, (48 * K * i) / steps);
     }
   });
 
   // 暗角：邊緣變暗，讓夜晚更有壓迫感；用 4 階讓它保持像素感
-  const width = GAME_WIDTH;
-  const height = GAME_HEIGHT;
-  canvas(scene, FX.vignette, width, height, (ctx) => {
+  const width = GAME_WIDTH * K;
+  const height = GAME_HEIGHT * K;
+  canvas(scene, FX.vignette, GAME_WIDTH, GAME_HEIGHT, (ctx) => {
     const cx = width / 2;
     const cy = height / 2;
     const maxR = Math.hypot(cx, cy);
@@ -114,15 +123,18 @@ type Rect = [number, number, number, number, number];
 
 function rects(scene: Phaser.Scene, key: string, w: number, h: number, list: Rect[]): void {
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
-  for (const [x, y, rw, rh, c] of list) g.fillStyle(c, 1).fillRect(x, y, rw, rh);
-  g.generateTexture(key, w, h);
+  for (const [x, y, rw, rh, c] of list) g.fillStyle(c, 1).fillRect(x * K, y * K, rw * K, rh * K);
+  g.generateTexture(key, w * K, h * K);
   g.destroy();
+  if (K !== 1) shrinkTexture(scene.textures.get(key), K);
 }
 
+/** w、h 是顯示尺寸（64 版）；draw 用的是 K 倍像素座標 */
 function canvas(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): void {
-  const t = scene.textures.createCanvas(key, w, h)!;
+  const t = scene.textures.createCanvas(key, w * K, h * K)!;
   draw(t.getContext());
   t.refresh();
+  if (K !== 1) shrinkTexture(t, K);
 }
 
 function pixelCircle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
