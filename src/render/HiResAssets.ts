@@ -43,6 +43,9 @@ const IMAGES: string[] = [
   'cine_pro_door',
   'cine_pro_hand',
   'cine_missing',
+  // 隊員底圖 18 人＋部位遮罩（遮罩是 64 版最近鄰放大，CrewArt 換裝時縮回 64 判斷）
+  'crew_bases',
+  'crew_bases_regions',
 ];
 
 /** 影格表：key、64 版影格寬高、有沒有握把 json（`${key}_data`） */

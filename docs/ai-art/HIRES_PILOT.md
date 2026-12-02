@@ -106,3 +106,11 @@ ZombieComposer、ZombieGore、CrewArt（crewPaint）、MeleeGrip、WeaponArt、P
 已知小問題：斷手版有一兩格會留下一小塊手（2 倍的手比 64 版的前臂遮罩稍微偏一點）。
 
 截圖：`24_zombie_64_128.png`（三型 64／128 並排）、`24_zombie_game_off.png`／`24_zombie_game_on.png`（第 6 夜同一畫面）。
+
+## 第 4 階段：隊員 18 人 128
+
+- `crew_bases`（18 人無手臂底圖）用第 3 階段同一支腳本照描（`build_hires_zombie.py gen crew` / `post crew`），顏色吸附回原圖 228 色，位置與外框不變，所以 `CREW_BASE_ANCHORS` 錨點表不用改。H3 18 張，每張約 30～58 秒。
+- 部位遮罩 `crew_bases_regions` 用 64 版最近鄰放大 2 倍：CrewArt 在 2 倍時先把底圖與遮罩縮回 64 判斷部位、換色、加配件，再用 2 倍底圖升回細節（第 1 階段的 `liftK`），所以遮罩不必重畫。
+- 驗證：24 組隨機隊員外觀（帽子、背心、護目鏡、啤酒肚、駝背、換色）在 2 倍下都正常合成。
+
+截圖：`25_crew_64_128.png`（上：底圖 64／128；下：換裝後 64／128）。
