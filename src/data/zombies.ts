@@ -616,6 +616,31 @@ export function secondMutationChance(day: number): number {
 }
 
 /**
+ * 趴姿（一般人形霧屍，底圖有第 26–35 格時才會用到，見 ZombieComposer 的 PRONE_FRAMES）：
+ * - 往前撲倒：被從背後打飛（打的方向和牠面向相同），或腳被打中（判定框下方 legBelow 以下）時
+ *   有 trip 機率絆倒（重擊 ×heavyMul，再乘 1 − 擊退抗性）。撲倒 fall 秒內不能動。
+ * - 趴地追擊：撲倒後不馬上站起來，先貼著地往目標爬 crawl 秒（隨機範圍），速度 × speedMul，判定框又寬又矮。
+ * - 起身：最後 getup 秒播趴姿起身，之後回到走路。
+ * - 抓腳（ankleGrab）：趴著的霧屍碰到主角就抓住腳。enabled 為 true 時主角硬直 root 秒（不能移動）；
+ *   false 時只是一般攻擊（傷害 × damageMul），不會定住。這個開關還在討論，先預設開。
+ * - 擊殺時往前倒：被往牠面向的方向打死，或打中腳而死，播往前撲倒的死亡動作（臉朝下趴著）。
+ */
+export const PRONE = {
+  fall: 0.42,
+  crawl: [1.6, 3.2] as [number, number],
+  getup: 0.55,
+  speedMul: 0.6,
+  legBelow: 0.62,
+  trip: 0.35,
+  heavyMul: 1.8,
+  /** 腳要被打掉至少最大血量的這個比例才會絆倒（槍的輕傷不算） */
+  tripDamage: 0.12,
+  /** 絆倒後多久內不會再被絆倒（秒），避免一直趴著 */
+  tripCooldown: 4,
+  ankleGrab: { enabled: true, root: 0.55, damageMul: 0.7 },
+};
+
+/**
  * 肢體破壞與爆頭（一般人形霧屍）：
  * - 斷手：攻擊力剩 armDamageMul，照樣走過來
  * - 斷腳：倒地改成爬行，速度剩 crawl.speedMul、攻擊間隔乘 crawl.attackMul，判定框變矮

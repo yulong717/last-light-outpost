@@ -34,6 +34,12 @@ export interface FallOptions {
   neckRow?: number;
   /** 有倒地影格動畫時的 key；非爆頭擊殺會優先播放它 */
   deathAnim?: string;
+  /**
+   * 往前撲倒的死亡動畫（臉朝下趴地）。被往面向的方向打倒（從背後）、或 forward 為 true（腳被打中）時播它，
+   * 不用轉 90 度。
+   */
+  deathAnimFwd?: string;
+  forward?: boolean;
   /** 一律播倒地動畫、不用「轉 90 度」（動物的身體是橫的，轉了會很怪） */
   forceAnim?: boolean;
   /** 爆頭：頭整個炸開（碎片取自這張碎塊貼圖的 h0..h5），不是整顆飛出去 */
@@ -216,6 +222,16 @@ export class Fx {
 
     // 影格動畫的倒地方向是「往背後倒」；朝左走（flipX）的霧屍就是往右倒
     const animDir = sprite.flipX ? 1 : -1;
+    // 往前倒：踉蹌、撲倒、臉朝下趴著（屍體往面向那邊滑一點）
+    if (opt.deathAnimFwd && sc.anims.exists(opt.deathAnimFwd) && !opt.headshot && (opt.forward || opt.dir === -animDir)) {
+      const fwd = -animDir;
+      corpse.play(opt.deathAnimFwd);
+      sc.tweens.add({ targets: corpse, x: corpse.x + fwd * Phaser.Math.Between(4, 9), duration: 340, ease: 'Quad.easeOut' });
+      corpse.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => settle(corpse.x + fwd * 14 * s));
+      this.corpses.push(corpse);
+      if (this.corpses.length > MAX_CORPSES) this.dropCorpse(this.corpses[0]);
+      return;
+    }
     if (opt.deathAnim && sc.anims.exists(opt.deathAnim) && (opt.forceAnim || (!opt.headshot && opt.dir === animDir))) {
       corpse.play(opt.deathAnim);
       // 被子彈推著往後滑一點

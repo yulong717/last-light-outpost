@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DODGE, GRAB, LUCK, SPRINT, TAKEDOWN, type HeroDef } from '../data/heroes';
+import { PRONE } from '../data/zombies';
 import type { Player } from '../entities/Player';
 import type { Zombie } from '../entities/Zombie';
 import { Fx } from '../fx/Fx';
@@ -41,6 +42,8 @@ export class HeroSystem {
   private skillCd = 0;
   private slipTimer = 0;
   private lastStandUsed = false;
+  /** 被趴著的霧屍抓住腳：剩幾秒不能移動（PRONE.ankleGrab） */
+  private rootT = 0;
   private label: Phaser.GameObjects.Text;
   private keys?: { shift: Phaser.Input.Keyboard.Key; skill: Phaser.Input.Keyboard.Key };
   /** 戰術擊倒殺掉霧屍時通知場景（計擊殺數） */
@@ -114,6 +117,14 @@ export class HeroSystem {
     }
 
     const hurt = p.takeDamage(damage, fromX, fromY);
+    // 趴在地上的霧屍抓住腳：開關打開時定住一下
+    if (hurt && src?.prone && PRONE.ankleGrab.enabled && p.alive) {
+      this.rootT = Math.max(this.rootT, PRONE.ankleGrab.root);
+      this.sprinting = false;
+      p.clearPush();
+      fx?.popText(p.footX, p.footY - 70, '腳被抓住！', '#ff6b6b');
+      GameEvents.of(this.scene).emit('player:ankle', { x: p.footX, y: p.footY });
+    }
     if (hurt && src && p.alive && !src.dead && !GRAB.noGrab.includes(src.spec.body) && !this.grabbers.has(src)) {
       this.grabbers.add(src);
       this.sprinting = false;
@@ -133,6 +144,7 @@ export class HeroSystem {
     this.dodgeCd = Math.max(0, this.dodgeCd - dt);
     this.skillCd = Math.max(0, this.skillCd - dt);
     this.updateGrab(dt);
+    this.rootT = Math.max(0, this.rootT - dt);
 
     // 衝刺（阿凱）：同方向連走滿步數自動進入；被抓、出手、放開或反向就結束
     const student = this.hero.id === 'student';
@@ -157,6 +169,7 @@ export class HeroSystem {
       this.label.setAlpha(0.6 + 0.4 * Math.abs(Math.sin(this.scene.time.now / 160)));
     }
 
+    if (this.rootT > 0 && p.alive) return 0;
     if (this.grabbers.size > 0) return this.grabbers.size > 1 ? GRAB.slowMulti : GRAB.slow;
     if (!student) return 1;
     return SPRINT.baseMul * (this.sprinting ? SPRINT.speedMul : 1);
