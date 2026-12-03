@@ -5,6 +5,7 @@ import type { SiegeSpec } from '../data/explore';
 import { Expedition, playerExploreHp } from '../explore/Expedition';
 import { lookFor } from '../art/EventArt';
 import { ensureHeroTexture } from '../art/HeroArt';
+import { gripKey, gripSheet, rotFrame, rotatedWeapon, type GripSheet } from '../art/MeleeGrip';
 import { paintLookTexture } from '../art/CrewArt';
 import { stripArms } from '../art/WeaponArt';
 import { generateCrewProfile } from '../data/crewGen';
@@ -163,7 +164,10 @@ export class SiegeScene extends Phaser.Scene {
   private setHp!: (r: number) => void;
   private setSv!: (r: number) => void;
   private countText!: Phaser.GameObjects.Text;
-  private aiBat = false;
+  /** 新風格阿凱（128）：備戰影格＋空手握姿揮擊，球棒照握把資料疊在手上 */
+  private newLook = false;
+  private swingT = -1;
+  private bat?: Phaser.GameObjects.Image;
   private hurtFlash = 0;
   /** 主鏡頭看的中心與拉近倍率（1 = 640×360 全景） */
   private view = { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2, k: 1 };
@@ -429,12 +433,15 @@ export class SiegeScene extends Phaser.Scene {
 
   private makePlayer(): void {
     const hero = GameState.data.hero;
-    this.aiBat = hero === 'student' && this.anims.exists('akai_ai_idle_bat');
-    const key = this.aiBat ? 'akai_ai_idle_bat' : ensureHeroTexture(this, hero) ?? 'player';
+    this.newLook = hero === 'student' && this.anims.exists('akai_ready_idle') && this.anims.exists('akai_ready_walk') && !!gripSheet(this, 'akai', 'swing') && !!rotatedWeapon(this, 'bat');
+    const key = this.newLook ? 'akai_ready_idle' : ensureHeroTexture(this, hero) ?? 'player';
     this.px = this.L.startX;
     this.player = this.w(this.add.sprite(this.px, this.L.standY, key, 0).setDepth(35));
-    this.player.setOrigin(0.5, this.aiBat ? 62 / 64 : 63 / 64);
-    if (this.aiBat) this.player.play('akai_ai_idle_bat');
+    this.player.setOrigin(0.5, 63 / 64);
+    if (this.newLook) {
+      this.player.play('akai_ready_idle');
+      this.bat = this.w(this.add.image(0, 0, rotatedWeapon(this, 'bat')!.key, 0).setDepth(35.01));
+    }
   }
 
   private makeHud(): void {
@@ -533,11 +540,49 @@ export class SiegeScene extends Phaser.Scene {
     this.px = Phaser.Math.Clamp(this.px + dir * SPEED * dt, this.L.minX, this.L.maxX);
     this.player.x = this.px;
     if (dir) this.player.setFlipX(dir < 0);
-    if (this.aiBat) {
-      const want = dir ? 'akai_ai_walk_bat' : 'akai_ai_idle_bat';
-      if (this.player.anims.currentAnim?.key !== want) this.player.play(want);
-    } else if (dir) this.player.y = this.L.standY - Math.abs(Math.sin(this.elapsed * 14)) * 2;
+    if (this.newLook) this.poseNew(dir, dt);
+    else if (dir) this.player.y = this.L.standY - Math.abs(Math.sin(this.elapsed * 14)) * 2;
     else this.player.y = this.L.standY;
+  }
+
+  /**
+   * 新風格阿凱：平常播備戰待機／走路，揮棒時播空手握姿揮擊（約 0.28 秒），
+   * 球棒依每格的手位置與角度疊上去（跟夜晚、探索同一套握把資料）。
+   */
+  private poseNew(dir: number, dt: number): void {
+    const s = this.player;
+    let data: GripSheet | undefined;
+    let frame = 0;
+    if (this.swingT >= 0) {
+      this.swingT += dt;
+      const d = gripSheet(this, 'akai', 'swing')!;
+      const k = this.swingT / 0.28;
+      if (k >= 1) this.swingT = -1;
+      else {
+        data = d;
+        frame = Math.min(d.frames.length - 1, Math.floor(k * d.frames.length));
+        s.anims.stop();
+        s.setTexture(gripKey('akai', 'swing'), frame);
+      }
+    }
+    if (!data) {
+      const want = dir ? 'akai_ready_walk' : 'akai_ready_idle';
+      if (s.anims.currentAnim?.key !== want || !s.anims.isPlaying) s.play(want);
+      data = this.cache.json.get(`${want}_data`) as GripSheet | undefined;
+      frame = Math.max(0, (s.anims.currentFrame?.index ?? 1) - 1);
+    }
+    if (!data?.frames?.length) return;
+    frame = Math.min(frame, data.frames.length - 1);
+    s.setOrigin(0.5, (data.footRow + 1) / data.frameHeight);
+    s.y = this.L.standY;
+    const g = data.frames[frame];
+    const face = s.flipX ? -1 : 1;
+    const fx = face < 0 ? data.frameWidth - 1 - g.hand[0] : g.hand[0];
+    this.bat!
+      .setFrame(rotFrame(g.angle))
+      .setFlipX(face < 0)
+      .setPosition(Math.round(s.x + (fx + 0.5 - data.frameWidth * s.originX) * s.scaleX), Math.round(s.y + (g.hand[1] + 0.5 - data.frameHeight * s.originY) * s.scaleY))
+      .setScale(s.scaleX);
   }
 
   /** 破口：越後面開越多、爬越快；被打會退、有硬直 */
@@ -711,7 +756,8 @@ export class SiegeScene extends Phaser.Scene {
     arc.arc(this.px + face * 10, this.L.standY - 24, 22, face > 0 ? -1.4 : Math.PI + 1.4, face > 0 ? 0.9 : Math.PI - 0.9, face < 0);
     arc.strokePath();
     this.tweens.add({ targets: arc, alpha: 0, duration: 160, onComplete: () => arc.destroy() });
-    this.tweens.add({ targets: this.player, angle: face * 10, duration: 70, yoyo: true });
+    if (this.newLook) this.swingT = 0;
+    else this.tweens.add({ targets: this.player, angle: face * 10, duration: 70, yoyo: true });
     // 先打身邊衝進來的
     const near = this.intruders.filter((i) => !i.dead && Math.abs(i.s.x - this.px) < REACH + 6).sort((a, b) => Math.abs(a.s.x - this.px) - Math.abs(b.s.x - this.px))[0];
     if (near) {

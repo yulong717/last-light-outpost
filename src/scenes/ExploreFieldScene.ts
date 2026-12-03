@@ -8,7 +8,7 @@ import { AudioManager } from '../audio/AudioManager';
 import { ensureCrewTexture } from '../art/CrewArt';
 import { COMPANION_ROLES, type CrewMember } from '../data/companions';
 import { crewStats } from '../data/crewLoadout';
-import { NOISE, WALK, type FieldSpec } from '../data/explore';
+import { INTEL, NOISE, WALK, type FieldSpec } from '../data/explore';
 import type { FirearmDef } from '../data/weapons';
 import { Player } from '../entities/Player';
 import { WeaponRig } from '../entities/WeaponRig';
@@ -40,6 +40,8 @@ import { propKey } from '../art/PropArt';
 import { PROP_TUNING } from '../data/scenery';
 import { describeLoot, mergeLoot } from '../explore/Expedition';
 import { PropSystem, type Interaction } from '../scenery/PropSystem';
+import { LightField } from '../explore/LightField';
+import { LIGHT } from '../data/light';
 import { TouchAim } from '../input/TouchAim';
 import { fieldScenery } from '../scenery/locations';
 import type { PlacedProp, SceneryResult } from '../scenery/SceneryBuilder';
@@ -163,6 +165,8 @@ export class ExploreFieldScene extends Phaser.Scene {
   private sleepers: Sleeper[] = [];
   private followers: Follower[] = [];
   private shadows: Phaser.Geom.Rectangle[] = [];
+  /** 光照（霧屍怕光）；序章不用 */
+  private light?: LightField;
   private alerted = false;
   private ended = false;
   private kills = 0;
@@ -284,7 +288,9 @@ export class ExploreFieldScene extends Phaser.Scene {
       },
       rollLoot: () => exp.rollLoot('small'),
       stealth: () => !this.alerted,
+      onWindowLight: (o) => this.light?.openWindow(o, this.zombies),
     }, this.scenery);
+    this.light = this.stage ? undefined : this.makeLight();
     const zone = exp.zone;
     prewarmLooks(this, Object.keys(zone.zombies));
     if (this.stage) this.setupStage(this.stage);
@@ -299,7 +305,9 @@ export class ExploreFieldScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-H', this.medkit, this);
     this.input.keyboard?.on('keydown-F', this.interact, this);
+    this.input.keyboard?.on('keydown-L', this.flashlight, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off('keydown-L', this.flashlight, this);
       this.input.keyboard?.off('keydown-H', this.medkit, this);
       this.input.keyboard?.off('keydown-F', this.interact, this);
       this.unregister.forEach((fn) => fn());
@@ -588,11 +596,15 @@ export class ExploreFieldScene extends Phaser.Scene {
       this.add.rectangle(r.x, r.y, r.width, r.height, 0x000000, 0.42).setOrigin(0).setDepth(9);
     }
     const span = (this.exitX - 80 - 220) / Math.max(1, count);
+    // 白天戶外：霧屍怕光，一半躲在陰影裡（只在陰影裡來回）
+    const sunny = !!this.light && !this.light.indoor && this.light.level(0, LANE_TOP + 40, false) >= LIGHT.strong;
+    const shade = sunny ? Phaser.Utils.Array.Shuffle(this.shadows.slice()) : [];
     for (let i = 0; i < count; i++) {
-      const x = 220 + span * (i + 0.5) + this.rng.int(-20, 20);
+      const hide = i % 2 === 0 ? shade.pop() : undefined;
+      const x = hide ? hide.centerX : 220 + span * (i + 0.5) + this.rng.int(-20, 20);
       const y = this.rng.int(LANE_TOP + 6, LANE_BOTTOM - 6);
       const z = this.makeZombie(x, y, true);
-      const range = this.rng.int(20, 70);
+      const range = hide ? Math.max(0, hide.width / 2 - 10) : this.rng.int(20, 70);
       const dir = this.rng.chance(0.5) ? 1 : -1;
       z.setFlipX(dir < 0);
       const icon = pixelText(this, x, y - 70, '', 10, '#ffd24a').setOrigin(0.5).setDepth(70).setStroke('#000000', 3);
@@ -609,8 +621,8 @@ export class ExploreFieldScene extends Phaser.Scene {
     const p = this.player;
     const range = VISION * this.exp.stealthMul();
     const hidden = this.inShadow(p.footX, p.footY) || this.props.isHidden(p.footX, p.footY);
-    const lit = !hidden && this.props.isLit(p.footX, p.footY);
-    const light = (lit ? PROP_TUNING.stealthLit : 1) * (this.props.powerOff ? PROP_TUNING.stealthDark : 1);
+    const lit = !hidden && (this.props.isLit(p.footX, p.footY) || !!this.light?.flashOn);
+    const dark = this.props.powerOff ? PROP_TUNING.stealthDark : 1;
     this.hiddenHint.setVisible(p.alive && (hidden || lit)).setText(hidden ? '隱蔽中' : '燈光下！').setColor(hidden ? '#9ad17a' : '#ffd24a');
     this.hiddenHint.setPosition(p.footX, p.footY - 62);
     const alarms = this.props.alarms();
@@ -645,8 +657,12 @@ export class ExploreFieldScene extends Phaser.Scene {
       if (s.pause > 0) {
         s.pause -= dt;
         if (s.pause <= 0 && this.rng.chance(0.5)) s.dir = s.dir === 1 ? -1 : 1;
+      } else if (this.light?.avoids(z.footX, z.footX + s.dir * 10, z.footY)) {
+        // 怕光：不走進強光，回頭
+        s.dir = s.dir === 1 ? -1 : 1;
+        s.pause = this.rng.float(0.6, 1.4);
       } else {
-        z.footX += s.dir * 14 * dt;
+        z.footX += s.dir * 14 * (this.light?.speedMul(z.footX, z.footY) ?? 1) * dt;
         if (z.footX < s.minX || z.footX > s.maxX) {
           z.footX = Phaser.Math.Clamp(z.footX, s.minX, s.maxX);
           s.dir = s.dir === 1 ? -1 : 1;
@@ -660,9 +676,13 @@ export class ExploreFieldScene extends Phaser.Scene {
       const dx = p.footX - z.footX;
       const dy = Math.abs(p.footY - z.footY);
       const ahead = dx * s.dir > 0;
+      // 霧屍在強光裡看不清、在暗處看得遠；主角比牠亮很多（或開手電筒）就很好認
+      const zr = range * (this.light?.visionMul(z.footX, z.footY) ?? 1);
+      const exposed = !hidden && (lit || !!this.light?.playerExposed(z.footX, z.footY));
+      const light = (exposed ? (this.light?.flashOn ? LIGHT.flashlight.detectMul : PROP_TUNING.stealthLit) : 1) * dark;
       let rate = 0;
-      if (p.alive && ahead && Math.abs(dx) < range && dy < VISION_DY) {
-        rate = (0.5 + (1 - Math.abs(dx) / range) * 1.8) * light;
+      if (p.alive && ahead && Math.abs(dx) < zr && dy < VISION_DY) {
+        rate = (0.5 + (1 - Math.abs(dx) / zr) * 1.8) * light;
         if (hidden) rate *= 0.3;
         if (p.moveFactor > 0.7) rate *= 1.3;
       } else if (Math.hypot(dx, dy * 1.6) < 26 && p.moveFactor > 0.3) {
@@ -675,7 +695,7 @@ export class ExploreFieldScene extends Phaser.Scene {
       // 視野錐（地面上的淡色扇形）
       s.cone.clear();
       s.cone.fillStyle(s.alert > 0.5 ? 0xff6b6b : 0xfff3a0, 0.07 + s.alert * 0.12);
-      s.cone.fillTriangle(z.footX, z.footY, z.footX + s.dir * range, z.footY - VISION_DY, z.footX + s.dir * range, z.footY + VISION_DY);
+      s.cone.fillTriangle(z.footX, z.footY, z.footX + s.dir * zr, z.footY - VISION_DY, z.footX + s.dir * zr, z.footY + VISION_DY);
       if (s.alert >= 1) {
         this.raiseAlarm(z);
         return;
@@ -886,6 +906,7 @@ export class ExploreFieldScene extends Phaser.Scene {
       }, () => holdAction('melee', false));
       if (!this.spec.meleeOnly) this.stanceLabel = this.touchButton(GAME_WIDTH - 76, GAME_HEIGHT - 114, '持刀', () => queueAction('stance'));
       this.touchButton(GAME_WIDTH - 76, GAME_HEIGHT - 76, '醫療', () => this.medkit());
+      if (this.light?.indoor) this.touchButton(GAME_WIDTH - 114, GAME_HEIGHT - 114, '手電', () => this.flashlight());
       if (GameState.data.hero === 'soldier') this.touchButton(GAME_WIDTH - 114, GAME_HEIGHT - 76, '擊倒', () => (heroTouch.skill = true));
     }
   }
@@ -960,6 +981,8 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.stanceLabel?.setText(this.melee.stance ? '持槍' : '持刀');
     const s = GameState.data.supplies;
     const parts = [`醫療 ${s.medkit}`];
+    const lf = this.light;
+    if (lf && (lf.indoor || lf.flashOn)) parts.push(`手電筒 ${Math.ceil(lf.battery)}s${lf.flashOn ? '・開' : ''}`);
     if (this.spec.seconds && this.spec.mode === 'fight') parts.unshift(`剩 ${Math.max(0, Math.ceil(this.spec.seconds - this.elapsed))} 秒`);
     else if (this.alerted) parts.unshift(`剩 ${this.zombies.length + this.toSpawn} 隻`);
     const hh = this.heroSys?.hud();
@@ -973,6 +996,42 @@ export class ExploreFieldScene extends Phaser.Scene {
   private interact(): void {
     if (this.ended || !this.interaction) return;
     this.props.interact(this.interaction);
+  }
+
+  private flashlight(): void {
+    if (this.ended) return;
+    this.light?.toggleFlash();
+  }
+
+  /**
+   * 光照：戶外看陽光（傍晚、起霧較弱），室內越深越暗。
+   * 開場跳一行說明，讓玩家知道這一場光對霧屍的影響。
+   */
+  private makeLight(): LightField {
+    const exp = this.exp;
+    const hours = GameState.data.route?.hours;
+    const sun = exp.intel === INTEL.quiet ? LIGHT.sunFog : hours !== undefined && hours <= LIGHT.duskHours ? LIGHT.sunDusk : LIGHT.sunDay;
+    const indoor = this.scenery.setting === 'int';
+    const lf = new LightField(this, {
+      indoor,
+      worldW: this.worldW,
+      sun,
+      props: this.props,
+      shadows: () => this.shadows,
+      player: this.player,
+      battery: { get: () => exp.flashlight, set: (v) => (exp.flashlight = v) },
+    });
+    const touch = this.sys.game.device.input.touch;
+    const msg = indoor
+      ? `室內越深越暗，霧屍越兇・${touch ? '「手電」' : 'L '}手電筒照牠會僵住・拉開窗簾讓陽光進來`
+      : sun >= LIGHT.strong
+        ? '大白天：陽光下的霧屍動作遲緩，牠們會躲在陰影裡'
+        : sun === LIGHT.sunFog
+          ? '起霧了：陽光被擋住，霧屍不再遲緩'
+          : '傍晚：陽光變弱，霧屍快要不怕了';
+    const t = pixelText(this, GAME_WIDTH / 2, 22, msg, 7, '#ffe9a0').setOrigin(0.5, 0).setScrollFactor(0).setDepth(200).setStroke('#000000', 3);
+    this.tweens.add({ targets: t, alpha: 0, delay: 6000, duration: 800, onComplete: () => t.destroy() });
+    return lf;
   }
 
   private medkit(): void {
@@ -1095,6 +1154,7 @@ export class ExploreFieldScene extends Phaser.Scene {
 
     this.updateFollowers(dt);
     this.props.update(dt);
+    this.light?.update(dt, this.zombies);
     if (!this.single) {
       this.props.collide(p);
       for (const z of this.zombies) if (!z.dead && z.spec.body !== 'crow') this.props.collide(z);
@@ -1162,6 +1222,7 @@ export class ExploreFieldScene extends Phaser.Scene {
       others,
       zombies: this.zombies,
       aggroRange: 4000,
+      speedMul: this.light ? (x, y) => this.light!.speedMul(x, y) : undefined,
     };
   }
 
