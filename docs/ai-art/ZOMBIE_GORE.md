@@ -1,4 +1,6 @@
-# 第七輪（之後再做）：霧屍斷腳爬行影格
+# 第七輪：霧屍斷腳爬行影格
+
+> 2026-12-03 已完成：改用趴姿爬行格（一般霧屍第 29–32 格，`art/ai/out/prone01/`）切掉腰以下，見 `src/art/ZombieGore.ts` 的 `buildProneCrawl`。以下是原本的規劃，留作紀錄。
 
 遊戲裡已經有肢體破壞（程式在 `src/art/ZombieGore.ts`、機率在 `src/data/zombies.ts` 的 `GORE`）：
 

@@ -629,7 +629,7 @@ export const PRONE = {
   fall: 0.42,
   crawl: [1.6, 3.2] as [number, number],
   getup: 0.55,
-  speedMul: 0.45,
+  speedMul: 0.6,
   legBelow: 0.62,
   trip: 0.35,
   heavyMul: 1.8,
