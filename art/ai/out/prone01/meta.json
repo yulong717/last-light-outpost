@@ -1,0 +1,559 @@
+{
+ "prompts": {
+  "v1": "A pixel art sprite exploration sheet: a grid of 4 rows by 4 columns, 16 separate sprites with wide empty gaps between cells, plain solid magenta background everywhere. Every sprite is the same fog zombie as <Picture 1>: pale grey-green skin, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair. Draw him in the same crisp detailed pixel art style, near-black outlines and shading as <Picture 1> and <Picture 2>. Every sprite is a strict side view facing right. <Picture 2> only shows the drawing style of a body lying on the ground; do NOT copy its face-up pose. Each ROW is one way of moving while lying face down on the ground: row 1: army crawl, belly flat on the ground, dragging himself on both elbows, legs limp and dragging behind, head raised looking forward; row 2: low crawl on hands and knees like an animal on all fours, head pushed forward; row 3: lying face down with one arm stretched as far forward as possible clawing at the ground, mouth open; row 4: twisted writhing crawl, body half turned on its side, both hands digging into the ground pulling forward, legs kicking. Each COLUMN is the same key pose for all rows, left to right: column 1: hit from behind and falling forward, upper body pitching forward, stumbling; column 2: lying face down flat on the ground, head on the right, feet on the left, face toward the ground; column 3: crawling, arm reaching forward; column 4: crawling, hand gripping the ground and dragging the body forward. In columns 2 to 4 the zombie is face down (prone, chest and belly touching the ground, back of the shirt and back of the head toward the viewer's top), never lying on his back. No text, no letters, no numbers, no labels, no grid lines, no blood splatter effects, no shadow, plain solid magenta background."
+ },
+ "runs": [
+  {
+   "seed": 1,
+   "prompt": "v1",
+   "seconds": 669.2,
+   "size": [
+    1024,
+    1024
+   ],
+   "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\matrix_s1.png"
+  },
+  {
+   "seed": 2,
+   "prompt": "v1",
+   "seconds": 16.8,
+   "size": [
+    1024,
+    1024
+   ],
+   "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\matrix_s2.png"
+  },
+  {
+   "seed": 3,
+   "prompt": "v1",
+   "seconds": 16.3,
+   "size": [
+    1024,
+    1024
+   ],
+   "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\matrix_s3.png"
+  }
+ ],
+ "refs": {
+  "picture1": "zombie_basic.png frame 0 (walk) x8 on #FF00FF",
+  "picture2": "zombie_basic.png frame 21 (lying face up) x8 on #FF00FF",
+  "sheet_source": "origin/main public/assets/sprites/hires/zombie_basic.png"
+ },
+ "workflow": "C:\\AI\\llo-tools\\art\\ai\\workflows\\h3_image_edit.json",
+ "frames_stage2": {
+  "desc": "zombie_basic 128 prone frames 26-35 (H3 Image 1024, Picture 1 = walk frame 0 x8, Picture 2 = pose layout)",
+  "sheet_source": "origin/main public/assets/sprites/hires/zombie_basic.png (palette: its 12 colours)",
+  "workflow": "C:/AI/llo-tools/art/ai/workflows/h3_image_edit.json (6 steps)",
+  "prompt_template": "Redraw the fog zombie of <Picture 1> ({look}) in the pose, position and size of the figure in <Picture 2>: {pose}. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+  "look": "pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair",
+  "frames": {
+   "26": {
+    "layout": "rot:0:-16",
+    "pose": "staggering forward after being hit hard in the back: upper body pitched far forward, both arms flung forward and out in front of him, head thrown forward, both feet still on the ground, about to fall",
+    "seed": 3,
+    "bbox": [
+     8,
+     14,
+     120,
+     126
+    ],
+    "w": 112,
+    "h": 112,
+    "waist_x": 77,
+    "touches_edge": false,
+    "classes": {
+     "outline": 2180,
+     "other": 191,
+     "pants": 771,
+     "shirt": 614,
+     "skin": 753
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f26_s3\\prone01_f26_s3_00001_.png"
+   },
+   "27": {
+    "layout": "rot:0:-45",
+    "pose": "falling forward, the whole straight body tilted about 45 degrees forward toward the right, both arms stretched forward and down reaching to catch the ground, feet at the bottom left just leaving the ground",
+    "seed": 3,
+    "bbox": [
+     2,
+     33,
+     127,
+     126
+    ],
+    "w": 125,
+    "h": 93,
+    "waist_x": 67,
+    "touches_edge": false,
+    "classes": {
+     "outline": 1958,
+     "shirt": 547,
+     "skin": 569,
+     "other": 171,
+     "pants": 722
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f27_s3\\prone01_f27_s3_00001_.png"
+   },
+   "28": {
+    "layout": "m3:2:1",
+    "pose": "lying face down flat on the ground, chest, belly and legs on the ground, head on the right with the face turned down into the ground, feet on the left, arms limp beside the head",
+    "seed": 2,
+    "bbox": [
+     4,
+     99,
+     119,
+     126
+    ],
+    "w": 115,
+    "h": 27,
+    "waist_x": 54,
+    "touches_edge": false,
+    "classes": {
+     "outline": 1050,
+     "shirt": 382,
+     "other": 68,
+     "pants": 307,
+     "skin": 247
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f28_s2\\prone01_f28_s2_00001_.png"
+   },
+   "29": {
+    "layout": "m3:2:2",
+    "pose": "crawling face down on his belly, his near arm (the arm on the viewer's side of the body) stretched forward as far as possible, fingers clawing the ground, his far arm (the arm on the other side of the body, partly behind the torso) bent under the chest, head raised looking right, mouth open, legs limp behind",
+    "seed": 3,
+    "bbox": [
+     6,
+     80,
+     126,
+     126
+    ],
+    "w": 120,
+    "h": 46,
+    "waist_x": 54,
+    "touches_edge": false,
+    "classes": {
+     "outline": 904,
+     "other": 96,
+     "skin": 387,
+     "shirt": 417,
+     "pants": 343
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f29_s3\\prone01_f29_s3_00001_.png"
+   },
+   "30": {
+    "layout": "m3:2:3",
+    "pose": "crawling face down on his belly, his near arm (the arm on the viewer's side of the body) planted on the ground in front of the head, hand gripping the ground and dragging the body forward, elbow bent, head raised, mouth open, legs limp behind",
+    "seed": 3,
+    "bbox": [
+     8,
+     81,
+     127,
+     126
+    ],
+    "w": 119,
+    "h": 45,
+    "waist_x": 54,
+    "touches_edge": false,
+    "classes": {
+     "outline": 929,
+     "other": 59,
+     "skin": 350,
+     "shirt": 433,
+     "pants": 306
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f30_s3\\prone01_f30_s3_00001_.png"
+   },
+   "31": {
+    "layout": "m3:2:2",
+    "pose": "crawling face down on his belly, his far arm (the arm on the other side of the body, partly behind the torso) stretched forward as far as possible past the head, fingers clawing the ground, his near arm (the arm on the viewer's side of the body) bent with the elbow on the ground under the chest, head raised, mouth open, legs limp behind",
+    "seed": 3,
+    "bbox": [
+     6,
+     78,
+     126,
+     126
+    ],
+    "w": 120,
+    "h": 48,
+    "waist_x": 54,
+    "touches_edge": false,
+    "classes": {
+     "outline": 990,
+     "other": 94,
+     "skin": 449,
+     "shirt": 422,
+     "pants": 337
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f31_s3\\prone01_f31_s3_00001_.png"
+   },
+   "32": {
+    "layout": "m3:2:3",
+    "pose": "crawling face down on his belly, his far arm (the arm on the other side of the body, partly behind the torso) planted on the ground in front of the head gripping and dragging the body forward, his near arm (the arm on the viewer's side of the body) bent under the chest, head raised, mouth open, legs limp behind",
+    "seed": 3,
+    "bbox": [
+     8,
+     81,
+     127,
+     126
+    ],
+    "w": 119,
+    "h": 45,
+    "waist_x": 54,
+    "touches_edge": false,
+    "classes": {
+     "outline": 895,
+     "other": 68,
+     "skin": 330,
+     "shirt": 472,
+     "pants": 323
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f32_s3\\prone01_f32_s3_00001_.png"
+   },
+   "33": {
+    "layout": "m2:0:3",
+    "pose": "pushing himself up from lying face down: both arms straight, hands flat on the ground under the shoulders, chest and head raised off the ground like the top of a push-up, hips and legs still on the ground",
+    "seed": 6,
+    "bbox": [
+     6,
+     78,
+     122,
+     126
+    ],
+    "w": 116,
+    "h": 48,
+    "waist_x": 57,
+    "touches_edge": false,
+    "classes": {
+     "outline": 1151,
+     "other": 136,
+     "skin": 434,
+     "shirt": 453,
+     "pants": 384
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f33_s6\\prone01_f33_s6_00001_.png"
+   },
+   "34": {
+    "layout": "m3:1:0",
+    "pose": "getting up: on hands and knees, back level, head up looking right, one foot brought forward under the body",
+    "seed": 3,
+    "bbox": [
+     12,
+     72,
+     116,
+     126
+    ],
+    "w": 104,
+    "h": 54,
+    "waist_x": 64,
+    "touches_edge": false,
+    "classes": {
+     "outline": 1442,
+     "skin": 409,
+     "other": 106,
+     "shirt": 441,
+     "pants": 427
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f34_s3\\prone01_f34_s3_00001_.png"
+   },
+   "35": {
+    "layout": "sheet:23",
+    "pose": "getting up: kneeling on one knee, the other foot planted forward, upper body raised almost upright, arms hanging forward, head up looking right, about to stand",
+    "seed": 4,
+    "bbox": [
+     34,
+     40,
+     100,
+     126
+    ],
+    "w": 66,
+    "h": 86,
+    "waist_x": 87,
+    "touches_edge": false,
+    "classes": {
+     "outline": 1113,
+     "other": 178,
+     "pants": 503,
+     "skin": 386,
+     "shirt": 365
+    },
+    "raw": "C:\\AI\\llo-tools\\art\\ai\\raw\\prone01\\f35_s4\\prone01_f35_s4_00001_.png"
+   }
+  },
+  "runs": [
+   {
+    "frame": 26,
+    "seed": 1,
+    "layout": "rot:0:-16",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: staggering forward after being hit hard in the back: upper body pitched far forward, both arms flung forward and out in front of him, head thrown forward, both feet still on the ground, about to fall. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 557.2
+   },
+   {
+    "frame": 26,
+    "seed": 2,
+    "layout": "rot:0:-16",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: staggering forward after being hit hard in the back: upper body pitched far forward, both arms flung forward and out in front of him, head thrown forward, both feet still on the ground, about to fall. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 16.0
+   },
+   {
+    "frame": 26,
+    "seed": 3,
+    "layout": "rot:0:-16",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: staggering forward after being hit hard in the back: upper body pitched far forward, both arms flung forward and out in front of him, head thrown forward, both feet still on the ground, about to fall. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.4
+   },
+   {
+    "frame": 27,
+    "seed": 1,
+    "layout": "rot:0:-45",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: falling forward, the whole straight body tilted about 45 degrees forward toward the right, both arms stretched forward and down reaching to catch the ground, feet at the bottom left just leaving the ground. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 31.3
+   },
+   {
+    "frame": 27,
+    "seed": 2,
+    "layout": "rot:0:-45",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: falling forward, the whole straight body tilted about 45 degrees forward toward the right, both arms stretched forward and down reaching to catch the ground, feet at the bottom left just leaving the ground. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 16.0
+   },
+   {
+    "frame": 27,
+    "seed": 3,
+    "layout": "rot:0:-45",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: falling forward, the whole straight body tilted about 45 degrees forward toward the right, both arms stretched forward and down reaching to catch the ground, feet at the bottom left just leaving the ground. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.9
+   },
+   {
+    "frame": 28,
+    "seed": 1,
+    "layout": "m3:2:1",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: lying face down flat on the ground, chest, belly and legs on the ground, head on the right with the face turned down into the ground, feet on the left, arms limp beside the head. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 31.4
+   },
+   {
+    "frame": 28,
+    "seed": 2,
+    "layout": "m3:2:1",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: lying face down flat on the ground, chest, belly and legs on the ground, head on the right with the face turned down into the ground, feet on the left, arms limp beside the head. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 16.0
+   },
+   {
+    "frame": 28,
+    "seed": 3,
+    "layout": "m3:2:1",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: lying face down flat on the ground, chest, belly and legs on the ground, head on the right with the face turned down into the ground, feet on the left, arms limp beside the head. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.8
+   },
+   {
+    "frame": 29,
+    "seed": 1,
+    "layout": "m3:2:2",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his near arm (the arm on the viewer's side of the body) stretched forward as far as possible, fingers clawing the ground, his far arm (the arm on the other side of the body, partly behind the torso) bent under the chest, head raised looking right, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 31.1
+   },
+   {
+    "frame": 29,
+    "seed": 2,
+    "layout": "m3:2:2",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his near arm (the arm on the viewer's side of the body) stretched forward as far as possible, fingers clawing the ground, his far arm (the arm on the other side of the body, partly behind the torso) bent under the chest, head raised looking right, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.9
+   },
+   {
+    "frame": 29,
+    "seed": 3,
+    "layout": "m3:2:2",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his near arm (the arm on the viewer's side of the body) stretched forward as far as possible, fingers clawing the ground, his far arm (the arm on the other side of the body, partly behind the torso) bent under the chest, head raised looking right, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.8
+   },
+   {
+    "frame": 30,
+    "seed": 1,
+    "layout": "m3:2:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his near arm (the arm on the viewer's side of the body) planted on the ground in front of the head, hand gripping the ground and dragging the body forward, elbow bent, head raised, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 31.2
+   },
+   {
+    "frame": 30,
+    "seed": 2,
+    "layout": "m3:2:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his near arm (the arm on the viewer's side of the body) planted on the ground in front of the head, hand gripping the ground and dragging the body forward, elbow bent, head raised, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.8
+   },
+   {
+    "frame": 30,
+    "seed": 3,
+    "layout": "m3:2:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his near arm (the arm on the viewer's side of the body) planted on the ground in front of the head, hand gripping the ground and dragging the body forward, elbow bent, head raised, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.7
+   },
+   {
+    "frame": 31,
+    "seed": 1,
+    "layout": "m3:2:2",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his far arm (the arm on the other side of the body, partly behind the torso) stretched forward as far as possible past the head, fingers clawing the ground, his near arm (the arm on the viewer's side of the body) bent with the elbow on the ground under the chest, head raised, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 31.0
+   },
+   {
+    "frame": 31,
+    "seed": 2,
+    "layout": "m3:2:2",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his far arm (the arm on the other side of the body, partly behind the torso) stretched forward as far as possible past the head, fingers clawing the ground, his near arm (the arm on the viewer's side of the body) bent with the elbow on the ground under the chest, head raised, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.9
+   },
+   {
+    "frame": 31,
+    "seed": 3,
+    "layout": "m3:2:2",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his far arm (the arm on the other side of the body, partly behind the torso) stretched forward as far as possible past the head, fingers clawing the ground, his near arm (the arm on the viewer's side of the body) bent with the elbow on the ground under the chest, head raised, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.8
+   },
+   {
+    "frame": 32,
+    "seed": 1,
+    "layout": "m3:2:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his far arm (the arm on the other side of the body, partly behind the torso) planted on the ground in front of the head gripping and dragging the body forward, his near arm (the arm on the viewer's side of the body) bent under the chest, head raised, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 31.3
+   },
+   {
+    "frame": 32,
+    "seed": 2,
+    "layout": "m3:2:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his far arm (the arm on the other side of the body, partly behind the torso) planted on the ground in front of the head gripping and dragging the body forward, his near arm (the arm on the viewer's side of the body) bent under the chest, head raised, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.9
+   },
+   {
+    "frame": 32,
+    "seed": 3,
+    "layout": "m3:2:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: crawling face down on his belly, his far arm (the arm on the other side of the body, partly behind the torso) planted on the ground in front of the head gripping and dragging the body forward, his near arm (the arm on the viewer's side of the body) bent under the chest, head raised, mouth open, legs limp behind. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.9
+   },
+   {
+    "frame": 33,
+    "seed": 1,
+    "layout": "m2:0:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: pushing himself up from lying face down: both arms straight, hands flat on the ground under the shoulders, chest and head raised off the ground like the top of a push-up, hips and legs still on the ground. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 32.2
+   },
+   {
+    "frame": 33,
+    "seed": 2,
+    "layout": "m2:0:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: pushing himself up from lying face down: both arms straight, hands flat on the ground under the shoulders, chest and head raised off the ground like the top of a push-up, hips and legs still on the ground. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 16.3
+   },
+   {
+    "frame": 33,
+    "seed": 3,
+    "layout": "m2:0:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: pushing himself up from lying face down: both arms straight, hands flat on the ground under the shoulders, chest and head raised off the ground like the top of a push-up, hips and legs still on the ground. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.7
+   },
+   {
+    "frame": 34,
+    "seed": 1,
+    "layout": "m3:1:0",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: getting up: on hands and knees, back level, head up looking right, one foot brought forward under the body. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 31.4
+   },
+   {
+    "frame": 34,
+    "seed": 2,
+    "layout": "m3:1:0",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: getting up: on hands and knees, back level, head up looking right, one foot brought forward under the body. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 16.0
+   },
+   {
+    "frame": 34,
+    "seed": 3,
+    "layout": "m3:1:0",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: getting up: on hands and knees, back level, head up looking right, one foot brought forward under the body. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.8
+   },
+   {
+    "frame": 35,
+    "seed": 1,
+    "layout": "sheet:23",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: getting up: kneeling on one knee, the other foot planted forward, upper body raised almost upright, arms hanging forward, head up looking right, about to stand. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 31.2
+   },
+   {
+    "frame": 35,
+    "seed": 2,
+    "layout": "sheet:23",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: getting up: kneeling on one knee, the other foot planted forward, upper body raised almost upright, arms hanging forward, head up looking right, about to stand. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.8
+   },
+   {
+    "frame": 35,
+    "seed": 3,
+    "layout": "sheet:23",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: getting up: kneeling on one knee, the other foot planted forward, upper body raised almost upright, arms hanging forward, head up looking right, about to stand. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.3
+   },
+   {
+    "frame": 33,
+    "seed": 4,
+    "layout": "m2:0:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: pushing himself up from lying face down: both arms straight, hands flat on the ground under the shoulders, chest and head raised off the ground like the top of a push-up, hips and legs still on the ground. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 30.8
+   },
+   {
+    "frame": 33,
+    "seed": 5,
+    "layout": "m2:0:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: pushing himself up from lying face down: both arms straight, hands flat on the ground under the shoulders, chest and head raised off the ground like the top of a push-up, hips and legs still on the ground. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 16.2
+   },
+   {
+    "frame": 33,
+    "seed": 6,
+    "layout": "m2:0:3",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: pushing himself up from lying face down: both arms straight, hands flat on the ground under the shoulders, chest and head raised off the ground like the top of a push-up, hips and legs still on the ground. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.7
+   },
+   {
+    "frame": 35,
+    "seed": 4,
+    "layout": "sheet:23",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: getting up: kneeling on one knee, the other foot planted forward, upper body raised almost upright, arms hanging forward, head up looking right, about to stand. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 31.1
+   },
+   {
+    "frame": 35,
+    "seed": 5,
+    "layout": "sheet:23",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: getting up: kneeling on one knee, the other foot planted forward, upper body raised almost upright, arms hanging forward, head up looking right, about to stand. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 15.8
+   },
+   {
+    "frame": 35,
+    "seed": 6,
+    "layout": "sheet:23",
+    "prompt": "Redraw the fog zombie of <Picture 1> (pale grey-green skin clearly lighter and greener than the clothes, an off-white torn t-shirt, blue denim jeans, brown shoes, dark messy hair) in the pose, position and size of the figure in <Picture 2>: getting up: kneeling on one knee, the other foot planted forward, upper body raised almost upright, arms hanging forward, head up looking right, about to stand. Strict side view, facing right. Clean high-detail pixel art game sprite in exactly the style of <Picture 1>: crisp hand-placed pixels, near-black outlines, three clear colour areas (grey-green skin, off-white shirt, blue jeans), shading from the upper left. One single figure. Plain solid magenta background, nothing else, no shadow, no ground line, no text, no blood splatter effects.",
+    "seconds": 16.0
+   }
+  ],
+  "gif_sequence": [
+   26,
+   27,
+   28,
+   28,
+   28,
+   28,
+   28,
+   29,
+   30,
+   31,
+   32,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   35,
+   35
+  ],
+  "gif": "3x, 8 fps"
+ }
+}
