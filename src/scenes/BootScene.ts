@@ -29,6 +29,10 @@ const SCENERY_IMAGES_2: string[] = ['far_hills', 'far_industrial', 'mid_suburb',
 /** 新風格在地化路障（28×56、3 格）：載入後 createBarricadeStyles 就不再畫那幾種 */
 const NEW_BARRICADES = ['bins', 'shelves', 'desks', 'tires', 'crates', 'scaffold', 'furniture'];
 /** 街道招牌底板樣式 */
+const INTERIOR_IMAGES = [
+  ...['store', 'ward', 'precinct', 'house', 'garage', 'bunker', 'warehouse', 'lobby', 'classroom'].map((n) => `int_${n}`),
+  ...['tile', 'linoleum', 'wood', 'checker'].map((n) => `floor_${n}`),
+];
 const SIGN_STYLES = ['box', 'tin', 'faded', 'cracked', 'wood'];
 /** 新風格近戰武器圖 */
 const NEW_MELEE = ['knife', 'machete', 'bat', 'axe', 'katana'];
@@ -112,6 +116,8 @@ export class BootScene extends Phaser.Scene {
     for (const k of ILLUS_ASSETS) this.load.image(k, `assets/sprites/illus/${k}.png`);
     for (const n of SCENERY_IMAGES) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
     for (const n of SCENERY_IMAGES_2) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
+    // 新風格室內牆（9 種）與室內地板（4 種）
+    for (const n of INTERIOR_IMAGES) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
     for (const st of NEW_BARRICADES) this.load.spritesheet(`barricade_${st}`, `assets/sprites/props/barricade_${st}.png`, { frameWidth: 28, frameHeight: 56 });
     // 街道招牌模組（tools/art/ai/build_signs.py）：每張 2×2 格（上排框、下排灰階面；左亮／右熄燈或破損）
     for (const st of SIGN_STYLES) for (const w of [112, 140, 176]) this.load.spritesheet(`sign_${st}_${w}`, `assets/sprites/scenery/signs/sign_${st}_${w}.png`, { frameWidth: w, frameHeight: 24 });

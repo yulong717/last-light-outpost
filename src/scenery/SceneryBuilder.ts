@@ -1316,6 +1316,27 @@ function drawInterior(
   rnd: Phaser.Math.RandomDataGenerator,
   signs: Sign[],
 ): void {
+  // 新風格室內牆（Meta AI，tools/art/ai/build_interior01.py）：天花板照舊程式畫，牆面用可平鋪的圖、踢腳板照舊
+  const wallKey = `scenery_int_${style}`;
+  if (scene.textures.exists(wallKey)) {
+    const top = Math.max(0, ceilingY(style));
+    layer(scene, `intc-${uid}`, W, Math.max(2, top), 0, 1, -71, (p) => {
+      p.rect(0, 0, W, top, 0x24272d);
+      if (top > 4) {
+        for (let x = 0; x < W; x += 40) p.rect(x, 0, 1, top, 0x34383f);
+        for (let y = top - 6; y > 0; y -= 14) p.rect(0, y, W, 1, 0x34383f);
+        p.rect(0, top - 2, W, 2, 0x0a0b0d);
+      }
+    });
+    const t = hiResTile(scene, wallKey);
+    const h = B - top;
+    scene.add.tileSprite(0, top, W, h, t.key).setOrigin(0).setScrollFactor(1, 1).setDepth(-70).setTileScale(t.scale, t.scale);
+    layer(scene, `ints-${uid}`, W, 4, B - 4, 1, -69, (p) => {
+      p.rect(0, 0, W, 4, 0x2a2a2a);
+      p.rect(0, 0, W, 1, 0x4a4a4a);
+    });
+    return;
+  }
   layer(scene, `int-${uid}`, W, GROUND_Y + 2, 0, 1, -70, (p) => {
     const top = Math.max(0, ceilingY(style));
     // 天花板：從畫面頂端到天花板線，輕鋼架格子或鋼構
@@ -1479,6 +1500,12 @@ function wallTwoTone(p: Painter, W: number, top: number, upper: number, lower: n
 
 function drawFloor(scene: Phaser.Scene, style: FloorStyle, _t: LocationTheme, W: number, uid: string, rnd: Phaser.Math.RandomDataGenerator): void {
   const H = GAME_HEIGHT - GROUND_Y;
+  // 新風格室內地板（tile／linoleum／wood／checker），有圖就平鋪
+  const floorKey = `scenery_floor_${style}`;
+  if (scene.textures.exists(floorKey)) {
+    tileLayer(scene, floorKey, W, GROUND_Y, 1, -60);
+    return;
+  }
   layer(scene, `flr-${uid}`, W, H, GROUND_Y, 1, -60, (p) => {
     const base = style === 'wood' ? 0x5a3e28 : style === 'checker' ? 0x8a8e94 : style === 'linoleum' ? 0x6a7a72 : style === 'tile' ? 0x4a4e58 : 0x4a4a46;
     for (let i = 0; i < 6; i++) p.rect(0, Math.floor((H * i) / 6), W, Math.ceil(H / 6) + 1, tone(base, -0.25 + i * 0.04));
