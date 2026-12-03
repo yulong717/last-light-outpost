@@ -45,3 +45,4 @@
 - 2026-12-02｜道具 128（Meta）｜一張圖放 3～8 個物件（一排或兩排、寬間距、同一基線）＋同一對話「Edit … keep exactly the same objects, positions … but …」做狀態，46 個物件只用 16 次生成。屍體、傷者、手榴彈放同一張會被拒，改成蓋毯子、綁繃帶、鐵罐就過。新圖網址用 img 的 alt（gallery/image_YYYYMMDD_HHMMSS）挑最新時間，比「最後一張」可靠；列表會虛擬化，要先捲到底。
 - 2026-12-02｜QTE 漫畫（Meta）｜一張 21:9 圖畫一整頁 3×2 漫畫（5 格用、第 6 格空）＝一個事件，30 格只用 6 次生成；用白色間隔線自動切格（整欄／整列 >85% 是白色）。提示詞寫 Molotov cocktail／firebomb 會被拒，改「old glass bottle with a cloth rag in its neck」「a small fire flares up」就過。
 - 2026-12-03｜背景第 3 批（Meta）｜探索矩陣用 4 列（4 個據點）× 3 欄（風格）一張圖，挑最接近現有 fac_* 的欄（粗外框、髒舊、冷藍配暖窗光）；每個據點一張 21:9 長立面、洋紅底、全部站在底邊，同一據點所有模組共用一個縮放（內容高→206 或 150），切點用原圖 x 座標。共 5 次生成。
+- 2026-12-03｜室內第 1 批（Meta）｜一張圖畫 3 條橫向室內牆（固定三等分切、去黑框）就能一次出 3 種室內；地板 2×2 一張。Meta 的棋盤地板會畫成透視斜格，平鋪看得出接縫，改程式取色重畫正側視格再疊髒污。截圖用的測試場景在頁面裡 `import('/src/scenery/SceneryBuilder.ts')` 直接 buildScenery＋PropSystem；停掉 Menu 後別再用 isActive('Menu') 當等待條件。
