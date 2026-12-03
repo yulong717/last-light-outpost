@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { clampFlyY, clampLaneY, depthForY } from '../config';
 import type { EnemyDef } from '../data/enemies';
-import { BURST, CHARGE, CROW, ENRAGE, GORE, HEAL_AURA, POUNCE, SPRINT, type ArmorPiece } from '../data/zombies';
+import { BURST, CHARGE, CROW, ENRAGE, GORE, HEAL_AURA, POUNCE, PRONE, SPRINT, type ArmorPiece } from '../data/zombies';
 import { ANIMAL_FRAMES } from '../art/AnimalArt';
 import { Fx } from '../fx/Fx';
-import { GEAR_TEXTURE, HAT_ART, REACT_FRAMES, zombieBaseOf, type ZombieBaseSpec } from '../art/ZombieComposer';
+import { GEAR_TEXTURE, HAT_ART, PRONE_FRAMES, REACT_FRAMES, zombieBaseOf, type ZombieBaseSpec } from '../art/ZombieComposer';
 import { armlessTexture, canDismember, crawlInfoOf, crawlTexture, goreParts, warmGore } from '../art/ZombieGore';
 import { GameEvents } from '../systems/GameEvents';
 import { armorAfter, type DamageInfo } from '../combat/Damage';
@@ -139,6 +139,14 @@ export class Zombie extends Phaser.GameObjects.Sprite {
   private downed = false;
   private bouncing = false;
   private reactFrame = -1;
+  /**
+   * 趴姿（見 data/zombies.ts 的 PRONE）：fall 往前撲倒中、crawl 趴著往目標爬、getup 趴姿起身；null 沒有趴著。
+   * proneT 是這一段剩下的秒數，tripCd 是多久內不會再被絆倒。
+   */
+  private proneState: 'fall' | 'crawl' | 'getup' | null = null;
+  private proneT = 0;
+  private proneLen = 1;
+  private tripCd = 0;
   dead = false;
   /**
    * 從哪一側進攻：1 = 從右邊往左走（預設），-1 = 從左邊往右走（雙面據點的左側）。
@@ -253,7 +261,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
 
   /** 目前的移動速度與攻擊間隔（暴走時變快） */
   private get speedNow(): number {
-    return this.def.speed * (this.enraged ? ENRAGE.speedMul : 1) * (this.legLost ? GORE.crawl.speedMul : 1);
+    return this.def.speed * (this.enraged ? ENRAGE.speedMul : 1) * (this.legLost ? GORE.crawl.speedMul : 1) * (this.proneState ? PRONE.speedMul : 1);
   }
 
   private get attackIntervalNow(): number {
@@ -291,6 +299,8 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       const r = this.getHitRect();
       return { x: r.centerX + (this.flipX ? -1 : 1) * r.width * 0.3, y: r.y };
     }
+    // 趴著：頭在前面貼地，頭飾先藏起來（起身後再出現）
+    if (this.proneState) return null;
     const a = this.legLost
       ? (crawlInfoOf(this.texture.key)?.head[Number(this.frame.name)] ?? null)
       : (this.base.anchors[Number(this.frame.name)] ?? (this.anims.isPlaying ? null : this.base.anchors[0]));
@@ -353,7 +363,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
         return new Phaser.Geom.Rectangle(this.footX - 11 * s, cy - 8 * s, 22 * s, 15 * s);
       }
       default: {
-        if (this.legLost) {
+        if (this.legLost || this.proneState) {
           // 趴在地上爬：又寬又矮
           return new Phaser.Geom.Rectangle(this.footX - 18 * s, this.footY - 24 * s, 36 * s, 24 * s);
         }
@@ -368,7 +378,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
   isHeadshot(hitY: number): boolean {
     if (this.spec.body === 'crow') return false;
     const r = this.getHitRect();
-    return hitY <= r.y + r.height * (this.spec.body === 'dog' || this.legLost ? 0.4 : 0.25);
+    return hitY <= r.y + r.height * (this.spec.body === 'dog' || this.legLost || this.proneState ? 0.4 : 0.25);
   }
 
   update(dt: number, ctx: ZombieContext): void {
@@ -388,6 +398,8 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       if (dt > 0 && (this.airborne || Math.abs(this.knockVX) > 140)) this.bowl(ctx);
     }
     this.updateAbilities(dt, ctx);
+    this.tripCd = Math.max(0, this.tripCd - dt);
+    if (this.proneState && this.updateProne(dt)) return;
     if (this.stunTimer > 0) {
       // 硬直：原地晃，不走也不打
       this.stunTimer = Math.max(0, this.stunTimer - dt);
@@ -407,7 +419,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       this.updatePounce(dt, ctx);
       return;
     }
-    if (this.spec.profession.ability === 'sprint' && !this.legLost && this.updateDash(dt, ctx)) return;
+    if (this.spec.profession.ability === 'sprint' && !this.legLost && !this.proneState && this.updateDash(dt, ctx)) return;
     this.pounceCd -= dt;
     this.groanIn -= dt;
     if (this.groanIn <= 0) {
@@ -423,7 +435,10 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     const side = this.side;
     const minX = blockX + side * 18 * this.s;
     // 爬行是一下一下往前拖：撐起來時前進，趴下時幾乎不動
-    const pulse = this.legLost ? 0.25 + 1.6 * Math.max(0, Math.sin(this.walkPhase)) : 1;
+    const crawling = this.legLost || this.proneState === 'crawl';
+    // 4 格的趴姿爬行一圈拖兩下（第 1、3 格），舊的 2 格暫代一圈拖一下
+    const fourBeat = this.proneState === 'crawl' || (this.legLost && this.texture.has('3'));
+    const pulse = !crawling ? 1 : fourBeat ? 0.25 + 1.6 * Math.max(0, -Math.sin(this.walkPhase * 2)) : 0.25 + 1.6 * Math.max(0, Math.sin(this.walkPhase));
     const speed = this.speedNow * pulse * this.speedJitter * (ctx.speedMul?.(this.footX, this.footY) ?? 1);
     // 主角或夥伴在擋路線外側、而且夠近 → 改追最近的那個（2D 追擊）
     const p = this.pickTarget(ctx);
@@ -445,11 +460,13 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       if (this.atkWind > 0 || (Math.abs(dx) <= REACH_X && Math.abs(dy) <= REACH_Y)) {
         // 前搖一旦開始就把這下打完（人退開就揮空），不會邊蓄力邊追
         if (this.atkWind <= 0) this.setFlipX(dx < 0);
-        this.attack(dt, () => p.alive && inReach() && p.hit(this.damageNow, this.footX, this.footY, this), this.atkWind > 0 ? this.atkDir : Math.sign(dx) || -1);
+        // 趴著的那下是抓腳（傷害打折；主角那邊依 PRONE.ankleGrab 決定要不要定住）
+        const dmg = this.proneState ? this.damageNow * PRONE.ankleGrab.damageMul : this.damageNow;
+        this.attack(dt, () => p.alive && inReach() && p.hit(dmg, this.footX, this.footY, this), this.atkWind > 0 ? this.atkDir : Math.sign(dx) || -1);
       } else {
         // 盯上活人：加速逼近，貼近時再撲一段
         const gap = Math.hypot(dx, dy * 1.6);
-        const chase = this.legLost ? 1 : gap < CHASE.closeDist ? CHASE.closeMul : CHASE.speedMul;
+        const chase = crawling ? 1 : gap < CHASE.closeDist ? CHASE.closeMul : CHASE.speedMul;
         // 站到主角的左邊或右邊，而不是疊在主角身上
         const side = dx >= 0 ? -1 : 1;
         const ex = p.x + side * (REACH_X - 4) - this.footX;
@@ -493,8 +510,8 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       this.cancelWindup();
       // 一貼上來很快就出手（first 秒後開始前搖），不是先發呆一整個攻擊間隔
       this.attackTimer = Math.max(0, this.attackIntervalNow - this.windupLen - ATTACK.first);
-      if (this.legLost) {
-        if (this.anims.isPlaying && this.anims.currentAnim?.key !== this.attackKey) this.anims.stop();
+      if (crawling) {
+        if (this.anims.isPlaying && (this.proneState || this.anims.currentAnim?.key !== this.attackKey)) this.anims.stop();
       } else if (this.anims.currentAnim?.key !== this.walkKey && this.scene.anims.exists(this.walkKey)) this.play(this.walkKey);
       this.walkPhase += dt * (4 + this.speedNow * 0.12);
     } else if (this.anims.currentAnim?.key === this.walkKey) {
@@ -895,7 +912,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       this.attackTimer = 0;
       hit();
       GameEvents.of(this.scene).emit('enemy:attack', { enemyId: this.def.id, x: this.footX, y: this.footY });
-      if (this.scene.anims.exists(this.attackKey)) this.play(this.attackKey);
+      if (!this.proneState && this.scene.anims.exists(this.attackKey)) this.play(this.attackKey);
       // 攻擊時往前撲一下
       this.lunge = 5 * dir;
       this.scene.time.delayedCall(70, () => (this.lunge = 0));
@@ -1006,11 +1023,15 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     }
     const now = this.scene.game.loop.time;
     if (now < this.shakeUntil) this.x += (Math.floor(now / 25) % 2 ? 1 : -1) * this.shakeAmp;
-    if (this.legLost) {
-      // 爬行：沒有走路顛簸；兩格依爬的節奏交替（撐起來的那格往前拖）
+    if (this.legLost || this.proneState) {
+      // 爬行：沒有走路顛簸；兩格依爬的節奏交替（撐起來的那格往前拖）；趴姿的影格由 applyReactFrame 決定
       this.y = this.footY;
       this.angle = 0;
-      if (walking && !this.anims.isPlaying) this.setFrame(Math.sin(this.walkPhase) > 0 ? 1 : 0);
+      if (this.legLost && walking && !this.anims.isPlaying) {
+        // 趴姿爬行貼圖 4 格（右手伸、拖、左手伸、拖）；舊的暫代貼圖 2 格
+        if (this.texture.has('3')) this.setFrame(Math.floor(((((this.walkPhase / (Math.PI * 2)) % 1) + 1) % 1) * 4) % 4);
+        else this.setFrame(Math.sin(this.walkPhase) > 0 ? 1 : 0);
+      }
     } else if (this.airborne || this.lift > 0) {
       this.y = this.footY - this.lift;
       this.angle = this.hitLean;
@@ -1039,7 +1060,8 @@ export class Zombie extends Phaser.GameObjects.Sprite {
   private applyReactFrame(): void {
     if (!this.hasReact) return;
     let f = -1;
-    if (this.airborne) f = this.bouncing ? REACT_FRAMES.bounce : this.liftVy < 0 ? REACT_FRAMES.rise : REACT_FRAMES.fall;
+    if (this.proneState) f = this.proneFrame();
+    else if (this.airborne) f = this.bouncing ? REACT_FRAMES.bounce : this.liftVy < 0 ? REACT_FRAMES.rise : REACT_FRAMES.fall;
     else if (this.downed) {
       const g = REACT_FRAMES.getup;
       const k = 1 - this.stunTimer / REACT.getup;
@@ -1060,6 +1082,101 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       else this.setFrame(0);
     }
     this.reactFrame = f;
+  }
+
+  // ───────────────────── 趴姿 ─────────────────────
+
+  /** 底圖有趴姿影格（一般霧屍第 26–35 格）；斷腳的另外用爬行貼圖 */
+  private get hasProne(): boolean {
+    return this.spec.body === 'human' && !this.legLost && this.texture.has(String(PRONE_FRAMES.getup[2]));
+  }
+
+  /** 正趴在地上（撲倒、爬行、起身中）：抓到主角時是抓腳 */
+  get prone(): boolean {
+    return this.proneState !== null;
+  }
+
+  /**
+   * 往前撲倒：被從背後打飛、或腳被打中絆倒。slide 是往前滑的速度（像素／秒）。
+   * 撲倒 → 趴著往活人爬一段 → 趴姿起身（見 PRONE）。
+   */
+  fallForward(dir: number, slide = 0): void {
+    if (this.dead || !this.hasProne) return;
+    this.cancelWindup();
+    if (this.dashState === 'windup' || this.dashState === 'dash') this.cancelDash();
+    this.airborne = false;
+    this.lift = 0;
+    this.liftVy = 0;
+    this.downed = false;
+    this.bouncing = false;
+    this.hitT = 0;
+    this.hitLean = 0;
+    this.stunTimer = 0;
+    this.attackTimer = 0;
+    this.knockVX = (Math.sign(dir) || 1) * slide;
+    this.proneState = 'fall';
+    this.proneT = this.proneLen = PRONE.fall;
+    this.tripCd = PRONE.tripCooldown;
+    if (this.anims.isPlaying) this.anims.stop();
+    // 朝撲倒的方向（屍體面向那邊）
+    this.setFlipX(dir < 0);
+  }
+
+  private startProneGetup(): void {
+    this.proneState = 'getup';
+    this.proneT = this.proneLen = PRONE.getup;
+    this.cancelWindup();
+  }
+
+  /** 撲倒、起身這兩段不能動也不能打：回傳 true 代表這一幀到此為止 */
+  private updateProne(dt: number): boolean {
+    this.proneT -= dt;
+    if (this.proneState === 'crawl') {
+      // 爬行中被打出硬直：照一般硬直處理（不計爬行時間）
+      if (this.stunTimer <= 0 && this.proneT <= 0) this.startProneGetup();
+      else return false;
+    }
+    if (this.proneT > 0) {
+      this.attackTimer = 0;
+      this.sync(0, dt);
+      return true;
+    }
+    if (this.proneState === 'fall') {
+      // 著地：揚塵，開始趴著爬
+      Fx.of(this.scene)?.dust(this.footX, this.footY, 5);
+      this.proneState = 'crawl';
+      this.proneT = this.proneLen = Phaser.Math.FloatBetween(PRONE.crawl[0], PRONE.crawl[1]);
+      this.sync(0, dt);
+      return true;
+    }
+    // 起身完成：回到走路
+    this.proneState = null;
+    this.reactFrame = -1;
+    if (this.scene.anims.exists(this.walkKey)) this.play({ key: this.walkKey, startFrame: 0 });
+    return false;
+  }
+
+  /** 趴姿目前該顯示的影格 */
+  private proneFrame(): number {
+    const P = PRONE_FRAMES;
+    const k = 1 - this.proneT / Math.max(0.01, this.proneLen);
+    if (this.proneState === 'fall') return k < 0.3 ? P.stumble : k < 0.75 ? P.fall : P.down;
+    if (this.proneState === 'getup') return P.getup[Math.min(P.getup.length - 1, Math.floor(Math.max(0, k) * P.getup.length))];
+    // 爬行：依爬的節奏輪流伸手、拖身體；停著（攻擊、硬直）時停在伸手那格
+    const c = P.crawl;
+    const ph = ((this.walkPhase / (Math.PI * 2)) % 1 + 1) % 1;
+    return c[Math.floor(ph * c.length) % c.length];
+  }
+
+  /** 趴著時頭的位置（爆頭碎片從這裡噴；頭在前面貼地） */
+  private proneHeadPoint(): { x: number; y: number } {
+    const b = this.base.proneHeads?.[Number(this.frame.name)];
+    const F = this.base.size;
+    const hx = b ? (b.x0 + b.x1) / 2 : F * 0.75;
+    const hy = b ? (b.y0 + b.y1) / 2 : this.base.foot - 6;
+    let lx = (hx - this.originX * F) * this.scaleX;
+    if (this.flipX) lx = -lx;
+    return { x: this.x + lx, y: this.y + (hy - this.originY * F) * this.scaleY };
   }
 
   /**
@@ -1207,6 +1324,20 @@ export class Zombie extends Phaser.GameObjects.Sprite {
         // 屍犬、屍熊：身體是橫的，一律播倒地影格
         fx.fall(this, { dir, headshot: false, deathAnim: `${this.def.texture}_death`, forceAnim: true });
         this.destroy();
+      } else if (fx && this.proneState) {
+        // 趴著被打死：原地癱平（撲倒到一半的直接用趴地那格）
+        if (this.proneState === 'fall' || this.proneState === 'getup') this.setFrame(PRONE_FRAMES.down);
+        const hb = this.base.proneHeads?.[Number(this.frame.name)];
+        const hp = this.proneHeadPoint();
+        fx.fall(this, {
+          headX: hp.x,
+          headY: hp.y,
+          dir,
+          headshot: explode,
+          flat: { neckX: hb ? hb.x0 : Math.round(this.base.size * 0.62) },
+          explode: explode ? { parts } : undefined,
+        });
+        this.destroy();
       } else if (fx && this.legLost) {
         // 爬行中被打死：原地癱平
         const hp = this.headPoint();
@@ -1230,6 +1361,9 @@ export class Zombie extends Phaser.GameObjects.Sprite {
           headFrame: this.texture.has(`head_${frame}`) ? `head_${frame}` : undefined,
           neckRow: this.base.neck,
           deathAnim: `${this.def.texture}_death`,
+          // 從背後打死、或腳被打中而死：往前撲倒趴著
+          deathAnimFwd: this.hasProne ? `${this.def.texture}_death_fwd` : undefined,
+          forward: this.legHit(info),
         });
         this.destroy();
       } else {
@@ -1238,6 +1372,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       return true;
     }
     this.tryDismember(dealt, info);
+    this.tryTrip(dealt, info);
     // 囚犯：血量過半暴走
     if (this.spec.profession.ability === 'enrage' && !this.enraged && this.hp < this.maxHp * ENRAGE.below) {
       this.enraged = true;
@@ -1258,6 +1393,26 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     return false;
   }
 
+  /** 打中的是腳（判定框下方 PRONE.legBelow 以下）；沒有打中高度的不算 */
+  private legHit(info: HitInfo): boolean {
+    if (info.hitY === undefined || this.legLost || this.proneState) return false;
+    const r = this.getHitRect();
+    return (info.hitY - r.y) / r.height >= PRONE.legBelow;
+  }
+
+  /** 腳被打中：有機率往前絆倒、趴著爬過來（機率見 PRONE） */
+  private tryTrip(dealt: number, info: HitInfo): void {
+    if (this.dead || this.proneState || this.airborne || this.downed || this.tripCd > 0 || !this.hasProne) return;
+    if (!this.legHit(info) || dealt < this.maxHp * PRONE.tripDamage) return;
+    const chance = PRONE.trip * (info.heavy ? PRONE.heavyMul : 1) * (1 - this.spec.knockbackResist);
+    if (Math.random() >= chance) return;
+    // 腳被打掉：上半身照原本的方向往前撲（往牠面向的那邊），被打退的力道變成往後滑一點
+    const facing = this.flipX ? -1 : 1;
+    const kv = this.knockVX;
+    this.fallForward(facing, 0);
+    this.knockVX = kv * 0.3;
+  }
+
   /** 這一下有沒有把手或腳打斷（機率見 GORE） */
   private tryDismember(dealt: number, info: HitInfo): void {
     if (this.dead || this.spec.body !== 'human' || this.airborne || dealt <= 0) return;
@@ -1270,7 +1425,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       const r = this.getHitRect();
       const rel = (info.hitY - r.y) / r.height;
       // 爬行中整隻都很矮，打到身體就算手
-      part = this.legLost ? (rel < 0.4 ? null : 'arm') : rel < 0.25 ? null : rel < 0.6 ? 'arm' : 'leg';
+      part = this.legLost || this.proneState ? (rel < 0.4 ? null : 'arm') : rel < 0.25 ? null : rel < 0.6 ? 'arm' : 'leg';
     } else part = Math.random() < (type === 'blast' ? 0.4 : 0.55) ? 'arm' : 'leg';
     if (part === 'arm' && this.armLost) part = info.hitY === undefined ? 'leg' : null;
     if (part === 'leg' && this.legLost) part = info.hitY === undefined ? 'arm' : null;
@@ -1319,7 +1474,8 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     const info = key ? crawlInfoOf(key) : undefined;
     if (!key || !parts || !info) return;
     this.legLost = true;
-    // 倒地中、受擊動作都取消，直接趴下
+    // 倒地中、受擊動作、趴姿都取消，直接趴下
+    this.proneState = null;
     this.downed = false;
     this.hitT = 0;
     this.lift = 0;
@@ -1360,6 +1516,13 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     if (this.dead || this.spec.body === 'crow' || this.legLost) return;
     const res = this.spec.knockbackResist;
     if (res >= 0.8) return;
+    // 從背後打（打的方向＝牠面向的方向）：不是往後飛，而是往前撲倒、臉朝下滑出去
+    const facing = this.flipX ? -1 : 1;
+    if (this.hasProne && !this.airborne && Math.sign(dir) === facing) {
+      this.fallForward(dir, dist * (1 - res) * KNOCK_SLIDE_DECAY * 0.7);
+      return;
+    }
+    this.proneState = null;
     // 空中追打（浮空連段）：再被打只會小彈一下，不會越打越高
     const k = (1 - res) * (this.airborne || this.lift > 0 ? 0.55 : 1);
     this.airborne = true;
