@@ -115,9 +115,15 @@ export function paintLookTexture(scene: Phaser.Scene, key: string, look: CrewLoo
   armColors.set(key, out.colors);
   if (lift) {
     const K = lift.K;
-    const cv = canvasOf(liftK(out, lift.lo, lift.hi, K));
+    let img = liftK(out, lift.lo, lift.hi, K);
     const n = Math.floor(out.width / FRAME);
-    addHiResCanvas(scene, key, cv, K, Array.from({ length: n }, (_, i) => [i, i * FRAME, 0, FRAME, FRAME] as [number, number, number, number, number]));
+    // 2 倍新風格底圖：多畫 2 格呼吸（胸口、肩膀、頭往上 1、2 個 2 倍像素＝半格、1 格邏輯像素）
+    const anc = look.base ? CREW_BASE_ANCHORS[look.base] : undefined;
+    const breath = anc && n === 1 ? BREATH_LIFT.length : 0;
+    if (breath) img = withBreath(img, FRAME * K, anc!, K);
+    const cv = canvasOf(img);
+    addHiResCanvas(scene, key, cv, K, Array.from({ length: n + breath }, (_, i) => [i, i * FRAME, 0, FRAME, FRAME] as [number, number, number, number, number]));
+    if (breath) breathKeys.add(key);
     return true;
   }
   const tex = scene.textures.createCanvas(key, out.width, out.height);
@@ -128,6 +134,49 @@ export function paintLookTexture(scene: Phaser.Scene, key: string, look: CrewLoo
   for (let i = 0; i < frames; i++) tex.add(i, 0, i * FRAME, 0, FRAME, FRAME);
   tex.refresh();
   return true;
+}
+
+/** 呼吸格：第 1、2 格各往上抬幾個 2 倍像素（第 0 格是原圖） */
+const BREATH_LIFT = [1, 2];
+/** 呼吸循環（影格、該格肩膀抬高的邏輯像素）：吸 → 停 → 吐 → 停 */
+const BREATH_CYCLE: [number, number][] = [
+  [0, 0],
+  [1, 0.5],
+  [2, 1],
+  [2, 1],
+  [1, 0.5],
+  [0, 0],
+];
+const breathKeys = new Set<string>();
+
+/**
+ * 呼吸格：胸口以上（肩膀、頭）整塊往上抬 d 個 2 倍像素，胸口到腰之間逐列遞減、腰以下不動。
+ * 錨點、腳底不變；換色是在這之前做完的，所以部位顏色自然跟著走。
+ */
+function withBreath(img: ImageData, F: number, a: { neckY: number; waistY: number }, K: number): ImageData {
+  const n = img.width / F;
+  const W = F * (n + BREATH_LIFT.length);
+  const res = new ImageData(W, img.height);
+  for (let y = 0; y < img.height; y++) res.data.set(img.data.subarray(y * img.width * 4, (y * img.width + F) * 4), y * W * 4);
+  const chest = (a.neckY + 4) * K;
+  const waist = a.waistY * K;
+  BREATH_LIFT.forEach((d, j) => {
+    const ox = F * (n + j);
+    for (let y = 0; y < img.height; y++) {
+      // 目的列 y 取原圖哪一列
+      const s = y + d >= chest ? (y >= waist ? 0 : Math.round((d * (waist - y)) / (waist - chest))) : d;
+      const sy = Math.min(img.height - 1, y + Math.min(d, s));
+      res.data.set(img.data.subarray(sy * img.width * 4, (sy * img.width + F) * 4), (y * W + ox) * 4);
+    }
+  });
+  return res;
+}
+
+/** 這位隊員有沒有呼吸格；有的話依時間回傳影格和肩膀抬高量（邏輯像素），沒有回傳 null */
+export function crewBreath(key: string, t: number): { frame: number; lift: number } | null {
+  if (!breathKeys.has(key)) return null;
+  const [frame, lift] = BREATH_CYCLE[Math.floor(t / 0.42) % BREATH_CYCLE.length];
+  return { frame, lift };
 }
 
 /** paintLookTexture 畫好的圖的袖子與膚色（WeaponRig 用） */

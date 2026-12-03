@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH_FX, clampLaneY, depthForY } from '../config';
-import { CREW_SHOULDER, crewArmColors, crewShootAnim, ensureCrewTexture } from '../art/CrewArt';
+import { CREW_SHOULDER, crewArmColors, crewBreath, crewShootAnim, ensureCrewTexture } from '../art/CrewArt';
 import type { CompanionRoleDef, CrewMember } from '../data/companions';
 import { AMMO, getFirearm } from '../data/weapons';
 import { IMPROVISED_MELEE, crewWeapon } from '../data/crewLoadout';
@@ -73,6 +73,10 @@ export class Companion {
   private rig: WeaponRig | null = null;
   private aim = 0;
   private bob = 0;
+  /** 待機呼吸（2 倍新風格隊員才有呼吸格）：肩膀抬高量（邏輯像素），手臂跟著抬 */
+  private breathLift = 0;
+  private breathPhase = Math.random() * 3;
+  private bodyKey: string | null = null;
   /** 前肩離腳底多高：新風格底圖（無手臂、6.5 頭身）44，舊圖 35 */
   private shoulder = 35;
   private visualWeapon: string;
@@ -115,6 +119,7 @@ export class Companion {
       this.rig.setWeapon(this.visualWeapon);
       this.shootAnim = null;
     }
+    this.bodyKey = body;
     this.sprite = scene.add.sprite(x, this.footY, body ?? key ?? 'player', 0);
     if (this.tint !== null) this.sprite.setTint(this.tint);
     this.sprite.setOrigin(0.5, scene.anims.exists('player_shoot') || key ? 63 / 64 : 1);
@@ -140,6 +145,13 @@ export class Companion {
     this.footX = x;
     this.footY = clampLaneY(y);
     if (facing) this.facing = facing > 0 ? 1 : -1;
+    this.sync();
+    this.updateRig(0, null);
+  }
+
+  /** 白天不跑 update：只更新待機呼吸（身體影格和手臂高度） */
+  idle(): void {
+    if (!this.alive) return;
     this.sync();
     this.updateRig(0, null);
   }
@@ -527,7 +539,7 @@ export class Companion {
       footY: this.footY,
       facing: this.facing,
       aim: a,
-      bob: this.bob,
+      bob: this.bob + this.breathLift * this.sprite.scaleY,
       depth: this.sprite.depth,
       shoulder: this.shoulder,
       scale: this.sprite.scaleY,
@@ -538,6 +550,9 @@ export class Companion {
     if (!this.alive) return;
     const bob = moving ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
     this.bob = bob;
+    const br = this.bodyKey && !moving ? crewBreath(this.bodyKey, this.scene.time.now / 1000 + this.breathPhase) : null;
+    this.breathLift = br?.lift ?? 0;
+    if (this.bodyKey && this.sprite.texture.key === this.bodyKey) this.sprite.setFrame(br?.frame ?? 0);
     this.sprite.x = this.footX;
     this.sprite.y = this.footY - bob;
     this.sprite.setFlipX(this.facing < 0);

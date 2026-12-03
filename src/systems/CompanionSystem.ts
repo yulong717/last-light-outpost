@@ -157,6 +157,11 @@ export class CompanionSystem {
     return next;
   }
 
+  /** 白天：隊員站著呼吸 */
+  idle(): void {
+    for (const c of this.companions) c.idle();
+  }
+
   /** 這位隊員守第幾層（多樓層據點；一般據點一律 0） */
   floorOf(c: Companion): number {
     return this.memberFloor(c.member, this.companions.indexOf(c));

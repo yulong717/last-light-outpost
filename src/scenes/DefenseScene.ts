@@ -1029,6 +1029,7 @@ export class DefenseScene extends Phaser.Scene {
       this.crosshair?.release();
       this.build.update(dt);
       this.updateSideTags();
+      this.companions.idle();
       // 白天：槍口朝前稍微放低；在軍械庫換了配置，手上的槍跟著換
       this.rig.setWeapon(GameState.data.armory.loadout[0] ?? 'm1911');
       this.updateRig(dt, this.player.footX + 100, this.player.footY - 20);
