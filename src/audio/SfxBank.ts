@@ -107,6 +107,12 @@ function voice(
   });
 }
 
+/** 隔著霧：低通濾掉高頻，聲音變悶、變遠 */
+function muffle(b: Buf, freq: number): void {
+  const lp = new Biquad('lp', b.fs, freq, 0.8);
+  for (let i = 0; i < b.data.length; i++) b.data[i] = lp.run(b.data[i]);
+}
+
 type ShotParams = Parameters<typeof gunshot>[2];
 
 /** 一把槍的槍聲定義：同一個骨架，靠參數做出不同口徑的個性 */
@@ -550,6 +556,43 @@ export const SFX: Record<string, SfxDef> = {
         attack: 0.15,
       });
       return b.reverb(0.25, 1.2).normalize(0.8);
+    },
+  },
+  /** 遠方濃霧裡的低吼：比一般低吼更低、更悶（濾掉高頻），回音很長，聽得出「很遠、看不到」 */
+  fog_moan: {
+    variants: 5,
+    volume: 0.3,
+    pitch: 2,
+    maxVoices: 2,
+    minGapMs: 900,
+    recipe: (fs, r) => {
+      const len = 1.4 + r() * 1.1;
+      const b = new Buf(fs, len + 1.4);
+      const f0 = 52 + r() * 30;
+      voice(b, 0, len, r, { f0, f1: f0 * (0.7 + r() * 0.2), formants: [320 + r() * 160, 750 + r() * 300], rough: 0.7, breath: 0.35, attack: 0.4 });
+      muffle(b, 650);
+      return b.reverb(0.65, 2.4).normalize(0.75);
+    },
+  },
+  /** 濃霧湧上來：一片此起彼落、越來越多的低吼，底下一層低頻轟鳴 */
+  fog_chorus: {
+    variants: 2,
+    volume: 0.42,
+    pitch: 0.5,
+    maxVoices: 1,
+    minGapMs: 2500,
+    recipe: (fs, r) => {
+      const b = new Buf(fs, 5.5);
+      for (let i = 0; i < 8; i++) {
+        const at = i * 0.45 + r() * 0.3;
+        const len = 1.2 + r() * 1.3;
+        const f0 = 48 + r() * 40;
+        voice(b, at, len, r, { f0, f1: f0 * (0.7 + r() * 0.25), formants: [300 + r() * 200, 700 + r() * 350], rough: 0.7, breath: 0.3, attack: 0.3, gain: 0.5 + (i / 8) * 0.5 });
+      }
+      const rumble = new Biquad('lp', fs, 90, 0.9);
+      b.add(0, 5, (t) => rumble.run(noise(r)) * 2.2 * Math.min(1, t / 2) * Math.min(1, (5 - t) / 1.5));
+      muffle(b, 600);
+      return b.reverb(0.7, 2.6).normalize(0.85);
     },
   },
   /** 狂奔屍蓄力的尖嘯：高、刺耳、往上拉，一聽就知道要衝了 */
