@@ -119,6 +119,16 @@ function rollLook(scene: Phaser.Scene, p: ProfessionDef, female = false): string
 }
 
 /**
+ * 已合成好、有走路動畫的人形外觀（遠方霧中人影借來當剪影，見 src/fx/FogFront.ts）。
+ * 只回傳現成的，不會為了剪影另外合成。
+ */
+export function fogLooks(scene: Phaser.Scene): string[] {
+  const out: string[] = [];
+  for (const pool of lookPool.values()) for (const k of pool) if (scene.textures.exists(k) && scene.anims.exists(`${k}_walk`)) out.push(k);
+  return out;
+}
+
+/**
  * 預先合成外觀：每組約 4–5ms，夜裡第一次出現某職業時才合成會小卡一下，
  * 所以白天進場時就把今晚會出現的職業都合成好。
  */

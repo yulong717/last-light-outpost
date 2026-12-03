@@ -37,6 +37,7 @@ import { Player } from '../entities/Player';
 import { Zombie, type ZombieContext } from '../entities/Zombie';
 import { attachAudio } from '../audio/AudioBridge';
 import { createAtmosphere, nightGrade } from '../fx/Atmosphere';
+import { FogFront } from '../fx/FogFront';
 import { Fx } from '../fx/Fx';
 import { CameraFeel } from '../feel/CameraFeel';
 import { Crosshair } from '../feel/Crosshair';
@@ -206,6 +207,8 @@ export class DefenseScene extends Phaser.Scene {
   private outpost!: Outpost;
   private build!: BuildMode;
   private dusk?: Phaser.GameObjects.Rectangle;
+  /** 遠方濃霧與霧中人影（src/fx/FogFront.ts） */
+  private fogFront!: FogFront;
   /** 今晚賺到的廢料（擊殺＋撐過的獎勵），結算畫面顯示 */
   private scrapEarned = 0;
   private camFeel!: CameraFeel;
@@ -282,6 +285,13 @@ export class DefenseScene extends Phaser.Scene {
     this.camFeel = CameraFeel.attach(this);
     // 貼地霧放在地面帶中段，燈掛在據點外牆上
     createAtmosphere(this, { groundY: LANE_TOP + 14, lamp: this.dual ? { x: DUAL.center, y: GROUND_Y - 120 } : { x: BASE_X - 6, y: GROUND_Y - 70 } });
+    // 霧屍來的那一側：遠方一道濃霧，入夜湧上來，霧裡有人影（多樓層據點只在一樓的街上）
+    const groundBand: [number, number] = map.floors
+      ? (map.floors.levels[0].band ?? [map.floors.levels[0].y - 2, map.floors.levels[0].y + 2])
+      : map.single
+        ? [SINGLE_LANE_Y - 2, SINGLE_LANE_Y + 2]
+        : [LANE_TOP, LANE_BOTTOM];
+    this.fogFront = new FogFront(this, { sides: this.dual ? [1, -1] : [1], lane: groundBand, far: !map.floors && !map.single });
 
     const st = GameState.data;
     const barXR = this.dual ? DUAL.center + DUAL.barricadeOff : BARRICADE_X;
@@ -435,6 +445,7 @@ export class DefenseScene extends Phaser.Scene {
     }
     st.tutorialDone = true;
     GameState.save();
+    this.fogFront.recede();
     GameEvents.of(this).emit('game:over', { survived: true });
     const banner = pixelText(this, GAME_WIDTH / 2, 130, skipped ? '跳過教學' : '教學完成！', 16, '#9ad17a').setOrigin(0.5);
     const sub = pixelText(this, GAME_WIDTH / 2, 152, skipped ? '' : `擊殺 ${this.kills}・廢料 +${this.scrapEarned}　天亮了，開始布置據點`, 8, '#e0e0e0').setOrigin(0.5);
@@ -562,6 +573,8 @@ export class DefenseScene extends Phaser.Scene {
       : [this.dual ? { x: DUAL.center, y: GROUND_Y - 40, scale: 1.6 } : { x: BASE_X - 6, y: GROUND_Y - 40, scale: 1.3 }];
     // 亮著的街道招牌也留一圈光
     nightGrade(this, [...lights, ...this.scenery.glows], this.player.sprite);
+    // 夜晚起霧就是攻勢：濃霧湧上來，霧裡的人影怕光，碰到這些燈會退回霧裡
+    this.fogFront.night([...lights, ...this.scenery.glows]);
     if (this.scenery.neon.length) this.tweens.add({ targets: this.scenery.neon, alpha: 0.45, duration: 1800 });
     // 武器在入夜才上膛：白天在軍械庫換的配置、買的子彈都算進去
     const armory = GameState.data.armory;
@@ -1335,6 +1348,8 @@ export class DefenseScene extends Phaser.Scene {
     this.weapons?.unloadAll();
     GameEvents.of(this).emit('game:over', { survived });
     if (survived) {
+      // 天亮霧散，攻勢結束
+      this.fogFront.recede();
       // 地上還沒撿的掉落物：天亮後收回據點
       this.drops.collectAll(this.player.footX, this.player.footY);
       // 十字弓的箭：天亮後把插在地上、屍體上的都撿回來

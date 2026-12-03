@@ -79,6 +79,10 @@ export interface GameEventMap {
   /** 屍潮前的預警（seconds 秒後開始） */
   'wave:horde-warning': { seconds: number };
   'game:over': { survived: boolean };
+  /** 遠方濃霧裡的低吼（霧中人影，見 src/fx/FogFront.ts）：悶、遠、帶很長的回音 */
+  'fog:moan': { x: number; volume: number; semitones: number };
+  /** 濃霧湧上來（入夜起霧、屍潮前霧變厚）：一片此起彼落的低吼加低頻轟鳴 */
+  'fog:roll': { x: number; horde: boolean };
   /** NPC 夥伴開了一槍 */
   'ally:shoot': { role: string; x: number; y: number; angle: number; weaponId?: string };
   /** 夥伴真的被扣血 */

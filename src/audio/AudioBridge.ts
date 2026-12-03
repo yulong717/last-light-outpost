@@ -169,6 +169,9 @@ export function attachAudio(scene: Phaser.Scene): void {
       // 屍潮：號角後面疊一片此起彼落的低吼
       if (e.horde) for (let i = 0; i < 6; i++) play('zombie_groan', cam.scrollX + GAME_WIDTH * 0.9, { semitones: -6 + i * 1.5, volume: 0.9, delay: 0.15 + i * 0.22 });
     })
+    // 遠方濃霧（src/fx/FogFront.ts）：霧裡人影的悶吼、霧湧上來的一片吼聲
+    .on('fog:moan', (e) => play('fog_moan', e.x, { volume: e.volume, semitones: e.semitones }))
+    .on('fog:roll', (e) => play('fog_chorus', e.x, { volume: e.horde ? 1 : 0.7, semitones: e.horde ? -2 : 0 }))
     // 屍潮預警：遠方的尖嘯和低吼
     .on('wave:horde-warning', () => {
       play('zombie_scream', cam.scrollX + GAME_WIDTH * 0.9, { volume: 0.45, semitones: -3 });
