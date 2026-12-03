@@ -285,7 +285,7 @@ export const INTEL: Record<IntelKind, { name: string; desc: string; riskAdd: num
   sos: { name: '求救訊號', desc: '無線電收到求救：大獎一定有倖存者', riskAdd: 0, lootMul: 1, survivor: true },
   horde: { name: '屍潮經過', desc: '霧屍變多（風險 +1），但戰利品 ×1.5', riskAdd: 1, lootMul: 1.5 },
   airdrop: { name: '補給空投', desc: '有架飛機丟了箱子：大獎額外多一份', riskAdd: 0, lootMul: 1, bigBonus: true },
-  quiet: { name: '霧很濃', desc: '能見度低，霧屍比較難發現你（噪音增加 -40%）', riskAdd: 0, lootMul: 1, noiseMul: 0.6 },
+  quiet: { name: '霧很濃', desc: '白天也起霧：霧屍不怕陽光了，但也比較難發現你（噪音增加 -40%）', riskAdd: 0, lootMul: 1, noiseMul: 0.6 },
 };
 
 // ── 噪音 ───────────────────────────────────────────────

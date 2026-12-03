@@ -86,6 +86,7 @@ Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 
 | 立面模組（學校、巷弄、住宅、市場、醫院、警局、停車場、加油站；第 3 批：軍營、頂樓、離島商店、工地） | ✅ | 第 3 批 `tools/art/ai/build_bg03.py`，1 倍＋2 倍 |
 | 室內牆（9 種：store／ward／precinct／house／garage／bunker／warehouse／lobby／classroom）與室內地板（tile／linoleum／wood／checker） | ✅ | 室內第 1 批 `tools/art/ai/build_interior01.py`，1 倍＋2 倍，見 `docs/ai-art/INTERIOR01.md` |
 | 招牌 5 樣式×3 寬、直招牌、雨遮、招牌圖示 | ✅ | 程式畫 |
+| 圍困救援背景（夜街、公車、便利店剖面） | ✅ | Meta 矩陣左欄畫法，`tools/art/ai/build_siege_bg.py`；車窗、玻璃挖空讓後面的司機與屍群看得到；原圖與傍晚版在 `/mnt/project-files/game/siege-bg/raw/` |
 | **據點**（建築、內部、升級外觀） | ⏸ | 使用者指示先不做 |
 
 ### 4.4 UI

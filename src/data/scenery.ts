@@ -133,7 +133,7 @@ export const THEMES: Record<string, LocationTheme> = {
     decorInt: { tires: 2, boxes: 1, debris: 1, gascan: 1 },
     extrasExt: { barrel: 3, ...CARS, crate: 1 },
     extrasInt: { barrel: 2, crate: 2 },
-    wallInt: { locker: 1, shelf: 1, fridge: 1.5, fusebox: 0.6 },
+    wallInt: { locker: 1, shelf: 1, fridge: 1.5, fusebox: 0.6, glasswin: 1.2 },
   },
   market: {
     id: 'market',
@@ -150,7 +150,7 @@ export const THEMES: Record<string, LocationTheme> = {
     decorInt: { cart: 2, boxes: 1, debris: 1 },
     extrasExt: { ...CARS, crate: 1, barrel: 0.5 },
     extrasInt: { crate: 2, shelf_low: 2, counter: 1 },
-    wallInt: { shelf: 4, fridge: 2, fusebox: 0.5 },
+    wallInt: { shelf: 4, fridge: 2, fusebox: 0.5, glasswin: 1.2 },
   },
   homes: {
     id: 'homes',
@@ -167,7 +167,7 @@ export const THEMES: Record<string, LocationTheme> = {
     decorInt: { plant: 1, boxes: 0.6, debris: 1 },
     extrasExt: { scooter: 1, car_white: 1, car_red: 0.6, crate: 1, gascan: 0.5 },
     extrasInt: { sofa: 1, crate: 1.5 },
-    wallInt: { wardrobe: 2, shrine: 1, tv: 1, plant: 1 },
+    wallInt: { wardrobe: 2, shrine: 1, tv: 1, plant: 1, glasswin: 1.2 },
   },
   hospital: {
     id: 'hospital',
@@ -184,7 +184,7 @@ export const THEMES: Record<string, LocationTheme> = {
     decorInt: { wheelchair: 2, ivstand: 2, debris: 0.6 },
     extrasExt: { ambulance: 1, car_white: 1, crate: 1 },
     extrasInt: { bed: 2, crate: 1, gascan: 0.3 },
-    wallInt: { door: 2, filecab: 1, redcross: 0.6, fusebox: 0.5 },
+    wallInt: { door: 2, filecab: 1, redcross: 0.6, fusebox: 0.5, glasswin: 1.2 },
   },
   police: {
     id: 'police',
@@ -201,7 +201,7 @@ export const THEMES: Record<string, LocationTheme> = {
     decorInt: { boxes: 1, debris: 1 },
     extrasExt: { policecar: 2, car_white: 0.6, barrel: 0.6, crate: 1 },
     extrasInt: { desk: 2, crate: 1, ammobox: 0.6 },
-    wallInt: { filecab: 2, locker: 2, noticeboard: 1, door: 1, fusebox: 0.5 },
+    wallInt: { filecab: 2, locker: 2, noticeboard: 1, door: 1, fusebox: 0.5, glasswin: 1.2 },
   },
   checkpoint: {
     id: 'checkpoint',
