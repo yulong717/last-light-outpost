@@ -390,8 +390,12 @@ export function composeAnimal(scene: Phaser.Scene, kind: AnimalKind, variant: nu
   const pals = ANIMAL_PALETTES[kind];
   const v = ((variant % pals.length) + pals.length) % pals.length;
   const key = `animal_${kind}_${v}`;
-  if (scene.textures.exists(key)) return key;
   const info = ANIMAL_FRAMES[kind];
+  // 2 倍版（public/assets/sprites/hires/animal_<kind>_<v>.png，tools/art/ai/build_hires_animals.py）已由 BootScene 載入：只補動畫
+  if (scene.textures.exists(key)) {
+    if (!scene.anims.exists(`${key}_walk`)) makeAnims(scene, kind, key);
+    return key;
+  }
   const cv = document.createElement('canvas');
   cv.width = info.w * info.frames;
   cv.height = info.h;
@@ -415,9 +419,14 @@ export function composeAnimal(scene: Phaser.Scene, kind: AnimalKind, variant: nu
   cx.putImageData(img, 0, 0);
   const tex = scene.textures.addCanvas(key, cv)!;
   for (let f = 0; f < info.frames; f++) tex.add(f, 0, f * info.w, 0, info.w, info.h);
+  makeAnims(scene, kind, key);
+  return key;
+}
+
+function makeAnims(scene: Phaser.Scene, kind: AnimalKind, key: string): void {
+  const info = ANIMAL_FRAMES[kind];
   const fr = (list: number[]) => list.map((frame) => ({ key, frame }));
   scene.anims.create({ key: `${key}_walk`, frames: fr(info.walk), frameRate: info.walkRate, repeat: -1 });
   scene.anims.create({ key: `${key}_attack`, frames: fr(info.attack), frameRate: kind === 'crow' ? 1 : 12 });
   scene.anims.create({ key: `${key}_death`, frames: fr(info.death), frameRate: kind === 'crow' ? 6 : 10 });
-  return key;
 }

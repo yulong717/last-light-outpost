@@ -161,6 +161,14 @@ export const HIRES_GEN_IMAGES: string[] = [
 ];
 /** key、64 版影格寬高 */
 export const HIRES_GEN_SHEETS: [string, number, number][] = [
+  ['animal_bear_0', 80, 56],
+  ['animal_bear_1', 80, 56],
+  ['animal_crow_0', 32, 24],
+  ['animal_crow_1', 32, 24],
+  ['animal_dog_0', 48, 32],
+  ['animal_dog_1', 48, 32],
+  ['animal_dog_2', 48, 32],
+  ['animal_dog_3', 48, 32],
   ['barricade', 28, 56],
   ['barricade_bins', 28, 56],
   ['barricade_crates', 28, 56],
