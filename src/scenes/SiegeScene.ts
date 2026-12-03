@@ -72,6 +72,19 @@ interface Layout {
   winText: string;
 }
 
+/** 便利店後牆兩扇高窗的 x（霧屍從窗外探頭） */
+const HIGH_WIN = [203, 408];
+const isHigh = (s: { kind: SpotKind; x: number }): boolean => s.kind === 'window' && HIGH_WIN.includes(s.x);
+/**
+ * Meta AI 正式背景（tools/art/ai/build_siege_bg.py）：街景整張、公車與便利店剖面的玻璃／車窗是挖空的，
+ * 後面的霧屍、司機從洞裡看得到。左上角放在哪裡（邏輯座標）。
+ */
+const ART = {
+  street: 'scenery_siege_street',
+  bus: { key: 'scenery_siege_bus', x: 148, y: 193 },
+  store: { key: 'scenery_siege_store', x: 80, y: 70 },
+};
+
 const LAYOUTS: Record<SiegeSpec['layout'], Layout> = {
   bus: {
     standY: 200,
@@ -80,13 +93,13 @@ const LAYOUTS: Record<SiegeSpec['layout'], Layout> = {
     startX: 320,
     spots: [
       { x: 166, kind: 'window' },
-      { x: 214, kind: 'door' },
+      { x: 204, kind: 'door' },
       { x: 272, kind: 'climb' },
       { x: 344, kind: 'climb' },
       { x: 408, kind: 'climb' },
       { x: 468, kind: 'climb' },
     ],
-    survivors: [{ x: 180, y: 268 }],
+    survivors: [{ x: 200, y: 268 }],
     intruderTarget: 'player',
     goal: '引擎發動中',
     shouts: ['快點啊！', '發動啊！拜託！', '牠們在敲窗戶！', '救命！', '再一下！就快了！'],
@@ -99,15 +112,15 @@ const LAYOUTS: Record<SiegeSpec['layout'], Layout> = {
     startX: 320,
     spots: [
       { x: 104, kind: 'door' },
-      { x: 210, kind: 'window' },
-      { x: 300, kind: 'vent' },
-      { x: 430, kind: 'window' },
+      { x: HIGH_WIN[0], kind: 'window' },
+      { x: 318, kind: 'vent' },
+      { x: HIGH_WIN[1], kind: 'window' },
       { x: 536, kind: 'window' },
     ],
     survivors: [
-      { x: 336, y: 300 },
+      { x: 318, y: 300 },
       { x: 262, y: 300 },
-      { x: 386, y: 300 },
+      { x: 380, y: 300 },
     ],
     intruderTarget: 'survivor',
     goal: '後門撬開中',
@@ -166,6 +179,8 @@ export class SiegeScene extends Phaser.Scene {
   private countText!: Phaser.GameObjects.Text;
   /** 新風格阿凱（128）：備戰影格＋空手握姿揮擊，球棒照握把資料疊在手上 */
   private newLook = false;
+  /** 便利店用 Meta 正式背景（有圖就用，否則程式畫） */
+  private storeArt = false;
   private swingT = -1;
   private bat?: Phaser.GameObjects.Image;
   private hurtFlash = 0;
@@ -207,7 +222,11 @@ export class SiegeScene extends Phaser.Scene {
     this.cameras.main.fadeIn(300, 0, 0, 0);
     AudioManager.setMood('night');
 
-    if (this.d.spec.layout === 'bus') this.drawBus();
+    this.storeArt = this.d.spec.layout === 'store' && this.textures.exists(ART.store.key);
+    if (this.d.spec.layout === 'bus') {
+      if (this.textures.exists(ART.bus.key) && this.textures.exists(ART.street)) this.drawBusArt();
+      else this.drawBus();
+    } else if (this.storeArt) this.drawStoreArt();
     else this.drawStore();
     this.makeCrowd();
     this.cracks = this.w(this.add.graphics().setDepth(14));
@@ -245,6 +264,49 @@ export class SiegeScene extends Phaser.Scene {
       x += bw + rnd.between(0, 6);
     }
     g.fillStyle(0x9aa3ad, 0.08).fillRect(0, bottom - 40, GAME_WIDTH, 40);
+  }
+
+  /** 新背景：街景、公車（車窗挖空，司機在車裡） */
+  private drawBusArt(): void {
+    this.w(this.add.image(0, 0, ART.street).setOrigin(0).setDepth(0).setTint(0xc8c8d0));
+    const { key, x, y } = ART.bus;
+    // 車窗後面的暗車廂
+    this.w(this.add.rectangle(x + 30, y + 18, 280, 38, 0x0c0e12).setOrigin(0).setDepth(10));
+    const civ = this.civilian(0);
+    const sv = this.w(this.add.sprite(this.L.survivors[0].x, this.L.survivors[0].y, civ.key, 0).setOrigin(0.5, 63 / 64).setDepth(11));
+    if (civ.tinted) sv.setTint(0xd8c090);
+    this.survivorSprites.push(sv);
+    this.tweens.add({ targets: sv, x: sv.x + 4, duration: 140, yoyo: true, repeat: -1 });
+    this.w(this.add.image(x, y, key).setOrigin(0).setDepth(12));
+    // 車窗玻璃的淡淡反光
+    const glass = this.w(this.add.graphics().setDepth(13));
+    glass.fillStyle(0x8ab0c8, 0.12).fillRect(x + 36, y + 20, 270, 32);
+  }
+
+  /** 新背景：便利店剖面（玻璃門、落地窗、高窗挖空，外面是街景與屍群） */
+  private drawStoreArt(): void {
+    this.w(this.add.image(0, 0, ART.street).setOrigin(0).setDepth(0).setTint(0x9a9aa8));
+    const { key, x, y } = ART.store;
+    this.w(this.add.image(x, y, key).setOrigin(0).setDepth(12));
+    // 玻璃（挖空處）淡淡的反光，裂痕畫在上面
+    const glass = this.w(this.add.graphics().setDepth(13));
+    for (const [gx, gy, gw, gh] of [[82, 129, 46, 177], [465, 121, 95, 185], [HIGH_WIN[0] - 19, 136, 38, 38], [HIGH_WIN[1] - 19, 136, 38, 38]]) {
+      glass.fillStyle(0x8ab0c8, 0.1).fillRect(gx, gy, gw, gh);
+      glass.lineStyle(1, 0xc8e0f0, 0.22).lineBetween(gx + 4, gy + gh - 6, gx + gw - 6, gy + 6);
+    }
+    this.L.survivors.forEach((p, i) => {
+      const civ = this.civilian(i);
+      const sp = this.w(this.add.sprite(p.x, p.y, civ.key, 0).setOrigin(0.5, 63 / 64).setDepth(30 + i));
+      if (civ.tinted) sp.setTint([0xd8c090, 0xc0a8d0, 0xa8c8d0][i]);
+      if (i === 0) {
+        sp.setFlipX(false);
+        this.tweens.add({ targets: sp, angle: -6, duration: 220, yoyo: true, repeat: -1 });
+      } else {
+        sp.setScale(i === 2 ? 0.75 : 0.9);
+        this.tweens.add({ targets: sp, x: p.x + 1, duration: 90, yoyo: true, repeat: -1 });
+      }
+      this.survivorSprites.push(sp);
+    });
   }
 
   private drawBus(): void {
@@ -612,8 +674,8 @@ export class SiegeScene extends Phaser.Scene {
   private spotZombieY(s: Spot): number {
     if (this.d.spec.layout === 'bus') return s.kind === 'climb' ? 304 - s.progress * 100 : 298;
     // 通風口：腳先從天花板垂下來，越爬越低
-    if (s.kind === 'vent') return 114 + s.progress * 46;
-    if (s.kind === 'window' && (s.x === 210 || s.x === 430)) return 224;
+    if (s.kind === 'vent') return (this.storeArt ? 166 : 114) + s.progress * 46;
+    if (isHigh(s)) return this.storeArt ? 194 : 224;
     return 300;
   }
 
@@ -625,16 +687,18 @@ export class SiegeScene extends Phaser.Scene {
     let x = s.x;
     let depth = 20;
     if (!bus) {
-      if (s.kind === 'door') x = s.x - 34;
-      else if (s.x === 536) x = s.x + 34;
-      depth = s.kind === 'vent' ? 11 : s.x === 210 || s.x === 430 ? 8 : 14;
+      // 新背景：玻璃門、落地窗是挖空的，霧屍貼在玻璃後面
+      if (s.kind === 'door') x = this.storeArt ? s.x - 6 : s.x - 34;
+      else if (s.x === 536) x = this.storeArt ? s.x + 6 : s.x + 34;
+      depth = s.kind === 'vent' ? 11 : isHigh(s) || this.storeArt ? 8 : 14;
     }
     const z = this.zSprite(x, this.spotZombieY(s), depth, x > GAME_WIDTH / 2 && !bus ? true : s.x > GAME_WIDTH / 2);
-    if (!bus && (s.x === 210 || s.x === 430)) z.setScale(0.85).setTint(0x7a7a7a);
+    if (!bus && isHigh(s)) z.setScale(0.85).setTint(0x7a7a7a);
     if (s.kind === 'vent') {
       z.setTint(0x9a9a9a).setDepth(13.5);
       // 天花板以上的部分藏起來
-      const m = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(80, 110, 480, 200);
+      const top = this.storeArt ? 162 : 110;
+      const m = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(80, top, 480, 200);
       z.setMask(m.createGeometryMask());
     }
     s.zombie = z;
@@ -665,7 +729,7 @@ export class SiegeScene extends Phaser.Scene {
     const warn = p > 0.55;
     s.warn.setVisible(warn);
     if (warn) {
-      const wp = this.toHud(s.x, this.d.spec.layout === 'bus' ? 182 : s.kind === 'vent' ? 96 : 132);
+      const wp = this.toHud(s.x, this.d.spec.layout === 'bus' ? 182 : s.kind === 'vent' ? (this.storeArt ? 150 : 96) : this.storeArt && isHigh(s) ? 124 : 132);
       s.warn.setPosition(wp.x, wp.y - (p > 0.8 ? Math.abs(Math.sin(this.elapsed * 12)) * 4 : 0));
       s.warn.setColor(p > 0.8 ? '#ff2a1a' : '#ffaa3a').setScale(p > 0.8 ? 1.3 : 1);
     }
@@ -673,7 +737,7 @@ export class SiegeScene extends Phaser.Scene {
 
   private glassCenter(s: Spot): [number, number] {
     if (this.d.spec.layout === 'bus') return [s.x, 226];
-    if (s.x === 210 || s.x === 430) return [s.x, 180];
+    if (isHigh(s)) return [s.x, this.storeArt ? 155 : 180];
     return [s.x, 220];
   }
 
