@@ -3,6 +3,7 @@ import { composeZombie, type BodyLook } from '../art/ZombieComposer';
 import { warmGore } from '../art/ZombieGore';
 import { ANIMAL_PALETTES, composeAnimal } from '../art/AnimalArt';
 import { Zombie } from '../entities/Zombie';
+import { AGGRESSION } from '../entities/zombieTuning';
 import type { EnemyDef } from '../data/enemies';
 import {
   BUILDS,
@@ -198,9 +199,9 @@ export function rollZombie(scene: Phaser.Scene, professionId: string, day: numbe
     id: p.id,
     name: p.name,
     hp: Math.round(p.hp * build.hpMul * prod((m) => m.hpMul)),
-    speed: p.speed * build.speedMul * prod((m) => m.speedMul) * paceMul(day),
+    speed: p.speed * build.speedMul * prod((m) => m.speedMul) * paceMul(day) * AGGRESSION.speedMul,
     damage: Math.round(p.damage * build.damageMul * prod((m) => m.damageMul)),
-    attackInterval: p.attackInterval * prod((m) => m.attackIntervalMul),
+    attackInterval: p.attackInterval * prod((m) => m.attackIntervalMul) * AGGRESSION.attackIntervalMul,
     width: 20,
     height: 44,
     color: 0x888888,
