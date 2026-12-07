@@ -4,11 +4,7 @@ import { clampLaneY } from '../config';
 import { CHARGE, CROW, HEAL_AURA, POUNCE, PRONE, SPRINT } from '../data/zombies';
 import { Fx } from '../fx/Fx';
 import { GameEvents } from '../systems/GameEvents';
-import type {
-  Zombie,
-  ZombieContext,
-  ZombieTarget,
-} from './Zombie';
+import type { Zombie, ZombieContext, ZombieTarget } from './Zombie';
 import { AGGRO_RANGE, ATTACK, BOWL_MAX, CHASE, KNOCK_SLIDE_DECAY, LAUNCH, REACH_X, REACH_Y } from './zombieTuning';
 import { headPoint, restoreTint, sync, updateAir, updateProne } from './zombieBody';
 
