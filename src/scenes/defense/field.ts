@@ -5,6 +5,7 @@ import { DUAL } from '../../data/buildings';
 import { BURST } from '../../data/zombies';
 import { spawnEnemy } from '../../systems/ZombieFactory';
 import { pixelText } from '../../utils/text';
+import { Announcer } from '../../ui/Announcer';
 import { Barricade } from '../../entities/Barricade';
 import { Zombie } from '../../entities/Zombie';
 import { GameState } from '../../state/GameState';
@@ -176,12 +177,13 @@ export function retreat(self: DefenseScene, to: number): void {
   const lv = self.floors.levels[to];
   self.companions.retreatTo(to);
   self.camFeel.addTrauma(0.4);
-  const t1 = pixelText(self, GAME_WIDTH / 2, 110, '鐵門被撞開了！', 14, '#ff8a80').setOrigin(0.5);
-  const t2 = pixelText(self, GAME_WIDTH / 2, 130, `全員退到${lv.name}，守住樓梯口！`, 9, '#ffe0a0').setOrigin(0.5);
-  for (const t of [t1, t2]) {
-    t.setScrollFactor(0).setDepth(200).setStroke('#000000', 3);
-    self.tweens.add({ targets: t, alpha: 0, delay: 2600, duration: 500, onComplete: () => t.destroy() });
-  }
+  Announcer.of(self).show(
+    [
+      { text: '鐵門被撞開了！', size: 14, color: '#ff8a80' },
+      { text: `全員退到${lv.name}，守住樓梯口！`, size: 9, color: '#ffe0a0' },
+    ],
+    { urgent: true, hold: 2600 },
+  );
 }
 
 /** 退守後：一樓走到樓梯口的霧屍爬上去，出現在樓上的樓梯口 */
@@ -277,12 +279,13 @@ export function introduce(self: DefenseScene, id: string): void {
   st.seenZombies.push(id);
   if (id === 'basic') return;
   const p = self.zombies[self.zombies.length - 1].spec.profession;
-  const t1 = pixelText(self, GAME_WIDTH / 2, 62, `新威脅：${p.name}`, 10, '#ff8a6a').setOrigin(0.5);
-  const t2 = pixelText(self, GAME_WIDTH / 2, 78, p.blurb, 8, '#e0e0e0').setOrigin(0.5);
-  for (const t of [t1, t2]) {
-    t.setScrollFactor(0).setDepth(200).setStroke('#000000', 3).setAlpha(0);
-    self.tweens.add({ targets: t, alpha: 1, duration: 200, hold: 3200, yoyo: true, onComplete: () => t.destroy() });
-  }
+  Announcer.of(self).show(
+    [
+      { text: `新威脅：${p.name}`, size: 10, color: '#ff8a6a' },
+      { text: p.blurb, size: 8, color: '#e0e0e0' },
+    ],
+    { hold: 3200 },
+  );
 }
 
 /** 腫脹霧屍與「爆裂」變異爆開：波及主角、夥伴、擋路線與其他霧屍（可以連鎖引爆） */

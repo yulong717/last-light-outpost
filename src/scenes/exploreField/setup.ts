@@ -19,6 +19,7 @@ import { GameState } from '../../state/GameState';
 import { prewarmLooks, spawnEnemy } from '../../systems/ZombieFactory';
 import { PROFESSIONS } from '../../data/zombies';
 import { pixelText } from '../../utils/text';
+import { Announcer } from '../../ui/Announcer';
 import { propKey } from '../../art/PropArt';
 import { fieldScenery } from '../../scenery/locations';
 import type { PlacedProp } from '../../scenery/SceneryBuilder';
@@ -243,25 +244,12 @@ export function fireHints(self: ExploreFieldScene, match: (w: StageHint['when'])
 }
 
 export function showHint(self: ExploreFieldScene, text: string): void {
-  if (!self.hintText) {
-    self.hintBg = self.add.rectangle(GAME_WIDTH / 2, 62, 10, 20, 0x000000, 0.62).setStrokeStyle(1, 0xf5d76e, 0.6).setScrollFactor(0).setDepth(205);
-    self.hintText = pixelText(self, GAME_WIDTH / 2, 62, '', 9, '#fff3c4').setOrigin(0.5).setScrollFactor(0).setDepth(206);
-  }
-  const t = self.hintText;
-  const bg = self.hintBg!;
-  t.setText(text);
-  bg.setSize(t.width + 20, t.height + 10);
-  bg.setPosition(GAME_WIDTH / 2, 62);
-  self.tweens.killTweensOf([t, bg]);
-  t.setAlpha(1);
-  bg.setAlpha(1);
-  t.setScale(0.9);
-  self.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
+  // 教學提示同時只留一則：新的取代舊的
+  Announcer.of(self).show([{ text, size: 9, color: '#fff3c4' }], { key: 'hint', panel: 'box', hold: 8000 });
   AudioManager.ui('confirm');
-  self.hintTimer = 8;
 }
 
-export function updateHints(self: ExploreFieldScene, dt: number): void {
+export function updateHints(self: ExploreFieldScene): void {
   if (!self.stage) return;
   const p = self.player;
   const grabbed = !!self.heroSys.hud()?.grabbed;
@@ -273,10 +261,6 @@ export function updateHints(self: ExploreFieldScene, dt: number): void {
     if (typeof w === 'object' && 'seconds' in w) return self.elapsed >= w.seconds;
     return false;
   });
-  if (self.hintTimer > 0) {
-    self.hintTimer -= dt;
-    if (self.hintTimer <= 0 && self.hintText) self.tweens.add({ targets: [self.hintText, self.hintBg], alpha: 0, duration: 500 });
-  }
 }
 
 /**

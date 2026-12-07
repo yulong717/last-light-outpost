@@ -71,6 +71,8 @@ export class Fx {
   private freezeUntil = 0;
   private squashTweens = new WeakMap<Phaser.GameObjects.Sprite, Phaser.Tweens.Tween>();
   private textPool = new Map<string, Phaser.GameObjects.Text[]>();
+  /** 最近跳出的字（位置與時間），同一處連跳時往上錯開，不疊在一起 */
+  private recentPops: { x: number; y: number; at: number }[] = [];
   private puffPool: Phaser.GameObjects.Image[] = [];
 
   static attach(scene: Phaser.Scene): Fx {
@@ -627,6 +629,13 @@ export class Fx {
    * 「爆頭」「處決」這類字又剛好都在打擊瞬間跳出來。
    */
   popText(x: number, y: number, text: string, color: string): void {
+    // 「爆頭」「處決」常在同一擊同一點一起跳：附近剛跳過字就往上一格
+    const now = this.scene.time.now;
+    this.recentPops = this.recentPops.filter((p) => now - p.at < 450);
+    const baseY = y;
+    while (this.recentPops.some((p) => Math.abs(p.x - x) < 44 && Math.abs(p.y - y) < 11)) y -= 12;
+    if (baseY - y > 48) y = baseY - 48;
+    this.recentPops.push({ x, y, at: now });
     const id = `${text}|${color}`;
     const free = this.textPool.get(id);
     const t = free?.pop() ?? pixelText(this.scene, x, y, text, 8, color).setOrigin(0.5).setDepth(60).setStroke('#000000', 3);
