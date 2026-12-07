@@ -6,9 +6,8 @@ import { Expedition, playerExploreHp } from '../explore/Expedition';
 import { lookFor } from '../art/EventArt';
 import { ensureHeroTexture } from '../art/HeroArt';
 import { gripKey, gripSheet, rotFrame, rotatedWeapon, type GripSheet } from '../art/MeleeGrip';
-import { paintLookTexture } from '../art/CrewArt';
+import { civilianTexture } from '../art/CrewArt';
 import { stripArms } from '../art/WeaponArt';
-import { generateCrewProfile } from '../data/crewGen';
 import { zombieBaseOf } from '../art/ZombieComposer';
 import { rollZombie } from '../systems/ZombieFactory';
 import { GameState } from '../state/GameState';
@@ -430,10 +429,8 @@ export class SiegeScene extends Phaser.Scene {
 
   /** 倖存者：隨機一個平民外觀（沒有槍）；畫不出來就用染色的主角圖 */
   private civilian(i: number): { key: string; tinted: boolean } {
-    const seed = (Math.random() * 1e9) >>> 0;
-    const key = `siege_civ_${i}_${seed}`;
-    const prof = generateCrewProfile(i === 0 ? 'engineer' : 'medic', seed);
-    if (!paintLookTexture(this, key, prof.look)) return { key: 'player', tinted: true };
+    const key = civilianTexture(this, `siege_${i}`, i === 0 ? 'engineer' : 'medic');
+    if (!key) return { key: 'player', tinted: true };
     // 平民手上不拿槍：擦掉手臂（跟主角身體圖同一套）
     return { key: stripArms(this, key) ?? key, tinted: false };
   }

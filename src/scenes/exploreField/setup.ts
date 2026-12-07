@@ -11,7 +11,8 @@ import {
   depthForY,
 } from '../../config';
 import { AudioManager } from '../../audio/AudioManager';
-import { ensureCrewTexture } from '../../art/CrewArt';
+import { civilianTexture, ensureCrewTexture } from '../../art/CrewArt';
+import { stripArms } from '../../art/WeaponArt';
 import { COMPANION_ROLES } from '../../data/companions';
 import { WALK } from '../../data/explore';
 import { Zombie } from '../../entities/Zombie';
@@ -304,9 +305,13 @@ export function setupFight(self: ExploreFieldScene, count: number): void {
     const door = piece?.id === 'barricadedoor';
     // 站在公車頂：畫在車頂上，霧屍圍在車邊抓
     const standY = piece?.id === 'bus' ? piece.y - 104 : y;
+    // 倖存者：隨機一位新風格平民（和隊員同一套 128 底圖）；底圖缺的時候才退回染色的舊主角圖
+    const civ = door ? null : civilianTexture(self, 'explore');
+    const civKey = civ ? stripArms(self, civ) ?? civ : 'player';
     const img = door
       ? self.add.image(x, GROUND_Y + 1, propKey('barricadedoor')).setOrigin(0.5, 1).setDepth(6)
-      : self.add.image(x, standY, 'player', 0).setOrigin(0.5, 63 / 64).setTint(0xd8c090).setFlipX(true).setDepth(depthForY(y) + 1);
+      : self.add.image(x, standY, civKey, 0).setOrigin(0.5, 63 / 64).setFlipX(true).setDepth(depthForY(y) + 1);
+    if (!door && civKey === 'player') img.setTint(0xd8c090);
     if (!door) self.fx.attachShadow(img as unknown as Phaser.GameObjects.Sprite, 20);
     if (piece?.id === 'bus') self.tweens.add({ targets: img, y: standY - 2, duration: 300, yoyo: true, repeat: -1 });
     const top = door ? GROUND_Y - 92 : standY - 70;
