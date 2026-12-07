@@ -1,0 +1,121 @@
+// 防守場景背景、手持武器骨架與射擊回饋。
+import Phaser from 'phaser';
+import { GAME_HEIGHT, GROUND_Y, LANE_BOTTOM, LANE_TOP, WORLD_WIDTH } from '../../config';
+import { drawFloorsStructure, drawHouseStructure } from '../../scenery/FloorsStructure';
+import { DUAL } from '../../data/buildings';
+import type { FirearmDef } from '../../data/weapons';
+import { FEEL } from '../../feel/FeelConfig';
+import { rumble } from '../../feel/Haptics';
+import { GameEvents } from '../../systems/GameEvents';
+import { GameState } from '../../state/GameState';
+import { outpostScenery } from '../../scenery/locations';
+import type { DefenseScene } from '../DefenseScene';
+import { onBurst } from './field';
+import { BASE_X } from './shared';
+
+/** 戰場：依選擇的據點地圖畫出街口／加油站／校園，再擺上油桶、車、木箱 */
+export function drawBackdrop(self: DefenseScene): void {
+  self.scenery = outpostScenery(self, GameState.data.outpostMap, WORLD_WIDTH, GameState.data.day);
+  // 多樓層據點：三層樓的剖面、樓梯、鷹架（樓梯間就是據點本體）
+  if (self.floors) {
+    if (self.floors.look === 'house') drawHouseStructure(self, self.floors, BASE_X);
+    else drawFloorsStructure(self, self.floors, BASE_X, WORLD_WIDTH);
+    return;
+  }
+  // 雙面據點：小店畫在背景立面上（SceneryBuilder 的 islandshop），門口鋪一塊地墊標出「據點」範圍
+  if (self.dual) {
+    const c = DUAL.center;
+    const h = DUAL.storeHalf;
+    self.add.rectangle(c - h, LANE_TOP - 8, h * 2, LANE_BOTTOM - LANE_TOP + 16, 0xf0e8a0, 0.06).setOrigin(0).setDepth(1);
+    for (const x of [c - h, c + h - 2]) self.add.rectangle(x, LANE_TOP - 8, 2, LANE_BOTTOM - LANE_TOP + 16, 0xe0d890, 0.25).setOrigin(0).setDepth(1);
+    return;
+  }
+  // 據點外牆與射擊平台（整條地面帶都被外牆擋住）
+  self.add.rectangle(0, GROUND_Y - 84, BASE_X, GAME_HEIGHT - GROUND_Y + 84, 0x3d4450).setOrigin(0);
+  self.add.rectangle(0, GROUND_Y - 84, BASE_X, 3, 0x6a7280).setOrigin(0);
+  for (let y = GROUND_Y - 78; y < GAME_HEIGHT; y += 10) self.add.rectangle(0, y, BASE_X, 1, 0x2e333c).setOrigin(0);
+  self.add.rectangle(BASE_X, GROUND_Y, 6, GAME_HEIGHT - GROUND_Y, 0x555d6b).setOrigin(0);
+}
+
+/** 主角的武器姿勢：從肩膀指向瞄準點，角度限制在面向的前方 ±70° */
+export function updateRig(self: DefenseScene, dt: number, aimX: number, aimY: number): void {
+  const p = self.player;
+  const sx = p.footX + 3 * p.facing;
+  const sy = p.footY - 35;
+  let a = Math.atan2(aimY - sy, aimX - sx);
+  const lim = Phaser.Math.DegToRad(70);
+  if (p.facing > 0) a = Phaser.Math.Clamp(a, -lim, lim);
+  else {
+    const rel = Phaser.Math.Angle.Wrap(a - Math.PI);
+    a = Math.PI + Phaser.Math.Clamp(rel, -lim, lim);
+  }
+  // 沒有槍（阿凱開局）就不畫槍，近戰武器照樣畫
+  const armed = self.weapons ? !self.weapons.unarmed : GameState.data.armory.loadout.length > 0;
+  self.rig.setVisible(p.alive && armed);
+  self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, depth: p.sprite.depth, shoulder: p.shoulderLift });
+}
+
+/** 換彈、上膛的動作跟著武器系統的事件走 */
+export function wireRig(self: DefenseScene): void {
+  const bus = GameEvents.of(self);
+  const shellKey = (id: string) => {
+    const a = self.weapons?.active.def;
+    if (!a || a.id !== id) return 'shell_pistol';
+    return a.ammo === '12ga' ? 'shell_12ga' : a.ammo === '556' || a.ammo === '762' ? 'shell_rifle' : 'shell_pistol';
+  };
+  bus.on('player:reload-start', (e) => self.rig.startReload(e.duration, !!e.empty));
+  bus.on('player:reload-round', (e) => self.rig.roundIn(!!e.clip));
+  bus.on('player:reload-cancel', () => self.rig.endReload());
+  bus.on('player:reload-end', () => self.rig.endReload());
+  bus.on('player:rack', () => self.rig.rack());
+  bus.on('player:cycle', (e) => {
+    self.rig.cycle(e.delay);
+    // 泵動／栓動：拉的時候彈殼才跳出來
+    self.time.delayedCall((e.delay + 0.12) * 1000, () => {
+      const ej = self.rig.eject;
+      self.fx.ejectShell(ej.x, ej.y, self.player.footY + 2, self.player.facing, shellKey(e.weaponId));
+    });
+  });
+}
+
+/**
+ * 把遊戲事件接到畫面回饋上。音效、NPC 等其他系統也用同樣方式訂閱 GameEvents。
+ */
+export function wireFeedback(self: DefenseScene): void {
+  const bus = GameEvents.of(self);
+  bus.on('enemy:burst', (e) => onBurst(self, e));
+  bus.on('enemy:hit', (e) => self.crosshair.hit(e.headshot ? 'headshot' : e.killed ? 'kill' : 'hit'));
+  bus.on('player:hurt', (e) => {
+    const h = FEEL.hurt;
+    const strength = Math.min(1, e.amount / 15);
+    self.camFeel.addTrauma(h.trauma * (0.6 + 0.4 * strength));
+    self.screenFx.hurt(strength);
+    self.fx.freeze(h.hitStop);
+    rumble(90, 0.5 + 0.5 * strength);
+  });
+  bus.on('player:death', () => {
+    self.camFeel.addTrauma(0.8);
+    rumble(300, 1);
+  });
+  bus.on('base:hit', () => self.camFeel.addTrauma(0.22));
+  bus.on('barricade:hit', () => self.camFeel.addTrauma(0.05));
+  bus.on('player:heartbeat', () => rumble(30, 0.25));
+}
+
+/** 開槍回饋：鏡頭後頓、震動、槍口閃光照亮、拋殼、槍口煙、後座力 */
+export function playShotFeedback(self: DefenseScene, x: number, y: number, angle: number): void {
+  const def: FirearmDef = self.weapons.active.def;
+  // 開槍不晃鏡頭（全畫面晃動刺眼又暈）；後座力表現在槍和人身上
+  self.crosshair.fired();
+  self.fx.muzzleLight(x, y, def.pellets > 1 ? 1.3 : 1);
+  if (def.selfKnockback > 0) self.player.push(-Math.cos(angle) * def.selfKnockback);
+  if (def.rumbleMs > 0) rumble(def.rumbleMs, 0.6);
+  // 拋殼 + 槍口煙（程式化粒子，見 src/fx/Fx.ts）
+  // 左輪、雙管換彈時才退殼；泵動／栓動拉槓時才拋殼
+  if (def.cls !== 'revolver' && def.id !== 'coach' && !def.cycleSound) {
+    const ej = self.rig.eject;
+    const key = def.ammo === '12ga' ? 'shell_12ga' : def.ammo === '556' || def.ammo === '762' ? 'shell_rifle' : 'shell_pistol';
+    self.fx.ejectShell(ej.x, ej.y, self.player.footY + 2, self.player.facing, key);
+  }
+  self.fx.muzzleSmoke(x, y, angle);
+}
