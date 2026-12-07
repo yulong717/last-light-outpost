@@ -25,7 +25,7 @@ const NEW_PROPS: [string, number, number][] = [
 /** 新風格街道背景（art/ai/out/batch04/scenery），key = scenery_<name>；SceneryBuilder 有圖就用圖 */
 const SCENERY_IMAGES = ['sky_night', 'far_city', 'mid_street', 'ground_street', ...[1, 2, 3, 4, 5, 6].map((i) => `shopfront_${i}`)];
 /** 新風格背景第 2 批（art/ai/out/bg02）：其他遠景、中景、地面、各據點建築模組（見 FacadeModules.ts） */
-const SCENERY_IMAGES_2: string[] = ['far_hills', 'far_industrial', 'mid_suburb', 'ground_dirt', 'ground_concrete', 'ground_court', 'ground_asphalt', ...facModuleFiles()];
+const SCENERY_IMAGES_2: string[] = ['far_hills', 'far_industrial', 'mid_suburb', 'ground_dirt', 'ground_concrete', 'ground_court', 'ground_asphalt', 'siege_street', 'siege_bus', 'siege_store', ...facModuleFiles()];
 /** 新風格在地化路障（28×56、3 格）：載入後 createBarricadeStyles 就不再畫那幾種 */
 const NEW_BARRICADES = ['bins', 'shelves', 'desks', 'tires', 'crates', 'scaffold', 'furniture'];
 /** 街道招牌底板樣式 */

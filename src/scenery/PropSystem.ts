@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { LIGHT } from '../data/light';
 import { DEPTH_FX, LANE_BOTTOM, LANE_TOP, clampLaneY, depthForY } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import { LAMP_HEAD, PROPS, propKey } from '../art/PropArt';
@@ -22,7 +23,7 @@ import { addLightGlow, type PlacedProp, type SceneryResult } from './SceneryBuil
  * - 木箱：打爛掉物資，物資自己飛向主角
  * - 燈：射掉變暗；電箱按 E 斷電，全部熄燈
  * - 門：戰鬥時霧屍從門裡衝出來，按 E 封住
- * - 窗：打破
+ * - 窗：打破；室內拉上窗簾的窗按 E 拉開（窗前變成強光，霧屍怕光，見 src/explore/LightField.ts）
  * - 掩體：擋路，霧屍要繞；潛入時躲在後面比較不會被看到
  *
  * 射擊命中：訂閱 player:shoot，沿彈道檢查道具；近戰：訂閱 player:melee-swing。
@@ -42,6 +43,8 @@ export interface PropHost {
   rollLoot: () => Loot;
   /** 潛入中（警報變成誘餌、開槍會驚動） */
   stealth?: () => boolean;
+  /** 窗戶透進光來（拉開窗簾或打破） */
+  onWindowLight?: (o: PropObj) => void;
 }
 
 export interface PropObj {
@@ -66,6 +69,8 @@ export interface PropObj {
   /** 門：封住了沒、封門進度 */
   boarded: boolean;
   open: boolean;
+  /** 窗：拉著窗簾（室內，光照系統設的）；拉開或打破後就透光 */
+  curtained?: boolean;
   /** 給畫面標示的小字 */
   tag?: Phaser.GameObjects.Text;
 }
@@ -472,6 +477,19 @@ export class PropSystem {
     Fx.of(this.scene)?.sparks(o.x, o.y - o.h / 2, 1, o.y + 20, 12);
     AudioManager.play('glass_break');
     this.host.onNoise?.(6);
+    if (o.curtained) {
+      o.curtained = false;
+      this.host.onWindowLight?.(o);
+    }
+  }
+
+  /** 拉開窗簾：比打破安靜，一樣讓光透進來 */
+  private openCurtain(o: PropObj): void {
+    o.curtained = false;
+    AudioManager.play('reload_in', { semitones: 7, volume: 0.35 });
+    Fx.of(this.scene)?.popText(o.x, o.y - o.h - 8, '陽光照進來了', '#ffe9a0');
+    this.host.onNoise?.(LIGHT.window.noise);
+    this.host.onWindowLight?.(o);
   }
 
   /** 剩下幾盞燈亮著 → 調整畫面暗度 */
@@ -496,6 +514,7 @@ export class PropSystem {
       if (o.kind === 'fusebox' && !this.powerOff) label = '斷電';
       else if (o.kind === 'door' && !o.boarded && !o.broken) label = '封住門';
       else if (o.kind === 'car' && !o.alarmUsed && !o.broken && this.host.stealth?.()) label = '敲車窗（引開霧屍）';
+      else if (o.kind === 'window' && o.curtained && !o.broken) label = '拉開窗簾';
       if (!label) continue;
       const dy = o.def.wall ? Math.max(0, p.footY - LANE_TOP - 18) : Math.abs(p.footY - o.y);
       const d = Math.abs(p.footX - o.x) - o.w / 2 + dy;
@@ -511,6 +530,8 @@ export class PropSystem {
     const o = it.prop;
     if (o.kind === 'fusebox') {
       this.cutPower(o);
+    } else if (o.kind === 'window') {
+      this.openCurtain(o);
     } else if (o.kind === 'door') {
       if (this.boarding) return;
       const bg = this.scene.add.rectangle(o.x - 12, o.y - o.h - 8, 24, 4, 0x000000).setOrigin(0, 0.5).setDepth(70);
