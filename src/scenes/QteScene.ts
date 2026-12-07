@@ -409,9 +409,12 @@ export class QteScene extends Phaser.Scene {
       const fog = this.add.ellipse(cx, horizon, view.w * 0.7, view.h * 0.5, 0x9aa8b4, 0.12).setDepth(100);
       this.tweens.add({ targets: fog, alpha: 0.2, scaleX: 1.1, duration: 1400, yoyo: true, repeat: -1 });
     }
-    // 撲來那一側的紅色警示
-    const warn = this.add.rectangle(0, 0, 10, 10, 0xff1a1a, 0).setOrigin(0).setDepth(102).setMask(mask);
-    const z = this.add.image(cx, horizon, lungerTexture(this)).setOrigin(0.5, 0.3).setDepth(101).setMask(mask);
+    // 撲來那一側的紅色警示（壓在霧屍下面，剪影才保持黑）
+    const warn = this.add.rectangle(0, 0, 10, 10, 0xff1a1a, 0).setOrigin(0).setDepth(100.5).setMask(mask);
+    // 正式美術（Meta 剪影，public/assets/sprites/illus/qte_lunge_*）；沒載到就用程式畫的像素霧屍
+    const art = this.textures.exists('qte_lunge_side') && this.textures.exists('qte_lunge_high');
+    const texOf = (side: Lunge) => (art ? (side === 'high' ? 'qte_lunge_high' : 'qte_lunge_side') : lungerTexture(this));
+    const z = this.add.image(cx, horizon, texOf('left')).setOrigin(0.5, 0.35).setDepth(101).setMask(mask);
     z.setVisible(false);
     const hurt = this.add.rectangle(view.x, view.y, view.w, view.h, 0xb01010, 0).setOrigin(0).setDepth(104);
     const status = pixelText(this, view.x + view.w - 4, view.y + view.h - 4, '', 7, '#e0e0e0').setOrigin(1, 1).setDepth(105);
@@ -423,12 +426,14 @@ export class QteScene extends Phaser.Scene {
     let cur: Lunge | null = null;
     let t = 0;
     let last: Lunge[] = [];
-    const sFar = (view.h * 0.2) / z.height;
-    const sNear = (view.h * 1.7) / z.height;
+    // 撲擊大小：遠處約可視區高度的兩成，撲到臉上約 1.7 倍（依貼圖高度換算）
+    const sFar = () => (view.h * 0.2) / z.height;
+    const sNear = () => (view.h * 1.7) / z.height;
+    const tilt = art ? 6 : 14;
     const path = (side: Lunge) => {
       const dx = view.w * 0.24;
-      if (side === 'left') return { x0: cx - dx, y0: horizon, x1: cx - dx * 0.45, y1: horizon + view.h * 0.1, a: 14 };
-      if (side === 'right') return { x0: cx + dx, y0: horizon, x1: cx + dx * 0.45, y1: horizon + view.h * 0.1, a: -14 };
+      if (side === 'left') return { x0: cx - dx, y0: horizon, x1: cx - dx * 0.45, y1: horizon + view.h * 0.1, a: tilt };
+      if (side === 'right') return { x0: cx + dx, y0: horizon, x1: cx + dx * 0.45, y1: horizon + view.h * 0.1, a: -tilt };
       return { x0: cx, y0: view.y + view.h * 0.08, x1: cx, y1: view.y + view.h * 0.32, a: 0 };
     };
     const warnRect = (side: Lunge) => {
@@ -446,7 +451,9 @@ export class QteScene extends Phaser.Scene {
       last = [cur, ...last].slice(0, 2);
       t = 0;
       warnRect(cur);
-      z.setVisible(true).setAlpha(0).setScale(sFar).setAngle(0);
+      // 側撲的剪影朝右撲；從右邊撲來就鏡像
+      z.setTexture(texOf(cur)).setFlipX(art && cur === 'right');
+      z.setVisible(true).setAlpha(0).setScale(sFar()).setAngle(0);
       AudioManager.play('zombie_groan');
     };
 
@@ -494,7 +501,7 @@ export class QteScene extends Phaser.Scene {
       const k = p * p;
       const bob = Math.sin(t * 22) * view.h * 0.012 * (1 - p);
       z.setPosition(Phaser.Math.Linear(path0.x0, path0.x1, k), Phaser.Math.Linear(path0.y0, path0.y1, k) + bob);
-      z.setScale(Phaser.Math.Linear(sFar, sNear, k));
+      z.setScale(Phaser.Math.Linear(sFar(), sNear(), k));
       z.setAngle(path0.a * k);
       z.setAlpha(Math.min(1, p / 0.15));
       if (p > DODGE.warnAt) {
