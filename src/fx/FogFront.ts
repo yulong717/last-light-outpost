@@ -4,6 +4,7 @@ import { zombieBaseOf } from '../art/ZombieComposer';
 import { fogLooks } from '../systems/ZombieFactory';
 import { GameEvents } from '../systems/GameEvents';
 import { FX } from './FxTextures';
+import { LIGHT } from '../data/light';
 import type { NightLight } from './Atmosphere';
 
 /**
@@ -47,8 +48,6 @@ export const FOG = {
   /** 遠處那排（地面帶後面的街）的比例與大小 */
   farChance: 0.35,
   farScale: [0.5, 0.66] as [number, number],
-  /** 人影離燈多近就退回霧裡（× 燈的 scale） */
-  lightRadius: 70,
   /** 遠方低吼的間隔（秒） */
   moanEvery: [3, 7.5] as [number, number],
   /** 一側飄動的霧團數 */
@@ -372,7 +371,7 @@ export class FogFront {
   }
 
   private nearLight(x: number): boolean {
-    return this.lights.some((l) => Math.abs(x - l.x) < FOG.lightRadius * (l.scale ?? 1));
+    return this.lights.some((l) => Math.abs(x - l.x) < LIGHT.lamp.half * (l.scale ?? 1));
   }
 }
 

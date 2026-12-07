@@ -37,6 +37,9 @@ export const LIGHT = {
   /** 拉開窗簾／打破的窗戶：窗前左右各多寬變成強光 */
   window: { half: 64, level: 0.92, noise: 3 },
 
+  /** 防守據點的燈、亮著的招牌：燈下左右各多寬算強光（× 燈的 scale）；霧中人影不會走進來（src/fx/FogFront.ts） */
+  lamp: { half: 70 },
+
   /** 手電筒：每趟電池秒數、光束長度、光束亮度、第一次被照到僵住幾秒 */
   flashlight: { battery: 40, range: 150, halfH: 22, spread: 0.18, level: 0.85, flinch: 0.6, detectMul: 1.6 },
 } as const;
