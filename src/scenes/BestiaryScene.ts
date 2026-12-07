@@ -112,7 +112,6 @@ export class BestiaryScene extends Phaser.Scene {
     if (!z) return;
     const head = z.isHeadshot(y);
     z.takeDamage(head ? 25 : 10, 0, { headshot: head, dirX: 1 });
-    if (head) Fx.of(this)?.popText(x, y - 8, '爆頭', '#ffd24a');
     this.hover(x, y);
   }
 

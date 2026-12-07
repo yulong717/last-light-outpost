@@ -406,7 +406,6 @@ export class WeaponSystem {
       // 好運姐：幸運一擊必定算爆頭
       const lucky = !h.z.isHeadshot(h.y) && this.critChance > 0 && Math.random() < this.critChance && h.z.spec.body !== 'crow';
       const head = h.z.isHeadshot(h.y) || lucky;
-      if (lucky) Fx.of(this.scene)?.popText(h.x, h.y - 16, '幸運一擊！', '#ffd54f');
       const info: DamageInfo = {
         amount: def.damage * carry * this.falloff(def, h.dist) * (head ? def.headshotMul : 1),
         type: def.damageType,
@@ -457,7 +456,6 @@ export class WeaponSystem {
       endX = ray.x2;
       endY = ray.y2;
     }
-    if (rayKills >= 2) fx?.popText(endX - dirX * 10, endY - 14, `貫穿 ×${rayKills}`, '#ffd180');
     // 箭：插在第一隻身上，沒打中就掉在射程盡頭的地上
     if (def.recoverable) {
       const first = chain[0];

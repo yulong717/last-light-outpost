@@ -93,12 +93,6 @@ export class Fx {
     this.decals = scene.add.renderTexture(0, 0, w, h).setOrigin(0).setDepth(1);
 
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.update, this);
-    // 打擊時最常跳的字
-    this.prewarmText([
-      ['爆頭', '#ffd24a'],
-      ['處決', '#ff8a65'],
-      ['衝撞', '#80d8ff'],
-    ]);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       scene.events.off(Phaser.Scenes.Events.UPDATE, this.update, this);
       registry.delete(scene);
@@ -340,7 +334,11 @@ export class Fx {
   bulletHit(x: number, y: number, dirX: number, floorY: number, headshot: boolean): void {
     this.blood(x, y, dirX, floorY, headshot ? 12 : 5, headshot ? 1.2 : 0.8);
     this.mist(x, y, dirX, headshot ? 0.45 : 0.28, headshot ? 0.9 : 0.6);
-    if (headshot) this.popText(x, y - 8, '爆頭', '#ffd24a');
+    // 爆頭不跳字：往上多噴一撮血、多一團霧，配合準星金✕與碎裂音效就夠清楚
+    if (headshot) {
+      this.blood(x, y - 3, dirX * 0.4, floorY, 5, 1.5);
+      this.mist(x, y - 4, -dirX, 0.3, 0.7);
+    }
   }
 
   blood(x: number, y: number, dirX: number, floorY: number, count: number, power = 1): void {

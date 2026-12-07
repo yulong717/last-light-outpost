@@ -99,7 +99,7 @@ export class HeroSystem {
       const away = Math.sign(p.footX - fromX) || -p.facing;
       p.push(away * DODGE.dash, (p.footY >= fromY ? 1 : -1) * DODGE.dash * 0.25);
       p.grantIframes(DODGE.iframes);
-      fx?.popText(p.footX, p.footY - 62, '閃身！', '#80d8ff');
+      fx?.footDust(p.footX, p.footY, -away);
       this.flash(0x80d8ff);
       GameEvents.of(this.scene).emit('player:dodge', { x: p.footX, y: p.footY });
       return;
@@ -112,7 +112,6 @@ export class HeroSystem {
       if (damage > 0) p.takeDamage(damage, fromX, fromY);
       p.grantIframes(LUCK.lastStandIframes);
       this.shockwave();
-      fx?.popText(p.footX, p.footY - 70, '大難不死！', '#ffd54f');
       return;
     }
 
@@ -201,7 +200,7 @@ export class HeroSystem {
           z.stagger(1);
           z.footX += 10 * (Math.sign(z.footX - p.footX) || 1);
           this.grabbers.delete(z);
-          Fx.of(this.scene)?.popText(z.footX, z.footY - 50, '滑倒了！', '#ffd54f');
+          Fx.of(this.scene)?.dust(z.footX, z.footY, 4);
         }
       }
     } else {
@@ -245,15 +244,15 @@ export class HeroSystem {
     const hx = target.footX;
     const hy = target.footY - 30 * (target.def.scale ?? 1);
     fx?.blood(hx, hy, dir, target.footY, 9, 1.2);
+    fx?.mist(hx, hy, dir, 0.5, 1);
     fx?.freeze(elite ? 70 : 90);
     let killed: boolean;
     if (elite) {
       target.stagger(TAKEDOWN.eliteStagger);
       killed = target.takeDamage(TAKEDOWN.eliteDamage, 14, { dirX: dir, type: 'slash', penetration: 1 });
-      fx?.popText(hx, hy - 20, killed ? '擊倒！' : '重創！', '#ffb74d');
+      target.hitShake(160, 4);
     } else {
       killed = target.takeDamage(99999, 10, { dirX: dir, type: 'slash', penetration: 1 });
-      fx?.popText(hx, hy - 20, '擊倒！', '#ffb74d');
     }
     this.grabbers.delete(target);
     GameEvents.of(this.scene).emit('enemy:hit', { enemyId: target.def.id, x: hx, y: hy, damage: 999, headshot: false, killed });

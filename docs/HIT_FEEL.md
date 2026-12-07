@@ -14,7 +14,7 @@
 | 擊退、硬直 | 有：數值擊退＋滑行、`stagger` 秒數；霧屍有 `knockbackResist`／`staggerResist` | `Zombie.takeDamage()`、`stagger()` |
 | 受擊表現 | 只有：閃白、擠壓、往後傾斜幾度 | `Fx.squash()`、`hitLean` |
 | 打擊特效 | 有：血、`meleeImpact`（slash／heavy-slash／blunt） | `Fx` |
-| 連擊數、處決字樣 | 有 | `MeleeSystem.showStreak()` |
+| 連擊數、處決字樣 | 已拿掉：打擊不跳任何字（爆頭、處決、破甲、連擊數…），改用卡肉、受擊抖動、血霧、火花與音效表達 | `MeleeSystem`、`Fx.bulletHit()`、`zombieBody` |
 | 攻擊者動作 | 剛接上 H3 影格：預備 2、出手 1、收招 3，依時間比例切格 | `Player.setMeleePose()` |
 | 擊殺倒地 | 有：倒地影格或程式轉 90° | `Fx.fall()` |
 

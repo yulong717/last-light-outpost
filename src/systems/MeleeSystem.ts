@@ -7,7 +7,6 @@ import type { Zombie } from '../entities/Zombie';
 import { rumble } from '../feel/Haptics';
 import type { InputState } from '../input/InputManager';
 import { Fx } from '../fx/Fx';
-import { pixelText } from '../utils/text';
 import { GameEvents } from './GameEvents';
 
 type Phase = 'idle' | 'windup' | 'active' | 'recovery';
@@ -97,7 +96,6 @@ export class MeleeSystem {
   /** 連擊數：連續打中的次數，畫面上顯示 */
   private streak = 0;
   private streakT = 0;
-  private streakText?: Phaser.GameObjects.Text;
   /** 衝刺中（阿凱）：這時出手是衝刺攻擊，由 HeroSystem 每幀設定 */
   dashing = false;
   /** 這一下是衝刺攻擊 */
@@ -122,7 +120,6 @@ export class MeleeSystem {
   ) {
     this.def = getMelee(id) ?? getMelee('knife')!;
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.streakText?.destroy();
       this.chargeFx?.destroy();
     });
   }
@@ -346,7 +343,7 @@ export class MeleeSystem {
         this.queuedAim = undefined;
       }
     }
-    this.updateStreak(dt, player);
+    this.updateStreak(dt);
     if (this.phase === 'idle') {
       // 近戰模式：專心用刀的人換氣比較快（純近戰主角也要撐得完一整夜）
       this.regenWait = Math.max(0, this.regenWait - dt * (this.stance ? STANCE_REGEN.delayMul : 1));
@@ -437,7 +434,11 @@ export class MeleeSystem {
       this.chargeT += dt;
       // 蓄滿的那一刻：閃一下＋提示音
       if (before < 1 && this.chargeRatio >= 1) {
-        Fx.of(this.scene)?.popText(player.footX, player.footY - 70, '蓄滿', '#e3f2fd');
+        // 蓄滿不跳字：角色閃白一下＋腳下一圈塵
+        const ps = player.sprite;
+        ps.setTint(0xe3f2fd);
+        this.scene.time.delayedCall(110, () => ps.active && ps.clearTint());
+        Fx.of(this.scene)?.dust(player.footX, player.footY, 3);
         GameEvents.of(this.scene).emit('player:melee-swing', { weaponId: this.def.id, x: player.footX, y: player.footY, heavy: false, tired: false, combo: 4, finisher: false });
         rumble(30, 0.4);
       }
@@ -563,8 +564,11 @@ export class MeleeSystem {
       if (execute) execNow = true;
       bus.emit('enemy:hit', { enemyId: z.def.id, x: hx, y: hy, damage: info.amount, headshot: false, killed });
       bus.emit('player:melee-hit', { weaponId: d.id, x: hx, y: hy, type: d.damageType, killed, execute, combo: this.chainIdx, finisher: fin });
-      if (execute) fx?.popText(hx, hy - 18, '處決', '#ff8a65');
-      else if (b.damageMul > 1) fx?.popText(hx, hy - 18, '衝撞', '#80d8ff');
+      // 處決、衝撞不跳字：處決多噴一大片血霧，衝撞讓被撞的腳下揚塵（卡肉也會多頓一拍）
+      if (execute) {
+        fx?.blood(hx, hy, away, z.footY, 8, 1.4);
+        fx?.mist(hx, hy, away, 0.5, 1.1);
+      } else if (b.damageMul > 1) fx?.dust(z.footX, z.footY, 4);
     }
     if (hitsNow > 0) {
       // 打中才卡肉、震鏡頭：重武器頓得更久，打越多隻越重；收尾重擊多頓一拍
@@ -584,38 +588,14 @@ export class MeleeSystem {
       if (blunt) player.push(-this.facing * 30);
       this.streak += hitsNow;
       this.streakT = STREAK_WINDOW;
-      this.showStreak(player, fin);
     }
   }
 
-  /** 連擊數跟著主角頭頂；斷了就淡掉 */
-  private updateStreak(dt: number, player: Player): void {
+  /** 連擊數只在內部計（連段小格用），不跳字；斷了就歸零 */
+  private updateStreak(dt: number): void {
     if (this.streakT <= 0) return;
     this.streakT -= dt;
-    const t = this.streakText;
-    if (t) {
-      t.setPosition(player.footX, player.footY - 72);
-      if (this.streakT < 0.35) t.setAlpha(Math.max(0, this.streakT / 0.35));
-    }
-    if (this.streakT <= 0) {
-      this.streak = 0;
-      t?.setVisible(false);
-    }
-  }
-
-  private showStreak(player: Player, big: boolean): void {
-    if (this.streak < 2) return;
-    if (!this.streakText) {
-      this.streakText = pixelText(this.scene, 0, 0, '', 9, '#ffe082').setOrigin(0.5).setDepth(DEPTH_FX + 5).setStroke('#000000', 3);
-    }
-    const t = this.streakText;
-    const color = this.streak >= 12 ? '#ff7043' : this.streak >= 6 ? '#ffca28' : '#ffe082';
-    // setColor 和 setText 各會重畫一次文字貼圖：顏色沒變就不要設
-    if (t.style.color !== color) t.setColor(color);
-    t.setText(`${this.streak} 連擊`).setVisible(true).setAlpha(1).setPosition(player.footX, player.footY - 72);
-    this.scene.tweens.killTweensOf(t);
-    t.setScale(big ? 1.6 : 1.3);
-    this.scene.tweens.add({ targets: t, scale: 1, duration: 140, ease: 'Back.easeOut' });
+    if (this.streakT <= 0) this.streak = 0;
   }
 
   /** 砸地：落點一圈震波（扁橢圓往外擴、淡掉）＋ 一圈揚塵（只在地上，不晃鏡頭） */
