@@ -16,10 +16,11 @@ import {
   type Loot,
   type LootTier,
   type Outcome,
+  type SpotDef,
   type SupplyId,
   type ZoneDef,
 } from '../data/explore';
-import { AMMO, getWeapon, weaponsFoundIn, type AmmoType } from '../data/weapons';
+import { AMMO, getWeapon, type AmmoType } from '../data/weapons';
 import type { Chapter } from '../data/story';
 import { GameState } from '../state/GameState';
 import { Rng, randomSeed } from '../utils/rng';
@@ -47,8 +48,12 @@ export class Expedition {
   static current: Expedition | null = null;
 
   readonly rng: Rng;
-  /** 目前在第幾站（0 起算）；等於 zone.nodes 代表走完 */
+  /** 目前在第幾站（0 起算）；等於 stops.length 代表走完 */
   index = 0;
+  /** 這一趟依序要走的搜刮點：先走還沒搜過的，最後一站是這一區的大獎 */
+  readonly stops: SpotDef[];
+  /** 這一趟已經結算過的搜刮點（平安回家才記成搜過） */
+  readonly visited: string[] = [];
   noise = 0;
   hp = playerExploreHp();
   readonly crewHp = new Map<string, number>();
@@ -80,6 +85,7 @@ export class Expedition {
     this.lootMul = (this.intel?.lootMul ?? 1) * Math.max(0.8, 1 + carry);
     for (const m of squad) this.crewHp.set(m.id, crewStats(m).maxHp);
     if (GameState.isStoryZone(zone.id)) this.chapter = GameState.chapter;
+    this.stops = planStops(zone, GameState.exploredSpots(zone.id), this.rng);
   }
 
   /** 出發：扣時段、記錄今天去過 */
@@ -93,11 +99,32 @@ export class Expedition {
   }
 
   get finished(): boolean {
-    return this.index >= this.zone.nodes;
+    return this.index >= this.stops.length;
   }
 
   get isFinale(): boolean {
-    return this.index === this.zone.nodes - 1;
+    return this.index === this.stops.length - 1;
+  }
+
+  /** 現在這一站的搜刮點 */
+  get spot(): SpotDef | undefined {
+    return this.stops[this.index];
+  }
+
+  /** 這一站結束：搜刮點上的特殊物品一定拿到（已經有的武器略過）。回傳拿到的東西 */
+  private claimSpot(): Loot {
+    const sp = this.spot;
+    if (!sp || this.visited.includes(sp.id)) return {};
+    this.visited.push(sp.id);
+    if (!sp.special) return {};
+    const got: Loot = { ...sp.special };
+    if (got.weapons) {
+      got.weapons = got.weapons.filter((id) => !GameState.owns(id) && !this.bag.weapons?.includes(id));
+      if (got.weapons.length === 0) delete got.weapons;
+    }
+    // 早就搜過的點不再給一次性的東西（同一趟補位重複走到時）
+    if (GameState.exploredSpots(this.zone.id).includes(sp.id)) return {};
+    return got;
   }
 
   get aliveSquad(): CrewMember[] {
@@ -165,6 +192,7 @@ export class Expedition {
   apply(o: Outcome): Resolution {
     const res: Resolution = { text: o.text, gained: {}, hurt: 0, crewHurt: [], noise: 0 };
     if (o.scrapCost) GameState.data.scrap -= o.scrapCost;
+    mergeLoot(res.gained, this.claimSpot());
     if (o.loot) mergeLoot(res.gained, this.rollLoot(o.loot));
     if (o.bonus) mergeLoot(res.gained, o.bonus);
     if (o.survivor) mergeLoot(res.gained, { survivors: [this.rollSurvivor()] });
@@ -211,7 +239,7 @@ export class Expedition {
     const loot: Loot = {};
     loot.scrap = Math.round(r.int(z.loot.scrap[0], z.loot.scrap[1]) * t.scrapMul * mul);
     const ammoTypes = Object.keys(z.loot.ammo) as AmmoType[];
-    // 好運姐的好狗運：多抽一次、武器掉落率加倍
+    // 好運姐的好狗運：彈藥多抽一次、用品機率提高
     const lucky = GameState.data.hero === 'lucky';
     for (let i = 0; i < t.ammoRolls + (lucky ? 1 : 0); i++) {
       const type = r.weighted(ammoTypes, (a) => z.loot.ammo[a] ?? 0);
@@ -225,10 +253,7 @@ export class Expedition {
       const s = r.weighted(ids, (id) => z.loot.supplies[id] ?? 0);
       if (s) loot.supplies = { [s]: 1 };
     }
-    // 武器：只會在綁定的地點撿到（見 src/data/weapons.ts 的 found）。
-    // 大獎第一次一定有這一區還沒撿到的武器；中途的戰利品偶爾也會先找到
-    const pool = weaponsFoundIn(z.id).filter((w) => !GameState.owns(w.id) && !this.bag.weapons?.includes(w.id));
-    if (pool.length && (tier === 'big' || r.chance(t.weaponChance * mul * (lucky ? 2 : 1)))) loot.weapons = [pool[0].id];
+    // 武器不再隨機掉：綁在搜刮點上（claimSpot）
     return loot;
   }
 
@@ -247,6 +272,7 @@ export class Expedition {
    */
   bank(): ReturnType<typeof GameState.addLoot> & { chapter?: Chapter } {
     const res = GameState.addLoot(this.bag);
+    GameState.markExplored(this.zone.id, this.visited);
     const chapter = this.storyCleared ? GameState.completeChapter() : undefined;
     this.markInjuries();
     GameState.save();
@@ -273,6 +299,23 @@ export class Expedition {
   }
 }
 
+/**
+ * 排這一趟的路線：還沒搜過的點優先（順序隨機），不夠再用搜過的點補；
+ * 有標 finale 的點固定放最後一站（主線劇情也在這裡）。
+ */
+export function planStops(zone: ZoneDef, explored: string[], rng: Rng): SpotDef[] {
+  const finale = zone.spots.find((s) => s.finale);
+  const rest = zone.spots.filter((s) => s !== finale);
+  const fresh = rng.shuffle(rest.filter((s) => !explored.includes(s.id)));
+  const old = rng.shuffle(rest.filter((s) => explored.includes(s.id)));
+  const want = zone.nodes - (finale ? 1 : 0);
+  const pool = [...fresh, ...old];
+  const out: SpotDef[] = [];
+  for (let i = 0; i < want && pool.length; i++) out.push(pool[i % pool.length]);
+  if (finale) out.push(finale);
+  return out;
+}
+
 export function mergeLoot(into: Loot, add: Loot): Loot {
   if (add.scrap) into.scrap = (into.scrap ?? 0) + add.scrap;
   for (const [k, n] of Object.entries(add.ammo ?? {})) {
@@ -286,6 +329,10 @@ export function mergeLoot(into: Loot, add: Loot): Loot {
   if (add.weapons?.length) into.weapons = [...(into.weapons ?? []), ...add.weapons];
   if (add.survivors?.length) into.survivors = [...(into.survivors ?? []), ...add.survivors];
   if (add.named?.length) into.named = [...(into.named ?? []), ...add.named];
+  for (const [k, n] of Object.entries(add.capUp ?? {})) {
+    into.capUp ??= {};
+    into.capUp[k as SupplyId] = (into.capUp[k as SupplyId] ?? 0) + (n ?? 0);
+  }
   return into;
 }
 
@@ -295,6 +342,7 @@ export function describeLoot(l: Loot): string[] {
   if (l.scrap) out.push(`廢料 +${l.scrap}`);
   for (const [k, n] of Object.entries(l.ammo ?? {})) if (n) out.push(`${AMMO[k as AmmoType].name} +${n}`);
   for (const [k, n] of Object.entries(l.supplies ?? {})) if (n) out.push(`${supplyName(k as SupplyId)} +${n}`);
+  for (const [k, n] of Object.entries(l.capUp ?? {})) if (n) out.push(`${supplyName(k as SupplyId)}上限 +${n}`);
   for (const id of l.weapons ?? []) out.push(`武器：${getWeapon(id)?.name ?? id}`);
   for (const n of l.named ?? []) out.push(`${n.name}（${COMPANION_ROLES[n.role].title}）`);
   for (const r of l.survivors ?? []) out.push(`倖存者（${COMPANION_ROLES[r].title}）`);
@@ -307,6 +355,7 @@ export function lootEntries(l: Loot): { icon: IconId; text: string }[] {
   if (l.scrap) out.push({ icon: 'scrap', text: `廢料 +${l.scrap}` });
   for (const [k, n] of Object.entries(l.ammo ?? {})) if (n) out.push({ icon: 'ammo', text: `${AMMO[k as AmmoType].name} +${n}` });
   for (const [k, n] of Object.entries(l.supplies ?? {})) if (n) out.push({ icon: k as SupplyId, text: `${supplyName(k as SupplyId)} +${n}` });
+  for (const [k, n] of Object.entries(l.capUp ?? {})) if (n) out.push({ icon: k as SupplyId, text: `${supplyName(k as SupplyId)}上限 +${n}` });
   for (const id of l.weapons ?? []) out.push({ icon: getWeapon(id)?.kind === 'melee' ? 'melee' : 'gun', text: `武器：${getWeapon(id)?.name ?? id}` });
   for (const n of l.named ?? []) out.push({ icon: 'survivor', text: `${n.name}（${COMPANION_ROLES[n.role].title}）` });
   for (const r of l.survivors ?? []) out.push({ icon: 'survivor', text: `倖存者（${COMPANION_ROLES[r].title}）` });

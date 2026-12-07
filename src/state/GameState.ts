@@ -2,7 +2,7 @@ import { MAX_DEPLOYED, crewReady, deployedCrew, makeCrewMember, upgradeCrewMembe
 import { randomSeed } from '../utils/rng';
 import { BACKGROUND_BY_ID, canWield } from '../data/crewBody';
 import { BARRICADE_LEVELS, BUILDINGS, ECONOMY, type BuildingKind } from '../data/buildings';
-import { DAY_HOURS, getNode } from '../data/route';
+import { DAY_HOURS, ROUTE_NODES, getNode, stageOpen } from '../data/route';
 import { EXPLORE_TIME, SUPPLIES, SUPPLY_PRICE, ZONES, INTEL, type IntelKind, type Loot, type SupplyId } from '../data/explore';
 import { CHAPTERS, chaptersFor, startZones, type Chapter } from '../data/story';
 import { getHero, type HeroId } from '../data/heroes';
@@ -49,6 +49,12 @@ export interface GameStateData {
   tutorialDone?: boolean;
   /** 路線圖：現在在哪、今天還剩幾小時、最後經過的據點（見 src/data/route.ts）；序章之前的舊存檔沒有 */
   route?: RouteState;
+  /** 每一區搜過的搜刮點 id（探索度；見 src/data/explore.ts 的 spots） */
+  explored: Record<string, string[]>;
+  /** 用品上限的永久加成（藥局、證物室、孤島小店倉庫） */
+  supplyCap: Partial<Record<SupplyId, number>>;
+  /** 已經看過開場標題卡的路線段（STAGES 的索引） */
+  stagesSeen: number[];
 }
 
 export interface RouteState {
@@ -117,7 +123,7 @@ export interface SavedBuilding {
 }
 
 const SAVE_KEY = 'llo-save';
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 
 function fresh(hero: HeroId = 'soldier'): GameStateData {
   const story = freshStory(hero);
@@ -140,13 +146,22 @@ function fresh(hero: HeroId = 'soldier'): GameStateData {
     supplies,
     dayTime: EXPLORE_TIME.slotsPerDay,
     exploredToday: [],
-    intel: rollIntel(1, story.zones),
+    intel: rollIntel(1, openZones(story, hero)),
     story,
+    explored: {},
+    supplyCap: {},
+    stagesSeen: [],
   };
 }
 
 function freshSupplies(): Record<SupplyId, number> {
   return Object.fromEntries(Object.values(SUPPLIES).map((s) => [s.id, s.start])) as Record<SupplyId, number>;
+}
+
+/** 路線上已經開放的段落裡，所有能搜刮的區域 */
+function openZones(story: StoryProgress, hero: HeroId): string[] {
+  const done = story.chapter >= chaptersFor(hero).length;
+  return ROUTE_NODES.filter((n) => stageOpen(n.stage, story.chapter, hero, done)).map((n) => n.zone);
 }
 
 /** 每天隨機挑一個已解鎖的區域發生特殊狀況 */
@@ -195,8 +210,41 @@ class GameStateStore {
     return this.chapterReady() && this.chapter!.zone === zoneId;
   }
 
+  /** 路線的第 stage 段開放了沒 */
+  stageOpen(stage: number): boolean {
+    const st = this.data.story;
+    return stageOpen(stage, st.chapter, this.data.hero, st.chapter >= this.chapters.length);
+  }
+
   zoneOpen(zoneId: string): boolean {
-    return this.data.story.zones.includes(zoneId);
+    const n = ROUTE_NODES.find((r) => r.zone === zoneId);
+    return !!n && this.stageOpen(n.stage);
+  }
+
+  // ── 探索度 ──
+
+  /** 這一區已經搜過的搜刮點 */
+  exploredSpots(zoneId: string): string[] {
+    return this.data.explored[zoneId] ?? [];
+  }
+
+  /** 探索度 0～1 */
+  exploreProgress(zoneId: string): number {
+    const z = ZONES.find((x) => x.id === zoneId);
+    if (!z || z.spots.length === 0) return 0;
+    const done = this.exploredSpots(zoneId).filter((id) => z.spots.some((s) => s.id === id)).length;
+    return done / z.spots.length;
+  }
+
+  /** 平安回到據點：這趟走過的搜刮點記成搜過 */
+  markExplored(zoneId: string, spotIds: string[]): void {
+    const list = (this.data.explored[zoneId] ??= []);
+    for (const id of spotIds) if (!list.includes(id)) list.push(id);
+  }
+
+  /** 用品上限（含永久加成） */
+  supplyMax(id: SupplyId): number {
+    return SUPPLIES[id].max + (this.data.supplyCap[id] ?? 0);
   }
 
   /** 完成目前這一章：開放區域。回傳完成的章節 */
@@ -247,7 +295,7 @@ class GameStateStore {
     d.dayTime = EXPLORE_TIME.slotsPerDay;
     if (d.route) d.route.hours = DAY_HOURS;
     d.exploredToday = [];
-    d.intel = rollIntel(d.day, d.story.zones);
+    d.intel = rollIntel(d.day, openZones(d.story, d.hero));
     for (const c of d.crew) if (c.injuredDays) c.injuredDays = Math.max(0, c.injuredDays - 1);
     this.normalizeDeploy();
   }
@@ -330,9 +378,10 @@ class GameStateStore {
       // 囤滿的彈藥依盒價換成廢料
       overflowScrap += Math.floor(((n - got) / AMMO[t].box) * AMMO[t].price);
     }
+    for (const [s, n] of Object.entries(loot.capUp ?? {}) as [SupplyId, number][]) d.supplyCap[s] = (d.supplyCap[s] ?? 0) + n;
     for (const [s, n] of Object.entries(loot.supplies ?? {}) as [SupplyId, number][]) {
-      if (!SUPPLIES[s]) continue; // 已移除的用品（舊存檔背包裡的手榴彈）
-      const got = Math.min(SUPPLIES[s].max - d.supplies[s], n);
+      if (!SUPPLIES[s]) continue;
+      const got = Math.min(this.supplyMax(s) - d.supplies[s], n);
       d.supplies[s] += got;
       overflowScrap += (n - got) * 8;
     }
@@ -382,7 +431,7 @@ class GameStateStore {
   buySupply(id: SupplyId): boolean {
     const def = SUPPLIES[id];
     const price = SUPPLY_PRICE[id];
-    if (!def || this.data.supplies[id] >= def.max || this.data.scrap < price) return false;
+    if (!def || this.data.supplies[id] >= this.supplyMax(id) || this.data.scrap < price) return false;
     this.data.scrap -= price;
     this.data.supplies[id]++;
     return true;
@@ -486,6 +535,9 @@ class GameStateStore {
       for (const k of Object.keys(parsed.supplies)) if (!(k in SUPPLIES)) delete (parsed.supplies as Record<string, number>)[k];
       parsed.dayTime ??= EXPLORE_TIME.slotsPerDay;
       parsed.exploredToday ??= [];
+      parsed.explored ??= {};
+      parsed.supplyCap ??= {};
+      parsed.stagesSeen ??= [];
       this.data = parsed;
       this.normalizeDeploy();
       return true;

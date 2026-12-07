@@ -63,9 +63,7 @@ export type WeaponClass = 'pistol' | 'revolver' | 'smg' | 'rifle' | 'shotgun' | 
 
 /** 武器在哪裡撿得到（探索區域 id 見 src/data/explore.ts 的 ZONES） */
 export interface WeaponSource {
-  /** 探索這一區的大獎第一次一定會找到（中途的戰利品也有機會）；沒寫 = 不會在探索中撿到 */
-  zone?: string;
-  /** 陳列架上空位的提示（「警察局的軍械室」） */
+  /** 陳列架上空位的提示（「警察局的軍械室」）。探索中撿得到的武器綁在搜刮點上（src/data/explore.ts 的 spots） */
   where: string;
 }
 
@@ -366,7 +364,7 @@ export const FIREARMS: FirearmDef[] = [
     rumbleMs: 30,
     moveMul: 1,
     swapTime: 0.3,
-    found: { zone: 'homes', where: '住宅區某戶的床頭櫃' },
+    found: { where: '住宅區某戶臥室的床頭櫃' },
     sound: 'shot_python',
   },
   {
@@ -405,7 +403,7 @@ export const FIREARMS: FirearmDef[] = [
     trauma: 0.04,
     moveMul: 0.98,
     swapTime: 0.35,
-    found: { zone: 'hospital', where: '市立醫院的保全室' },
+    found: { where: '市立醫院的保全室' },
     sound: 'shot_mp5',
   },
   {
@@ -493,7 +491,7 @@ export const FIREARMS: FirearmDef[] = [
     rumbleMs: 15,
     moveMul: 0.92,
     swapTime: 0.5,
-    found: { zone: 'nightmarket', where: '夜市彩券行後面的賭場' },
+    found: { where: '夜市的地下賭場' },
     sound: 'shot_ak47',
   },
   {
@@ -534,7 +532,7 @@ export const FIREARMS: FirearmDef[] = [
     rumbleMs: 10,
     moveMul: 0.94,
     swapTime: 0.45,
-    found: { zone: 'police', where: '警察局的軍械室' },
+    found: { where: '警察局的軍械室' },
     sound: 'shot_m4a1',
   },
   {
@@ -581,7 +579,7 @@ export const FIREARMS: FirearmDef[] = [
     rumbleMs: 35,
     moveMul: 0.94,
     swapTime: 0.45,
-    found: { zone: 'police', where: '警察局的軍械室' },
+    found: { where: '警察局的軍械室' },
     sound: 'shot_m1014',
   },
   {
@@ -623,7 +621,7 @@ export const FIREARMS: FirearmDef[] = [
     rumbleMs: 12,
     moveMul: 0.75,
     swapTime: 0.9,
-    found: { zone: 'checkpoint', where: '軍方檢查站的機槍堡' },
+    found: { where: '軍方檢查站的機槍堡' },
     sound: 'shot_m249',
   },
   {
@@ -668,7 +666,7 @@ export const FIREARMS: FirearmDef[] = [
     moveMul: 0.82,
     swapTime: 0.9,
     scope: { spread: 0.05, moveMul: 0.45 },
-    found: { zone: 'checkpoint', where: '軍方檢查站的狙擊塔' },
+    found: { where: '軍方檢查站的狙擊塔' },
     sound: 'shot_barrett',
   },
   {
@@ -712,7 +710,7 @@ export const FIREARMS: FirearmDef[] = [
     swapTime: 0.4,
     silent: true,
     recoverable: true,
-    found: { zone: 'market', where: '社區超市的運動用品區' },
+    found: { where: '社區超市的運動用品區' },
     sound: 'shot_crossbow',
   },
 ];
@@ -755,7 +753,7 @@ export const MELEE: MeleeDef[] = [
     hitStop: 25,
     trauma: 0.05,
     lunge: 40,
-    found: { zone: 'school', where: '市立高中的教官室' },
+    found: { where: '市立高中的教官室' },
     trailColor: 0xdfe6ee,
     swing: 'light',
   },
@@ -795,7 +793,7 @@ export const MELEE: MeleeDef[] = [
     hitStop: 35,
     trauma: 0.08,
     lunge: 50,
-    found: { zone: 'downtown', where: '鬧區的五金行' },
+    found: { where: '鬧區的五金行' },
     trailColor: 0xc9d3dc,
     swing: 'light',
   },
@@ -833,7 +831,7 @@ export const MELEE: MeleeDef[] = [
     ],
     // 衝刺攻擊：幾乎不用起手，帶著衝勁往前滑一大段，判定長、把前方一排撞飛
     dashStep: { name: '衝刺打', windup: 0.05, active: 0.16, recovery: 0.4, reach: 38, arc: 110, damageMul: 1.3, knockback: 44, stagger: 0.9, hitStop: 105, trauma: 0.28, lunge: 90, launch: true },
-    found: { zone: 'school', where: '市立高中的器材室' },
+    found: { where: '市立高中的器材室' },
     trailColor: 0xb8c4cf,
     swing: 'heavy',
   },
@@ -871,7 +869,7 @@ export const MELEE: MeleeDef[] = [
     hitStop: 70,
     trauma: 0.2,
     lunge: 45,
-    found: { zone: 'gas', where: '加油站牆上的消防箱' },
+    found: { where: '光明國小走廊的消防箱' },
     trailColor: 0xff8a65,
     swing: 'heavy',
   },
@@ -916,7 +914,7 @@ export const MELEE: MeleeDef[] = [
     hitStop: 40,
     trauma: 0.06,
     lunge: 40,
-    found: { zone: 'nightmarket', where: '夜市角頭的神明廳' },
+    found: { where: '夜市角頭的神明廳' },
     trailColor: 0xe8eef5,
     swing: 'light',
   },
@@ -1000,11 +998,6 @@ export function companionGunFor(id: string): CompanionGunDef {
     headChance: d.cls === 'sniper' ? 0.45 : d.cls === 'shotgun' ? 0.05 : 0.18,
     knockback: d.knockback * Math.min(3, d.pellets),
   };
-}
-
-/** 在這一區撿得到的武器（依名單順序） */
-export function weaponsFoundIn(zone: string): WeaponDef[] {
-  return [...FIREARMS, ...MELEE].filter((w) => w.found.zone === zone);
 }
 
 /** 撿到已經有的武器：拆成廢料 */

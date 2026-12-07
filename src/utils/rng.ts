@@ -35,6 +35,16 @@ export class Rng {
     return list[Math.floor(this.next() * list.length)];
   }
 
+  /** 打亂順序（回傳新陣列） */
+  shuffle<T>(list: readonly T[]): T[] {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(this.next() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
   /** 依權重挑一個；權重 ≤ 0 的不會被挑到。全部是 0 時回傳 undefined */
   weighted<T>(list: readonly T[], weight: (item: T) => number): T | undefined {
     let total = 0;
