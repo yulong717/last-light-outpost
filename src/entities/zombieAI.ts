@@ -116,7 +116,10 @@ export function update(self: Zombie, dt: number, ctx: ZombieContext): void {
     if (charging && (self.footX - minX) * side <= 0) {
       self.charged = true;
       hitBlock(self.damageNow * CHARGE.impactMul, self.footY);
-      Fx.of(self.scene)?.popText(self.footX - side * 10, self.footY - 50, '衝撞！', '#ff9a4a');
+      // 屍熊撞上路障：木屑、揚塵、鏡頭重重一晃，不跳字
+      Fx.of(self.scene)?.woodChips(self.footX - side * 10, self.footY - 24, self.footY, 8);
+      Fx.of(self.scene)?.dust(self.footX - side * 10, self.footY, 8);
+      self.scene.cameras.main.shake(160, 0.005);
       GameEvents.of(self.scene).emit('enemy:attack', { enemyId: self.def.id, x: self.footX, y: self.footY });
     }
     self.footY += Phaser.Math.Clamp(self.laneY - self.footY, -speed * 0.5 * dt, speed * 0.5 * dt);
@@ -299,7 +302,6 @@ export function startDash(self: Zombie, minX: number): void {
 export function impact(self: Zombie): void {
   GameEvents.of(self.scene).emit('enemy:attack', { enemyId: self.def.id, x: self.footX, y: self.footY });
   Fx.of(self.scene)?.dust(self.footX + self.dashDir * 8, self.footY, 8);
-  Fx.of(self.scene)?.popText(self.footX, self.footY - 54 * self.s, '撞！', '#ff7a5a');
   self.scene.cameras.main.shake(120, 0.004);
   if (self.scene.anims.exists(self.attackKey)) self.play(self.attackKey);
 }
@@ -313,7 +315,11 @@ export function cancelDash(self: Zombie): void {
   self.dashLine?.clear();
   restoreTint(self);
   if (self.anims.isPlaying) self.anims.timeScale = Phaser.Math.Clamp(self.def.speed / 18, 0.6, 2);
-  if (wasWindup && !self.dead) Fx.of(self.scene)?.popText(self.footX, self.footY - 58 * self.s, '打斷！', '#ffd84a');
+  // 蓄力被打斷：身體被打得一晃、腳下一蹬揚塵，不跳字
+  if (wasWindup && !self.dead) {
+    self.hitShake(180, 3);
+    Fx.of(self.scene)?.dust(self.footX, self.footY, 4);
+  }
 }
 
 /** 地上的衝刺路線：從腳底指向目標，長度＝衝刺能跑的距離；k 是蓄力進度 0..1 */

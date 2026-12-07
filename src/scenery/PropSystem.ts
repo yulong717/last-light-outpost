@@ -342,7 +342,6 @@ export class PropSystem {
     }
     if (kills) {
       this.host.onKill(kills);
-      if (kills >= 2) fx?.popText(x, y - 50, `連環爆 ×${kills}`, '#ffb74d');
     }
     const p = this.host.player;
     const pd = inR(p.footX, p.footY);

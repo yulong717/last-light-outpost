@@ -481,7 +481,7 @@ export class Companion {
     // 閃避：體格（瘦小難打中）＋身手矯健
     if (Math.random() < this.stats.dodge) {
       this.hurtCooldown = 0.35;
-      fx?.popText(this.footX, this.footY - 60, '閃開！', '#b3e5fc');
+      fx?.footDust(this.footX, this.footY, Math.random() < 0.5 ? -1 : 1);
       return false;
     }
     this.hp = Math.max(0, this.hp - amount);
@@ -491,7 +491,7 @@ export class Companion {
       this.secondWindUsed = true;
       this.hp = 1;
       this.hurtCooldown = 1.2;
-      fx?.popText(this.footX, this.footY - 66, '命硬！', '#ffcc80');
+      fx?.blood(this.footX, this.footY - 30, Math.random() < 0.5 ? -1 : 1, this.footY, 6, 1);
     }
     GameEvents.of(this.scene).emit('ally:hurt', {
       name: this.member.name,

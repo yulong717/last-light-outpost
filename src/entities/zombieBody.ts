@@ -236,7 +236,10 @@ export function mitigate(self: Zombie, amount: number, info: HitInfo): number {
       const broke = piece.hp <= 0;
       if (broke) {
         self.vest = null;
-        fx?.popText(self.footX, self.footY - 44 * self.s, '破甲', '#c8d8ff');
+        // 破甲：一大把火花＋身體被震一下，聲音在 enemy:armor 那邊加重
+        fx?.sparks(self.footX, self.footY - 30 * self.s, info.dirX ?? 1, self.footY, 12);
+        fx?.dust(self.footX, self.footY, 3);
+        self.hitShake(140, 3);
       }
       if (a > 0) {
         fx?.sparks(self.footX, self.footY - 30 * self.s, info.dirX ?? 1, self.footY, 3);
@@ -286,7 +289,6 @@ export function takeDamage(self: Zombie, amount: number, knockback: number, info
     const human = self.spec.body === 'human';
     const explode = human && (!!info.headshot || (!!info.heavy && Math.random() < GORE.heavyHeadBurst));
     const parts = explode ? goreParts(self.scene, self.baseKey) : null;
-    if (explode && !info.headshot) fx?.popText(self.footX, self.footY - 60 * self.s, '爆頭', '#ffd24a');
     GameEvents.of(self.scene).emit('enemy:death', { enemyId: self.def.id, x: self.footX, y: self.footY, headshot: !!info.headshot, explode });
     // 倒下時頭飾一定掉
     knockOffHat(self, dir, info.headshot ? 1.3 : 0.7);
@@ -370,7 +372,9 @@ export function takeDamage(self: Zombie, amount: number, knockback: number, info
   // 囚犯：血量過半暴走
   if (self.spec.profession.ability === 'enrage' && !self.enraged && self.hp < self.maxHp * ENRAGE.below) {
     self.enraged = true;
-    fx?.popText(self.footX, self.footY - 56 * self.s, '暴走', '#ff6a5a');
+    // 暴走不跳字：渾身一抖、噴口血霧，顏色變紅（restoreTint）＋低吼
+    self.hitShake(260, 2);
+    fx?.mist(self.footX, self.footY - 40 * self.s, -(info.dirX ?? 1), 0.4, 0.9);
     GameEvents.of(self.scene).emit('enemy:enrage', { enemyId: self.def.id, x: self.footX, y: self.footY });
     if (self.anims.isPlaying) self.anims.timeScale *= ENRAGE.speedMul;
   }

@@ -284,7 +284,7 @@ export function updateFollowers(self: ExploreFieldScene, dt: number): void {
 export function hurtFollower(self: ExploreFieldScene, f: Follower, d: number): void {
   // 閃避：瘦小、身手矯健的人比較難被打中
   if (self.rng.chance(crewStats(f.m).dodge)) {
-    self.fx.popText(f.x, f.y - 60, '閃開！', '#b3e5fc');
+    self.fx.footDust(f.x, f.y, Math.random() < 0.5 ? -1 : 1);
     return;
   }
   const hp = Math.max(0, (self.exp.crewHp.get(f.m.id) ?? 0) - d);

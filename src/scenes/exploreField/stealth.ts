@@ -165,7 +165,7 @@ export function takedown(self: ExploreFieldScene, s: Sleeper): void {
   // 安靜的一刀：不會吵醒其他霧屍
   if (z.takeDamage(99999, 0, { dirX: self.player.facing, type: 'slash' })) self.kills++;
   self.fx.blood(z.footX, z.footY - 30, self.player.facing, z.footY, 8, 0.6);
-  self.fx.popText(z.footX, z.footY - 60, '暗殺', '#c8e6c9');
+  self.fx.mist(z.footX, z.footY - 30, self.player.facing, 0.35, 0.8);
   self.camFeel.addTrauma(0.1);
 }
 

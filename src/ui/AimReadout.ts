@@ -93,11 +93,9 @@ export class AimReadout {
       }
     }
 
-    // 頭上的字：被抓住最優先，其次連擊數
+    // 頭上的字只留被抓住的警告；連擊數不跳字（打擊感交給卡肉、受擊反應與音效）
     if (s.grabbed) {
       this.head.setText(s.grabbed > 1 ? `被${s.grabbed}隻纏住！` : '被抓住！').setColor('#ff6b6b').setAlpha(1);
-    } else if (s.meleeStance && c.streak > 1 && this.chainA > 0.02) {
-      this.head.setText(`連擊 ${c.streak}`).setColor('#f2c14e').setAlpha(this.chainA);
     } else this.head.setAlpha(0);
     this.head.setPosition(hx, hy - (this.nameT > 0 && (s.meleeStance || !s.gun) ? 22 : 4));
   }
