@@ -64,7 +64,8 @@ interface LivePanel {
   maskG: Phaser.GameObjects.Graphics;
   fxG: Phaser.GameObjects.Graphics;
   dim: Phaser.GameObjects.Rectangle;
-  cm?: Phaser.FX.ColorMatrix;
+  /** 退到背景時的褪色：插圖上蓋一層灰（不用 preFX：preFX 的緩衝區會把超出畫面的插圖裁掉，格子邊緣變黑） */
+  wash: Phaser.GameObjects.Rectangle;
   view: View;
   cam: { z: number; x: number; y: number };
   camTween?: Phaser.Tweens.Tween;
@@ -287,12 +288,8 @@ export class ComicSequencer {
     const mask = maskG.createGeometryMask();
     img.setMask(mask);
     fxG.setMask(mask);
-    let cm: Phaser.FX.ColorMatrix | undefined;
-    try {
-      cm = img.preFX?.addColorMatrix();
-    } catch {
-      cm = undefined;
-    }
+    const wash = s.add.rectangle(0, 0, w, h, 0x6e7078, 0);
+    c.add(wash);
     const from = b.cam?.from ?? {};
     const p: LivePanel = {
       id: b.id,
@@ -307,7 +304,7 @@ export class ComicSequencer {
       maskG,
       fxG,
       dim,
-      cm,
+      wash,
       view: { x: c.x, y: c.y, sx: 1, sy: 1, alpha: 1, angle: b.tilt ?? 0 },
       cam: { z: from.zoom ?? 1, x: from.x ?? 0.5, y: from.y ?? 0.5 },
       reveal: { x0: 0, x1: 1, y0: 0, y1: 1 },
@@ -431,7 +428,7 @@ export class ComicSequencer {
     const cold = this.scene.add.rectangle(0, 0, p.w, p.h, 0x203048, 0.18);
     p.c.addAt(cold, p.c.getIndex(p.fxG) + 1);
     p.c.addAt(ht, p.c.getIndex(p.fxG) + 1);
-    p.cm?.saturate(-0.5);
+    p.wash.setAlpha(0.18);
     p.view.sx = p.view.sy = 1.04;
     this.scene.tweens.add({ targets: p.view, sx: 1, sy: 1, duration: 260, ease: 'Back.easeOut' });
     this.scene.cameras.main.shake(140, 0.006);
@@ -641,10 +638,7 @@ export class ComicSequencer {
     if (Math.abs(p.appliedDim - p.dimLevel) > 0.005) {
       p.appliedDim = p.dimLevel;
       p.dim.setAlpha(p.dimLevel * 0.7);
-      if (p.cm && !p.frozen) {
-        p.cm.reset();
-        p.cm.saturate(-0.85 * p.dimLevel);
-      }
+      if (!p.frozen) p.wash.setAlpha(0.3 * p.dimLevel);
     }
   }
 
