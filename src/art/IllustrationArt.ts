@@ -54,9 +54,20 @@ const MOODS: Record<IllustrationId, Mood> = {
   outpost: { skyTop: 0x0c0c18, skyBottom: 0x40302a, far: 0x1a1820, mid: 0x262230, fog: 0xc0a080, accent: 0xf5d76e },
 };
 
-/** 區域 id → 插圖（沒有專屬圖的區域退回據點） */
+/** 沒有專屬插圖的區域 → 地點最接近的那張（透天厝→住宅區、國小→學校、後巷→市場、工地→市區、孤島小店→加油站） */
+const ZONE_ILLUS: Record<string, IllustrationId> = {
+  house: 'homes',
+  schoolyard: 'school',
+  alley: 'market',
+  tower: 'downtown',
+  islandshop: 'gas',
+};
+
+/** 區域 id → 插圖（沒有專屬圖、也沒有對應的區域退回據點） */
 export function illustrationFor(zone: string | undefined): IllustrationId {
-  return zone && zone in MOODS ? (zone as IllustrationId) : 'outpost';
+  if (!zone) return 'outpost';
+  if (zone in MOODS) return zone as IllustrationId;
+  return ZONE_ILLUS[zone] ?? 'outpost';
 }
 
 export function ensureIllustration(scene: Phaser.Scene, id: IllustrationId): string {

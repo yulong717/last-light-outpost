@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { THEMES } from '../data/scenery';
 import { canvasTexture, mix, OUTLINE, tone, type Painter } from './Painter';
+import { addHiResCanvas, texK } from '../render/HiResPixels';
 
 /**
  * 探索事件的插圖：事件卡最上方的一格「漫畫分鏡」（284×86 邏輯像素），
@@ -56,11 +57,58 @@ export function hasEventArt(id: string): boolean {
   return id in PAINTERS;
 }
 
+/** 沒有自己新插圖的事件 → 借用的新插圖（保險箱借上鎖、斷電的倉庫門借鐵捲門） */
+const ART_ALIAS: Record<string, string> = { safe: 'locked', fusebox: 'door' };
+
+/**
+ * QTE 事件（跑者、野狗…）的事件卡：把漫畫分鏡第 1 格（comic_<事件>_s1，128×78）原尺寸放在中間，
+ * 兩側用同一格放大、模糊、壓暗補滿 284×86，像一格嵌在分鏡裡的漫畫。2 倍素材就在 2 倍像素上排版。
+ */
+function comicCard(scene: Phaser.Scene, eventId: string): string | null {
+  const src = `comic_${eventId}_s1`;
+  if (!scene.textures.exists(src)) return null;
+  const key = `evart_${eventId}_comic`;
+  if (scene.textures.exists(key)) return key;
+  const K = texK(scene, src);
+  const t = scene.textures.get(src);
+  const f = t.get();
+  const img = t.getSourceImage() as CanvasImageSource;
+  const pw = f.cutWidth * K;
+  const ph = f.cutHeight * K;
+  const cw = W * K;
+  const ch = H * K;
+  const cv = document.createElement('canvas');
+  cv.width = cw;
+  cv.height = ch;
+  const ctx = cv.getContext('2d')!;
+  // 底：放大到蓋滿、模糊、壓暗
+  const cover = Math.max(cw / pw, ch / ph);
+  ctx.filter = `blur(${3 * K}px)`;
+  ctx.drawImage(img, f.cutX, f.cutY, pw, ph, (cw - pw * cover) / 2, (ch - ph * cover) / 2, pw * cover, ph * cover);
+  ctx.filter = 'none';
+  ctx.fillStyle = 'rgba(6,8,14,0.62)';
+  ctx.fillRect(0, 0, cw, ch);
+  // 中間：原尺寸分鏡＋黑框
+  ctx.imageSmoothingEnabled = false;
+  const x = Math.round((W - f.cutWidth) / 2) * K;
+  const y = Math.round((H - f.cutHeight) / 2) * K;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(x - K, y - K, pw + 2 * K, ph + 2 * K);
+  ctx.drawImage(img, f.cutX, f.cutY, pw, ph, x, y, pw, ph);
+  addHiResCanvas(scene, key, cv, K, [[0, 0, 0, W, H]]);
+  return key;
+}
+
 export function ensureEventArt(scene: Phaser.Scene, eventId: string, zone: string): string {
   const key = `evart_${eventId}_${zone}`;
   if (scene.textures.exists(key)) return key;
   // 新風格插圖各區域共用一張（src/art/illusAssets.ts）
   if (scene.textures.exists(`evart_${eventId}`)) return `evart_${eventId}`;
+  // 沒有自己的新插圖：借意思最接近的那張，或用這個事件 QTE 漫畫的第 1 格排版，不再退回程式畫的舊占位
+  const alias = ART_ALIAS[eventId];
+  if (alias && scene.textures.exists(`evart_${alias}`)) return `evart_${alias}`;
+  const fromComic = comicCard(scene, eventId);
+  if (fromComic) return fromComic;
   const l = lookFor(zone);
   const draw = PAINTERS[eventId] ?? paintStash;
   canvasTexture(scene, key, W, H, (p) => {

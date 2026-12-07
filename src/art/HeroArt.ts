@@ -5,6 +5,8 @@ import { paintLookTexture, paintedArmColors } from './CrewArt';
 import { Part, type Decorator } from './crewPaint';
 import { stripArms } from './WeaponArt';
 import type { RigColors } from '../entities/WeaponRig';
+import { rotatedWeapon, rotFrame, type GripSheet } from './MeleeGrip';
+import { addHiResCanvas, texK } from '../render/HiResPixels';
 
 /**
  * 三位主角各自的像素形象（不再共用同一張圖染色）。
@@ -171,20 +173,90 @@ export const heroTextureKey = (id: HeroId): string => `hero_${id}`;
 
 /** 畫好三位主角（BootScene 呼叫一次） */
 export function createHeroTextures(scene: Phaser.Scene): void {
-  for (const id of Object.keys(HERO_LOOKS) as HeroId[]) ensureHeroTexture(scene, id);
+  for (const id of Object.keys(HERO_LOOKS) as HeroId[]) ensurePaintedHero(scene, id);
 }
 
-/** 主角的完整圖（含原本的手，選角畫面用）；畫不出來時回傳 null */
-export function ensureHeroTexture(scene: Phaser.Scene, id: HeroId): string | null {
+/** 舊版程式畫的主角圖（隊員底圖＋主角細節）：新風格素材缺的時候才用 */
+function ensurePaintedHero(scene: Phaser.Scene, id: HeroId): string | null {
   const key = heroTextureKey(id);
   const h = HERO_LOOKS[id];
   if (!h) return null;
   return paintLookTexture(scene, key, h.look, { extraHair: h.extraHair, decorate: h.decorate }) ? key : null;
 }
 
+/**
+ * 阿凱的新風格立繪：遊戲內實際用的 128 備戰待機第 1 格＋手上的球棒（和圍困、夜晚畫面同一套圖）。
+ * 選角卡、劇情漫畫的登場格都用這張，舊的棒球衣版本（ensurePaintedHero）只在素材缺的時候退回。
+ * 貼圖保持 64 邏輯格的腳底位置（底邊對齊原影格），球棒超出影格的部分往上、往左右加寬。
+ */
+function ensureAkaiPortrait(scene: Phaser.Scene): string | null {
+  const key = 'hero_student_new';
+  if (scene.textures.exists(key)) return key;
+  const base = 'akai_ready_idle';
+  const data = scene.cache.json.get(`${base}_data`) as GripSheet | undefined;
+  if (!scene.textures.exists(base) || !data?.frames?.length) return null;
+  const K = texK(scene, base);
+  const fw = data.frameWidth;
+  const fh = data.frameHeight;
+  const src = scene.textures.get(base);
+  const f0 = src.get(0);
+  // 先畫在留白的大畫布上，再依實際內容裁掉多餘的上緣與左右
+  const pad = 24;
+  const cw = (fw + pad * 2) * K;
+  const ch = (fh + pad) * K;
+  const tmp = document.createElement('canvas');
+  tmp.width = cw;
+  tmp.height = ch;
+  const ctx = tmp.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src.getSourceImage() as CanvasImageSource, f0.cutX, f0.cutY, fw * K, fh * K, pad * K, pad * K, fw * K, fh * K);
+  const bat = rotatedWeapon(scene, 'bat');
+  const g = data.frames[0];
+  if (bat && g?.hand) {
+    const rt = scene.textures.get(bat.key);
+    const rf = rt.get(rotFrame(g.angle));
+    const rk = texK(scene, bat.key);
+    const cx = (pad + g.hand[0] + 0.5) * K;
+    const cy = (pad + g.hand[1] + 0.5) * K;
+    const d = bat.size * K;
+    ctx.drawImage(rt.getSourceImage() as CanvasImageSource, rf.cutX, rf.cutY, bat.size * rk, bat.size * rk, Math.round(cx - d / 2), Math.round(cy - d / 2), d, d);
+  }
+  // 裁切：上緣到第一個不透明像素、左右對稱留到最寬處（水平置中才和原影格對齊）
+  const px = ctx.getImageData(0, 0, cw, ch).data;
+  let top = ch;
+  let ext = 0;
+  for (let y = 0; y < ch; y++)
+    for (let x = 0; x < cw; x++) {
+      if (px[(y * cw + x) * 4 + 3] === 0) continue;
+      if (y < top) top = y;
+      ext = Math.max(ext, Math.abs(x + 0.5 - cw / 2));
+    }
+  const half = Math.max(fw / 2, Math.ceil(ext / K));
+  const ty = Math.min(pad, Math.floor(top / K));
+  const w = half * 2;
+  const h = fh + pad - ty;
+  const cv = document.createElement('canvas');
+  cv.width = w * K;
+  cv.height = h * K;
+  const out = cv.getContext('2d')!;
+  out.imageSmoothingEnabled = false;
+  out.drawImage(tmp, cw / 2 - half * K, ty * K, w * K, h * K, 0, 0, w * K, h * K);
+  addHiResCanvas(scene, key, cv, K, [[0, 0, 0, w, h]]);
+  return key;
+}
+
+/** 主角的完整圖（含手，選角畫面、劇情登場格用）；畫不出來時回傳 null */
+export function ensureHeroTexture(scene: Phaser.Scene, id: HeroId): string | null {
+  if (id === 'student') {
+    const key = ensureAkaiPortrait(scene);
+    if (key) return key;
+  }
+  return ensurePaintedHero(scene, id);
+}
+
 /** 主角的身體圖（新風格底圖本來就沒手臂；舊圖擦掉手臂），手與武器由 WeaponRig 畫 */
 export function heroBodyTexture(scene: Phaser.Scene, id: HeroId): string | null {
-  const key = ensureHeroTexture(scene, id);
+  const key = ensurePaintedHero(scene, id);
   return key ? stripArms(scene, key) : null;
 }
 
