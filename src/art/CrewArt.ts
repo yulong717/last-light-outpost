@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import type { CrewMember } from '../data/companions';
+import type { CompanionRole, CrewMember } from '../data/companions';
+import { generateCrewProfile } from '../data/crewGen';
 import { CREW_BASE_INDEX } from '../data/crewBases';
 import { cropFrame, paintCrewSheet, type PaintOptions, type PaintedCrew, type Pixels } from './crewPaint';
 import type { CrewLook } from '../data/crewLooks';
@@ -94,6 +95,15 @@ export function ensureCrewTexture(scene: Phaser.Scene, m: CrewMember): string | 
     scene.anims.create({ key: crewShootAnim(m), frames: scene.anims.generateFrameNumbers(key, { frames: [1, 2, 0] }), frameRate: 20 });
   }
   return ok ? key : null;
+}
+
+/**
+ * 路人倖存者（不入隊的平民：探索的保護目標、圍困救援的人質）：用隊員生成器隨機出一個人，畫成新風格隊員貼圖。
+ * 回傳貼圖 key（隊員底圖沒手臂，和隊員同一套圖）；底圖不存在時回傳 null，呼叫端退回染色的主角圖。
+ */
+export function civilianTexture(scene: Phaser.Scene, tag: string, role: CompanionRole = 'medic', seed = (Math.random() * 1e9) >>> 0): string | null {
+  const key = `civ_${tag}_${seed}`;
+  return paintLookTexture(scene, key, generateCrewProfile(role, seed).look) ? key : null;
 }
 
 /** 依外觀畫一張橫排 64×64 精靈圖（隊員、主角共用）；成功回傳 true */
