@@ -563,7 +563,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const unlocked: string[] = [];
     for (const id of ch.openZones) unlocked.push(`新區域：${getZone(id)?.name ?? id}`);
     const guns = (ch.reward.weapons ?? []).map((id) => getWeapon(id)?.name ?? id);
-    if (guns.length) unlocked.push(`陳列架新增：${guns.join('、')}`);
+    if (guns.length) unlocked.push(`陳列牆新增：${guns.join('、')}`);
     const nextCh = GameState.chapter;
     if (nextCh) unlocked.push(`下一章：${nextCh.title}（第 ${nextCh.minDay} 天起）`);
     playComic(this, {

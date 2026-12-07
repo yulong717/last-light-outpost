@@ -5,17 +5,18 @@ import { AudioManager } from '../audio/AudioManager';
 import {
   AMMO,
   FIREARMS,
-  MAX_GUNS,
   MELEE,
   fullReloadTime,
+  getFirearm,
   getWeapon,
+  gunSlot,
   type AmmoType,
   type FirearmDef,
   type MeleeDef,
 } from '../data/weapons';
 import { SUPPLIES, SUPPLY_PRICE, type SupplyId } from '../data/explore';
 import { registerUIRect } from '../input/InputManager';
-import { GameState } from '../state/GameState';
+import { GameState, carriedGuns } from '../state/GameState';
 import { pixelText, wrapCJK } from '../utils/text';
 
 export interface ArmoryData {
@@ -31,15 +32,18 @@ const PW = GAME_WIDTH - 40;
 const PH = GAME_HEIGHT - 40;
 /** 右邊說明欄寬 */
 const DETAIL_W = 196;
-/** 陳列架（洞洞板）的範圍 */
+/** 下方「身上」欄：主武器、副武器、近戰三格 */
+const CARRY_H = 46;
+const CARRY_Y = PY + PH - 8 - CARRY_H;
+/** 陳列牆（洞洞板）的範圍 */
 const RACK_X = PX + 8;
 const RACK_Y = PY + 30;
 const RACK_W = PW - DETAIL_W - 30;
-const RACK_H = PH - 62;
-/** 槍架：兩欄、每格高度；近戰架在槍架下面一排 */
+const RACK_H = CARRY_Y - 4 - RACK_Y;
+/** 長槍兩欄、每格高度；下面一排是手槍與近戰 */
 const GUN_COLS = 2;
 const GUN_SLOT_H = 32;
-const MELEE_SLOT_H = 44;
+const SLOT_NAME = { primary: '主武器', secondary: '副武器' } as const;
 
 const TAG = { pierce: 0x6a3aa0, crowd: 0xa04a2a, control: 0x2a5a9a, power: 0x8a2a2a, speed: 0x2a7a4a, warn: 0x5a4a1a, neutral: 0x3a3f4a, special: 0x8a6a1a } as const;
 
@@ -99,8 +103,10 @@ function control(d: FirearmDef): number {
 
 /**
  * 軍械庫（白天）：
- * - 陳列架：撿到的武器掛在洞洞板上，還沒撿到的只剩黑色剪影，選了會說在哪裡找得到。
- *   在這裡決定今晚帶哪三把槍、哪一把近戰。武器不能買，只能去指定地點撿（見 src/data/weapons.ts 的 found）。
+ * - 陳列牆：每把武器在牆上有固定位置（所見即所得）。撿到的掛在原位；主角帶在身上或隊員拿走的，
+ *   牆上那格就空著（只剩掛鉤和一塊比較乾淨的印子）；還沒撿到的只剩黑色剪影，選了會說在哪裡找得到。
+ *   主角身上只有三格：主武器（長槍）、副武器（手槍）、近戰，畫在下方「身上」欄。
+ *   武器不能買，只能去指定地點撿（見 src/data/weapons.ts 的 found）。
  * - 商店：只賣彈藥和物資。
  * 疊在白天介面上方；Esc 或右上角關閉。
  */
@@ -110,6 +116,8 @@ export class ArmoryScene extends Phaser.Scene {
   private selected = 'm1911';
   private root!: Phaser.GameObjects.Container;
   private rects: (() => void)[] = [];
+  /** 滑過牆上武器時在標題列顯示名稱 */
+  private hoverName?: Phaser.GameObjects.Text;
 
   constructor() {
     super('Armory');
@@ -123,7 +131,7 @@ export class ArmoryScene extends Phaser.Scene {
     this.rects = [];
     this.root = this.add.container(0, 0);
     // 一打開先選身上的第一把槍
-    this.selected = GameState.data.armory.loadout[0] ?? GameState.data.armory.melee;
+    this.selected = carriedGuns(GameState.data.armory)[0] ?? GameState.data.armory.melee;
     this.input.keyboard?.on('keydown-ESC', this.close, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-ESC', this.close, this);
@@ -158,15 +166,17 @@ export class ArmoryScene extends Phaser.Scene {
     this.root.add(uiPanel(this, PX, PY, PW, PH));
 
     this.text(PX + 10, PY + 7, '軍械庫', 11, '#f5d76e');
-    this.text(PX + 70, PY + 9, `廢料 ${st.scrap}　第 ${st.day} 天`, 8, '#e8e8e8');
+    const found = [...FIREARMS, ...MELEE].filter((w) => GameState.owns(w.id)).length;
+    this.text(PX + 70, PY + 9, `廢料 ${st.scrap}　第 ${st.day} 天　收集 ${found}/${FIREARMS.length + MELEE.length}`, 8, '#e8e8e8');
     this.button(PX + PW - 30, PY + 4, 26, 20, '✕', true, () => this.close());
+    this.hoverName = this.text(PX + 372, PY + 9, '', 8, '#ffd180');
 
     const tabs: [Tab, string][] = [
-      ['rack', '陳列架'],
+      ['rack', '陳列牆'],
       ['shop', '商店'],
     ];
     tabs.forEach(([t, label], i) => {
-      this.button(PX + 200 + i * 70, PY + 4, 66, 20, label, true, () => {
+      this.button(PX + 236 + i * 64, PY + 4, 60, 20, label, true, () => {
         this.tab = t;
         this.redraw();
       }, this.tab === t ? 0x5a4a1a : 0x2a2f3a);
@@ -177,11 +187,11 @@ export class ArmoryScene extends Phaser.Scene {
       const w = getWeapon(this.selected) ?? FIREARMS[0];
       if (w.kind === 'firearm') this.gunDetail(w);
       else this.meleeDetail(w);
+      this.drawCarry();
     } else this.drawShop();
-    this.drawLoadout();
   }
 
-  // ── 陳列架 ──────────────────────────────────────────
+  // ── 陳列牆 ──────────────────────────────────────────
 
   private drawRack(): void {
     const g = this.add.graphics();
@@ -195,43 +205,54 @@ export class ArmoryScene extends Phaser.Scene {
     g.fillStyle(0xf5d76e, 0.05).fillRect(RACK_X + 4, RACK_Y + 4, RACK_W - 8, 40);
 
     const inner = RACK_W - 16;
+    const left = RACK_X + 8;
     const slotW = Math.floor((inner - (GUN_COLS - 1) * 6) / GUN_COLS);
-    this.text(RACK_X + 8, RACK_Y + 6, '槍械', 7, '#b0bec5');
-    FIREARMS.forEach((d, i) => {
-      const col = i % GUN_COLS;
-      const row = Math.floor(i / GUN_COLS);
-      const x = RACK_X + 8 + col * (slotW + 6);
-      const y = RACK_Y + 16 + row * (GUN_SLOT_H + 3);
-      const idx = GameState.data.armory.loadout.indexOf(d.id);
-      this.slot(x, y, slotW, GUN_SLOT_H, d.id, d.name, idx >= 0 ? `${idx + 1}` : '');
+    this.text(left, RACK_Y + 6, '長槍（主武器）', 7, '#b0bec5');
+    FIREARMS.filter((d) => gunSlot(d) === 'primary').forEach((d, i) => {
+      const x = left + (i % GUN_COLS) * (slotW + 6);
+      const y = RACK_Y + 16 + Math.floor(i / GUN_COLS) * (GUN_SLOT_H + 1);
+      this.hang(x, y, slotW, GUN_SLOT_H, d.id, d.name, false);
     });
-    const gunRows = Math.ceil(FIREARMS.length / GUN_COLS);
-    const my = RACK_Y + 16 + gunRows * (GUN_SLOT_H + 3) + 6;
-    // 近戰架：橫木一條
-    g.fillStyle(0x4a3524, 1).fillRect(RACK_X + 4, my - 4, RACK_W - 8, 2);
-    this.text(RACK_X + 8, my - 1, '近戰', 7, '#b0bec5');
-    const mw = Math.floor((inner - (MELEE.length - 1) * 4) / MELEE.length);
-    MELEE.forEach((m, i) => {
-      const x = RACK_X + 8 + i * (mw + 4);
-      this.slot(x, my + 9, mw, Math.min(MELEE_SLOT_H, RACK_Y + RACK_H - my - 14), m.id, m.name, GameState.data.armory.melee === m.id ? '近戰' : '');
-    });
+    const primaries = FIREARMS.filter((d) => gunSlot(d) === 'primary').length;
+    const by = RACK_Y + 16 + Math.ceil(primaries / GUN_COLS) * (GUN_SLOT_H + 1) + 4;
+    // 下排的橫木：左邊手槍、右邊近戰（刀刃朝上直掛）
+    g.fillStyle(0x4a3524, 1).fillRect(RACK_X + 4, by - 3, RACK_W - 8, 2);
+    const bh = RACK_Y + RACK_H - 6 - (by + 10);
+    const pistols = FIREARMS.filter((d) => gunSlot(d) === 'secondary');
+    const pw = 46;
+    this.text(left, by + 1, '手槍（副武器）', 7, '#b0bec5');
+    pistols.forEach((d, i) => this.hang(left + i * (pw + 4), by + 10, pw, bh, d.id, d.name, false));
+    const mx = left + pistols.length * (pw + 4) + 8;
+    g.fillStyle(0x4a3524, 1).fillRect(mx - 6, by - 1, 2, RACK_Y + RACK_H - 4 - by);
+    this.text(mx, by + 1, '近戰', 7, '#b0bec5');
+    const mw = Math.floor((left + inner - mx - (MELEE.length - 1) * 4) / MELEE.length);
+    MELEE.forEach((m, i) => this.hang(mx + i * (mw + 4), by + 10, mw, bh, m.id, m.name, true));
   }
 
   /**
-   * 陳列架上的一格：擁有的武器掛在兩根掛鉤上；還沒撿到的只剩黑色剪影和問號。
-   * badge：帶上場的編號（槍）或「近戰」。
+   * 陳列牆上的一格（所見即所得，不寫狀態字）：
+   * - 掛在牆上：兩根掛鉤＋武器＋影子
+   * - 主角帶著或隊員拿走：只剩掛鉤和一塊比較乾淨的印子
+   * - 還沒撿到：黑色剪影和問號
+   * upright：近戰武器刀刃朝上直掛。
    */
-  private slot(x: number, y: number, w: number, h: number, id: string, name: string, badge: string): void {
+  private hang(x: number, y: number, w: number, h: number, id: string, name: string, upright: boolean): void {
     const owned = GameState.owns(id);
+    const away = owned && GameState.weaponHolder(id) !== null;
     const active = id === this.selected;
-    const holder = GameState.crewHolder(id);
     const zone = this.add
       .rectangle(x, y, w, h, 0xffffff, active ? 0.08 : 0)
       .setOrigin(0)
       .setStrokeStyle(1, active ? 0xf5d76e : 0xffffff, active ? 0.8 : 0.05)
       .setInteractive({ useHandCursor: true });
-    zone.on('pointerover', () => !active && zone.setFillStyle(0xffffff, 0.04));
-    zone.on('pointerout', () => !active && zone.setFillStyle(0xffffff, 0));
+    zone.on('pointerover', () => {
+      if (!active) zone.setFillStyle(0xffffff, 0.04);
+      this.hoverName?.setText(owned ? name : '？？？');
+    });
+    zone.on('pointerout', () => {
+      if (!active) zone.setFillStyle(0xffffff, 0);
+      this.hoverName?.setText('');
+    });
     zone.on('pointerdown', (_p: unknown, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
       e.stopPropagation();
       AudioManager.ui('tap');
@@ -243,44 +264,48 @@ export class ArmoryScene extends Phaser.Scene {
     this.root.add(zone);
 
     const key = `wpn_${id}_icon`;
+    if (!this.textures.exists(key)) return;
+    const tex = this.textures.getFrame(key); // 顯示尺寸（2 倍貼圖也是邏輯尺寸）
+    const tw = upright ? tex.height : tex.width;
+    const th = upright ? tex.width : tex.height;
+    const s = Math.max(1, Math.min(2, Math.floor((w - 6) / tw), Math.floor((h - 6) / th)));
     const cx = x + w / 2;
-    const cy = y + (h - 10) / 2 + 1;
-    if (this.textures.exists(key)) {
-      const tex = this.textures.getFrame(key); // 顯示尺寸（2 倍貼圖也是邏輯尺寸）
-      const s = Math.max(1, Math.min(2, Math.floor((w - 10) / tex.width), Math.floor((h - 12) / tex.height)));
-      if (owned) {
-        // 掛鉤
-        const g = this.add.graphics();
-        g.fillStyle(0x8d9097, 1);
-        g.fillRect(cx - (tex.width * s) / 4, cy - (tex.height * s) / 2 - 2, 2, 4);
-        g.fillRect(cx + (tex.width * s) / 4, cy - (tex.height * s) / 2 - 2, 2, 4);
-        this.root.add(g);
-        this.root.add(this.add.image(cx + 1, cy + 2, key).setScale(s).setTintFill(0x000000).setAlpha(0.4));
-        const img = this.add.image(cx, cy, key).setScale(s);
-        // 拿在隊員手上：架上只剩淡淡的影子
-        if (holder) img.setAlpha(0.35);
-        this.root.add(img);
-      } else {
-        this.root.add(this.add.image(cx, cy, key).setScale(s).setTintFill(0x0e1014).setAlpha(0.9));
-        this.text(cx, cy - 5, '？', 9, '#5a606b').setOrigin(0.5, 0);
-      }
+    const cy = y + h / 2 + 1;
+    const angle = upright ? -90 : 0;
+    const img = (dx: number, dy: number) => {
+      const im = this.add.image(cx + dx, cy + dy, key).setScale(s).setAngle(angle);
+      this.root.add(im);
+      return im;
+    };
+    if (!owned) {
+      img(0, 0).setTintFill(0x0e1014).setAlpha(0.9);
+      this.text(cx, cy - 5, '？', 9, '#5a606b').setOrigin(0.5, 0);
+      return;
     }
-    const label = owned ? (holder ? `${name}（${holder.name}）` : name) : '？？？';
-    this.text(cx, y + h - 10, label, 7, owned ? (badge ? '#9ad17a' : '#d0d4da') : '#5a606b').setOrigin(0.5, 0);
-    if (badge) {
-      const t = pixelText(this, 0, 0, badge, 7, '#10140c');
-      const bw = t.width + 6;
-      this.root.add(this.add.rectangle(x + 2, y + 2, bw, 11, 0x9ad17a, 1).setOrigin(0));
-      t.setPosition(x + 5, y + 2);
-      this.root.add(t);
+    // 掛鉤：長的東西掛兩根、直掛的掛一根
+    const g = this.add.graphics();
+    g.fillStyle(0x8d9097, 1);
+    if (upright) g.fillRect(cx - 1, cy - (th * s) / 2 + 2, 2, 4);
+    else {
+      g.fillRect(cx - (tw * s) / 4, cy - (th * s) / 2 - 2, 2, 4);
+      g.fillRect(cx + (tw * s) / 4, cy - (th * s) / 2 - 2, 2, 4);
     }
+    if (away) {
+      // 拿走了：洞洞板上留一塊比較乾淨的印子
+      this.root.add(img(0, 0).setTintFill(0x5a6270).setAlpha(0.22));
+      this.root.add(g);
+      return;
+    }
+    img(1, 2).setTintFill(0x000000).setAlpha(0.4);
+    this.root.add(g);
+    img(0, 0);
   }
 
   /** 右側：展示大圖、名稱、說明 */
   private detailHeader(id: string, name: string, sub: string, desc: string): { x: number; y: number; w: number } {
     const x = PX + PW - DETAIL_W - 8;
     const w = DETAIL_W;
-    this.root.add(this.add.rectangle(x - 6, PY + 28, w + 10, PH - 56, 0x13161d, 0.95).setOrigin(0).setStrokeStyle(1, 0xffffff, 0.08));
+    this.root.add(this.add.rectangle(x - 6, PY + 28, w + 10, PH - 36, 0x13161d, 0.95).setOrigin(0).setStrokeStyle(1, 0xffffff, 0.08));
     let y = PY + 32;
     const owned = GameState.owns(id);
     this.showcase(x + w, y, id, w, !owned);
@@ -331,7 +356,7 @@ export class ArmoryScene extends Phaser.Scene {
 
   private gunDetail(d: FirearmDef): void {
     const st = GameState.data;
-    let { x, y, w } = this.detailHeader(d.id, d.name, d.model, d.desc);
+    let { x, y, w } = this.detailHeader(d.id, d.name, `${SLOT_NAME[gunSlot(d)]}　${d.model}`, d.desc);
     this.pips(x, y, '威力', (d.damage * d.pellets) / MAX.dmg);
     this.pips(x + w / 2, y, '火力', dps(d) / MAX.dps);
     this.pips(x, y + 12, '射程', Math.min(d.range, d.falloffEnd) / MAX.range);
@@ -341,20 +366,24 @@ export class ArmoryScene extends Phaser.Scene {
     y = this.chips(x, y, w, gunTags(d));
     this.text(x, y + 2, `彈匣 ${d.magazine}　${AMMO[d.ammo].name}　備彈 ${reserve}`, 7, '#90a4ae');
     if (d.scope) this.text(x, y + 14, this.sys.game.device.input.touch ? '「瞄準」鍵開鏡，游標推到畫面邊緣看整張地圖' : 'Z 鍵開鏡，游標推到畫面邊緣看整張地圖', 7, '#ffd180');
-    const by = PY + PH - 58;
+    const by = PY + PH - 38;
     if (!GameState.owns(d.id)) {
       this.whereHint(x, by, w, d.found.where);
       return;
     }
-    const inLoadout = st.armory.loadout.includes(d.id);
+    const a = st.armory;
+    const slot = gunSlot(d);
+    const carried = a.primary === d.id || a.secondary === d.id;
     const crewHolder = GameState.crewHolder(d.id);
-    const canAdd = st.armory.loadout.length < MAX_GUNS && !crewHolder;
-    const label = inLoadout
-      ? st.armory.loadout.length > 1 ? '從身上卸下' : '至少要帶一把槍'
+    const current = a[slot] ? getFirearm(a[slot]!) : undefined;
+    const last = carriedGuns(a).length <= 1;
+    const label = carried
+      ? last ? '身上至少要留一把槍' : '掛回牆上'
       : crewHolder ? `${crewHolder.name} 拿著，先到名冊收回`
-      : canAdd ? '帶上場' : `最多帶 ${MAX_GUNS} 把，先卸下一把`;
-    this.button(x, by, w, 24, label, inLoadout ? st.armory.loadout.length > 1 : canAdd, () => {
-      GameState.toggleLoadout(d.id);
+      : current ? `帶上，換下 ${current.name}` : `帶上當${SLOT_NAME[slot]}`;
+    this.button(x, by, w, 24, label, carried ? !last : !crewHolder, () => {
+      if (carried) GameState.unequipGun(d.id);
+      else GameState.equipGun(d.id);
       AudioManager.ui('confirm');
       this.changed();
     });
@@ -375,14 +404,14 @@ export class ArmoryScene extends Phaser.Scene {
       ? touch ? '按住「近戰」蓄力、放開一閃；點一下是一般連段' : '按住右鍵／V／E 蓄力、放開一閃；點一下是一般連段'
       : touch ? '「近戰」鍵快揮，「持刀」切成近戰模式，按住連續揮' : '右鍵／V／E 快揮，4／X 切成近戰模式，按住連續揮';
     wrapCJK(this.text(x, y + 2, how, 7, '#90a4ae'), w);
-    const by = PY + PH - 58;
+    const by = PY + PH - 38;
     if (!GameState.owns(m.id)) {
       this.whereHint(x, by, w, m.found.where);
       return;
     }
     const eq = st.armory.melee === m.id;
     const holder = GameState.crewHolder(m.id);
-    this.button(x, by, w, 24, eq ? '裝備中' : holder ? `${holder.name} 拿著，先到名冊收回` : '裝備', !eq && !holder, () => {
+    this.button(x, by, w, 24, eq ? '帶在身上（換一把才會掛回牆上）' : holder ? `${holder.name} 拿著，先到名冊收回` : `帶上，換下 ${MELEE.find((k) => k.id === st.armory.melee)?.name ?? '近戰'}`, !eq && !holder, () => {
       GameState.equipMelee(m.id);
       AudioManager.ui('confirm');
       this.changed();
@@ -395,7 +424,7 @@ export class ArmoryScene extends Phaser.Scene {
     const st = GameState.data;
     const x = PX + 12;
     const colW = (PW - 36) / 2;
-    this.text(x, PY + 32, '商店只賣彈藥和物資。武器要自己去找，撿到的會掛上陳列架。', 8, '#90a4ae');
+    this.text(x, PY + 32, '商店只賣彈藥和物資。武器要自己去找，撿到的會掛上陳列牆。', 8, '#90a4ae');
     this.text(x, PY + 46, '彈藥', 9, '#f5d76e');
     (Object.keys(AMMO) as AmmoType[]).forEach((t, i) => {
       const a = AMMO[t];
@@ -433,19 +462,45 @@ export class ArmoryScene extends Phaser.Scene {
     });
   }
 
-  private drawLoadout(): void {
-    const st = GameState.data;
-    const y = PY + PH - 22;
-    this.root.add(this.add.rectangle(PX + 1, y - 4, PW - 2, 25, 0x000000, 0.5).setOrigin(0));
-    const guns = Array.from({ length: MAX_GUNS }, (_, i) => {
-      const id = st.armory.loadout[i];
-      const d = id ? FIREARMS.find((f) => f.id === id) : undefined;
-      return `${i + 1} ${d ? d.name : '—'}`;
-    }).join('　');
-    const melee = MELEE.find((m) => m.id === st.armory.melee)?.name ?? '—';
-    const found = [...FIREARMS, ...MELEE].filter((w) => GameState.owns(w.id)).length;
-    this.text(PX + 10, y + 2, `今晚帶上場：${guns}　｜　近戰 ${melee}`, 8, '#f5d76e');
-    this.text(PX + PW - 10, y + 2, `收集 ${found}/${FIREARMS.length + MELEE.length}`, 8, '#90a4ae').setOrigin(1, 0);
+  /** 下方「身上」欄：主武器、副武器、近戰三格，畫出實際帶著的武器（點了選取） */
+  private drawCarry(): void {
+    const a = GameState.data.armory;
+    const y = CARRY_Y;
+    this.root.add(this.add.rectangle(RACK_X, y, RACK_W, CARRY_H, 0x15181e, 1).setOrigin(0).setStrokeStyle(1, 0xffffff, 0.08));
+    this.text(RACK_X + 6, y + 4, '身上', 8, '#f5d76e');
+    const slots: [string, string | null, number][] = [
+      ['主武器', a.primary, 150],
+      ['副武器', a.secondary, 66],
+      ['近戰', a.melee, 98],
+    ];
+    let x = RACK_X + 36;
+    for (const [label, id, w] of slots) {
+      const h = CARRY_H - 8;
+      const active = !!id && id === this.selected;
+      const box = this.add
+        .rectangle(x, y + 4, w, h, 0x0c0e12, 1)
+        .setOrigin(0)
+        .setStrokeStyle(1, active ? 0xf5d76e : 0x3a3f4a, active ? 0.9 : 1);
+      this.root.add(box);
+      this.text(x + 3, y + 5, label, 7, '#6f7782');
+      if (id && this.textures.exists(`wpn_${id}_icon`)) {
+        box.setInteractive({ useHandCursor: true }).on('pointerdown', (_p: unknown, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
+          e.stopPropagation();
+          AudioManager.ui('tap');
+          this.time.delayedCall(0, () => {
+            this.selected = id;
+            this.redraw();
+          });
+        });
+        const tex = this.textures.getFrame(`wpn_${id}_icon`);
+        const s = Math.max(1, Math.min(2, Math.floor((w - 8) / tex.width), Math.floor((h - 12) / tex.height)));
+        this.root.add(this.add.image(x + w / 2 + 1, y + 4 + h / 2 + 5, `wpn_${id}_icon`).setScale(s).setTintFill(0x000000).setAlpha(0.4));
+        this.root.add(this.add.image(x + w / 2, y + 4 + h / 2 + 3, `wpn_${id}_icon`).setScale(s));
+      } else {
+        this.text(x + w / 2, y + 4 + h / 2, '空', 8, '#3f4550').setOrigin(0.5);
+      }
+      x += w + 6;
+    }
   }
 
   // ── 小元件 ────────────────────────────────────────────

@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { heroTouch } from '../systems/HeroSystem';
 import { JOYSTICK_RADIUS, JOYSTICK_ZONE, joystick, queueAction, registerUIRect } from '../input/InputManager';
-import { GameState } from '../state/GameState';
+import { GameState, carriedGuns } from '../state/GameState';
 import { GameEvents } from '../systems/GameEvents';
 import { Announcer } from '../ui/Announcer';
 import { pixelText } from '../utils/text';
@@ -214,7 +214,7 @@ export class UIScene extends Phaser.Scene {
     const W = GAME_WIDTH;
     const H = GAME_HEIGHT;
     const soldier = GameState.data.hero === 'soldier';
-    const loadout = GameState.data.armory.loadout;
+    const loadout = carriedGuns(GameState.data.armory);
     const medkit = () => this.scene.get('Defense').events.emit('use-medkit');
     if (this.touchUI) {
       // 拇指弧線：最常按的換彈最大、最靠角落；平時半透明

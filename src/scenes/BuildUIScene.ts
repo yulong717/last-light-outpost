@@ -92,7 +92,7 @@ export class BuildUIScene extends Phaser.Scene {
     const left = route ? (GameState.data.dayTime > 0 ? route.hours : 0) : GameState.data.dayTime;
     const label = route ? (left > 0 ? `出發（剩 ${route.hours} 小時）` : '今晚在此過夜') : `出發探索 ${'●'.repeat(left)}${'○'.repeat(Math.max(0, EXPLORE_TIME.slotsPerDay - left))}`;
     bottom(6, H - 21, 112, 18, label, left > 0, () => this.onExplore(), 0x2a3a5a);
-    // 軍械庫：陳列架配置上場武器、商店買彈藥和物資
+    // 軍械庫：陳列牆配置上場武器、商店買彈藥和物資
     bottom(122, H - 21, 56, 18, '軍械庫', true, () => this.openArmory(), 0x3a4a2a);
     bottom(182, H - 21, 56, 18, `隊伍 ${GameState.data.crew.length}`, true, () => this.toggleRoster());
 

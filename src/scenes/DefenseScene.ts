@@ -37,7 +37,7 @@ import { AimReadout } from '../ui/AimReadout';
 import { ScreenFeedback } from '../feel/ScreenFeedback';
 import { InputManager } from '../input/InputManager';
 import { TouchAim } from '../input/TouchAim';
-import { GameState } from '../state/GameState';
+import { GameState, carriedGuns } from '../state/GameState';
 import { WaveSpawner } from '../systems/WaveSpawner';
 import { WeaponSystem } from '../systems/WeaponSystem';
 import {
@@ -93,7 +93,7 @@ export interface HudData {
   magazine: number;
   /** 備彈（Infinity = 無限） */
   reserve: number;
-  /** 帶上場的槍（1/2/3 鍵）與目前拿的是第幾把 */
+  /** 帶上場的槍（1／2 鍵：主武器、副武器）與目前拿的是第幾把 */
   slots: string[];
   slot: number;
   meleeName: string;
@@ -338,7 +338,7 @@ export class DefenseScene extends Phaser.Scene {
     }
     this.fx.attachShadow(this.player.sprite, 22);
     this.rig = new WeaponRig(this, this.player.rigColors ?? heroRigColors(GameState.data.hero ?? 'soldier'));
-    this.rig.setWeapon(GameState.data.armory.loadout[0] ?? 'm1911');
+    this.rig.setWeapon(carriedGuns(GameState.data.armory)[0] ?? 'm1911');
 
     this.screenFx = new ScreenFeedback(this);
     wireFeedback(this);

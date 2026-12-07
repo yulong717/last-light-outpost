@@ -9,7 +9,7 @@
  * - 平衡靠三件事：彈藥成本（商店用廢料買）、取得地點（越強的槍藏在越危險的地方）、
  *   負重（移動速度、換槍時間）。起始手槍備彈無限、近戰不耗彈，玩家永遠不會卡死。
  * - 武器不能買，只能在指定的地點撿到（found），或靠劇情、隊員帶來。
- *   商店只賣彈藥和物資；撿到的武器掛在軍械庫的陳列架上。
+ *   商店只賣彈藥和物資；撿到的武器掛在軍械庫的陳列牆上。
  */
 import type { CompanionGunDef } from './companions';
 import type { DamageType } from '../combat/Damage';
@@ -63,7 +63,7 @@ export type WeaponClass = 'pistol' | 'revolver' | 'smg' | 'rifle' | 'shotgun' | 
 
 /** 武器在哪裡撿得到（探索區域 id 見 src/data/explore.ts 的 ZONES） */
 export interface WeaponSource {
-  /** 陳列架上空位的提示（「警察局的軍械室」）。探索中撿得到的武器綁在搜刮點上（src/data/explore.ts 的 spots） */
+  /** 陳列牆上空位的提示（「警察局的軍械室」）。探索中撿得到的武器綁在搜刮點上（src/data/explore.ts 的 spots） */
   where: string;
 }
 
@@ -954,8 +954,15 @@ export const HEADSHOT_MULTIPLIER = 2.5;
 /** 開局的武器 */
 /** 開局只有主角身上這兩樣：其他武器靠主線與探索找到（見 src/data/story.ts） */
 export const START_LOADOUT = { guns: ['m1911'], melee: 'knife' };
-/** 最多帶幾把槍上場（1/2/3 鍵切換） */
-export const MAX_GUNS = 3;
+/**
+ * 主角身上的槍位：主武器（長槍，背在背上）＋副武器（手槍，插在槍套），1／2 鍵切換。
+ * 手槍、左輪是副武器，其他都是主武器。
+ */
+export type GunSlot = 'primary' | 'secondary';
+
+export function gunSlot(d: FirearmDef): GunSlot {
+  return d.cls === 'pistol' || d.cls === 'revolver' ? 'secondary' : 'primary';
+}
 
 const ALL: Record<string, WeaponDef> = Object.fromEntries([...FIREARMS, ...MELEE].map((w) => [w.id, w]));
 

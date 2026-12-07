@@ -6,7 +6,7 @@ import { ECONOMY } from '../../data/buildings';
 import { scrapFor } from '../../systems/ZombieFactory';
 import { Zombie, type ZombieContext } from '../../entities/Zombie';
 import { GameEvents } from '../../systems/GameEvents';
-import { GameState } from '../../state/GameState';
+import { GameState, carriedGuns } from '../../state/GameState';
 import type { GameOverData } from '../GameOverScene';
 import type { DefenseScene, HudData } from '../DefenseScene';
 import {
@@ -96,7 +96,7 @@ export function update(self: DefenseScene, _time: number, deltaMs: number): void
     updateSideTags(self);
     self.companions.idle();
     // 白天：槍口朝前稍微放低；在軍械庫換了配置，手上的槍跟著換
-    self.rig.setWeapon(GameState.data.armory.loadout[0] ?? 'm1911');
+    self.rig.setWeapon(carriedGuns(GameState.data.armory)[0] ?? 'm1911');
     updateRig(self, dt, self.player.footX + 100, self.player.footY - 20);
     return;
   }
