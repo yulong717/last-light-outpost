@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ROUTE_EDGES, WORLD_H, WORLD_W, edgePath, getNode } from '../data/route';
-import { roofs, park, parking } from './MapArt';
+import { park, parking } from './MapArt';
 import { canvasTexture, mix, OUTLINE, tone, type Painter } from './Painter';
 
 /**
@@ -62,10 +62,10 @@ function blocks(p: Painter): void {
   }
 }
 
-/** 一排窄長的透天厝：頂樓水塔、鐵皮加蓋 */
+/** 一排窄長的透天厝：斜俯視，看得到朝南的正面（騎樓、窗）、頂樓水塔與鐵皮加蓋 */
 function townhouses(p: Painter, x: number, y: number, w: number, h: number): void {
   if (p.rnd.frac() < 0.35) {
-    roofs(p, x, y, w, h);
+    roofs3d(p, x, y, w, h);
     return;
   }
   const n = Math.max(2, Math.floor(w / 6));
@@ -74,21 +74,75 @@ function townhouses(p: Painter, x: number, y: number, w: number, h: number): voi
   for (let i = 0; i < n; i++) {
     const bx = x + i * cw;
     const c = p.rnd.pick(pal);
-    p.rect(bx + 1, y + 1, cw, h, 0x101216, 0.5);
-    p.rect(bx, y, cw - 1, h, OUTLINE);
-    p.rect(bx + 1, y + 1, cw - 3, h - 2, c);
-    p.rect(bx + 1, y + 1, cw - 3, 1, tone(c, 0.25));
+    // 樓高不一：正面牆 3～6 格，頂樓跟著往上錯落
+    const z = p.rnd.between(3, 6);
+    const top = y + 6 - z;
+    const roofH = h - 6;
+    castShadow(p, bx, top, cw - 1, roofH + z, z);
+    p.rect(bx, top, cw - 1, roofH + z, OUTLINE);
+    p.rect(bx + 1, top + 1, cw - 3, roofH - 1, c);
+    p.rect(bx + 1, top + 1, cw - 3, 1, tone(c, 0.3));
+    facade(p, bx + 1, top + roofH, cw - 3, z - 1, c);
     // 鐵皮加蓋（後半段，條紋）
     if (p.rnd.frac() < 0.45) {
       const tc = p.rnd.pick([0x6a7a8a, 0x8a5a3a, 0x5a7a6a]);
-      for (let k = 0; k < cw - 3; k += 2) p.rect(bx + 1 + k, y + Math.floor(h / 2), 1, Math.floor(h / 2) - 1, tc);
+      for (let k = 0; k < cw - 3; k += 2) p.rect(bx + 1 + k, top + 2, 1, Math.floor(roofH / 2) - 1, tc);
     }
-    // 亮著燈的窗（A2 的夜景：冷色調裡零星的暖光）
-    if (p.rnd.frac() < 0.3) p.rect(bx + 1 + p.rnd.between(0, Math.max(0, cw - 5)), y + p.rnd.between(3, h - 4), 2, 1, p.rnd.pick([0xffc86a, 0xffb050, 0xffe0a0]));
     // 水塔
     if (p.rnd.frac() < 0.6) {
-      p.circle(bx + Math.floor(cw / 2) - 1, y + 4, 1, 0xa8b0b8);
-      p.px(bx + Math.floor(cw / 2) - 1, y + 3, 0xd8dde2);
+      const tx = bx + Math.floor(cw / 2) - 1;
+      p.px(tx, top + roofH - 3, 0x0c0e10);
+      p.circle(tx, top + roofH - 5, 1, 0xa8b0b8);
+      p.px(tx, top + roofH - 6, 0xd8dde2);
+    }
+  }
+}
+
+/** 往右下投的影子：樓越高影子越長，整張圖才有高低起伏 */
+function castShadow(p: Painter, x: number, y: number, w: number, h: number, z: number): void {
+  const d = Math.max(2, Math.round(z * 0.6));
+  p.rect(x + d, y + d, w, h, 0x07080b, 0.55);
+}
+
+/** 朝南的正面牆：比屋頂暗，一排窗（夜裡零星亮著暖光） */
+function facade(p: Painter, x: number, y: number, w: number, z: number, c: number): void {
+  if (z <= 0 || w <= 0) return;
+  const wall = tone(c, -0.42);
+  p.rect(x, y, w, z, wall);
+  p.rect(x, y, w, 1, tone(c, -0.6));
+  for (let wy = y + 1; wy < y + z - 1; wy += 3) {
+    for (let wx = x + 1; wx < x + w - 1; wx += 3) {
+      const lit = p.rnd.frac() < 0.22;
+      p.px(wx, wy, lit ? p.rnd.pick([0xffc86a, 0xffb050, 0xffe0a0]) : tone(wall, -0.35));
+    }
+  }
+}
+
+/** 街區切成 1～3 棟的公寓：屋頂＋正面牆＋投影 */
+function roofs3d(p: Painter, x: number, y: number, w: number, h: number): void {
+  const split = p.rnd.between(1, 3);
+  for (let i = 0; i < split; i++) {
+    const bx = x + Math.floor((w / split) * i);
+    const bw = Math.floor(w / split) - 1;
+    if (bw < 4) continue;
+    const c = p.rnd.pick([0x4a4e56, 0x56504a, 0x5a5048, 0x44505a, 0x50565e]);
+    const z = p.rnd.between(5, 9);
+    const top = y + 8 - z;
+    const roofH = h - 8;
+    castShadow(p, bx, top, bw, roofH + z, z);
+    p.rect(bx, top, bw, roofH + z, OUTLINE);
+    p.rect(bx + 1, top + 1, bw - 2, roofH - 1, c);
+    p.rect(bx + 1, top + 1, bw - 2, 1, tone(c, 0.3));
+    p.rect(bx + 1, top + 1, 1, roofH - 1, tone(c, 0.15));
+    facade(p, bx + 1, top + roofH, bw - 2, z - 1, c);
+    // 屋頂上的冷氣、水塔
+    const n = p.rnd.between(0, 2);
+    for (let k = 0; k < n; k++) {
+      const ox = bx + p.rnd.between(2, Math.max(2, bw - 5));
+      const oy = top + p.rnd.between(2, Math.max(2, roofH - 5));
+      p.rect(ox + 1, oy + 1, 3, 3, 0x0c0e10, 0.6);
+      p.rect(ox, oy, 3, 3, tone(c, 0.35));
+      p.px(ox + 1, oy + 1, tone(c, -0.3));
     }
   }
 }
@@ -331,14 +385,18 @@ function landmarks(p: Painter): void {
   }
 }
 
-function building(p: Painter, x: number, y: number, w: number, h: number, c: number): void {
-  p.rect(x + 3, y + 3, w, h, 0x0c0e10, 0.6);
+/** 招牌建築：(x, y, w, h) 是佔地，畫成斜俯視：屋頂在上、朝南的牆在下，高度 z（預設依大小） */
+function building(p: Painter, x: number, y: number, w: number, h: number, c: number, z = Math.round(Math.min(14, 5 + Math.min(w, h) / 5))): void {
+  const roofH = h - z;
+  castShadow(p, x, y, w, h, z + 2);
   p.rect(x, y, w, h, OUTLINE);
-  p.rect(x + 1, y + 1, w - 2, h - 2, c);
-  p.rect(x + 1, y + 1, w - 2, 1, tone(c, 0.25));
-  p.rect(x + 1, y + h - 2, w - 2, 1, tone(c, -0.25));
-  const n = Math.floor((w * h) / 220);
-  for (let i = 0; i < n; i++) p.rect(x + p.rnd.between(2, w - 6), y + p.rnd.between(3, h - 6), 3, 2, tone(c, -0.35));
+  p.rect(x + 1, y + 1, w - 2, roofH - 1, c);
+  p.rect(x + 1, y + 1, w - 2, 1, tone(c, 0.3));
+  p.rect(x + 1, y + 1, 1, roofH - 1, tone(c, 0.15));
+  p.rect(x + 1, y + roofH - 1, w - 2, 1, tone(c, -0.2));
+  facade(p, x + 1, y + roofH, w - 2, z - 1, c);
+  const n = Math.floor((w * roofH) / 260);
+  for (let i = 0; i < n; i++) p.rect(x + p.rnd.between(2, Math.max(2, w - 6)), y + p.rnd.between(3, Math.max(3, roofH - 5)), 3, 2, tone(c, -0.3));
 }
 
 function track(p: Painter, x: number, y: number, w: number, h: number): void {
