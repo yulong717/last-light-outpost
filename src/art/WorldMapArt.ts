@@ -12,11 +12,11 @@ import { canvasTexture, mix, OUTLINE, tone, type Painter } from './Painter';
 
 export const WORLD_MAP_KEY = 'world_map';
 
-const GROUND = 0x2a2d33;
-const ROAD = 0x24272c;
+const GROUND = 0x232a35;
+const ROAD = 0x1c212a;
 const LANE = 0x8a7a48;
-const WALK = 0x3a3d44;
-const WATER = 0x1c3a56;
+const WALK = 0x323a47;
+const WATER = 0x1a3550;
 
 /** 河道中心線（給地圖和畫面共用） */
 export function riverX(y: number): number {
@@ -38,6 +38,7 @@ export function ensureWorldMap(scene: Phaser.Scene): string {
     highway(p);
     landmarks(p);
     debris(p);
+    fog(p);
   });
   return WORLD_MAP_KEY;
 }
@@ -82,6 +83,8 @@ function townhouses(p: Painter, x: number, y: number, w: number, h: number): voi
       const tc = p.rnd.pick([0x6a7a8a, 0x8a5a3a, 0x5a7a6a]);
       for (let k = 0; k < cw - 3; k += 2) p.rect(bx + 1 + k, y + Math.floor(h / 2), 1, Math.floor(h / 2) - 1, tc);
     }
+    // 亮著燈的窗（A2 的夜景：冷色調裡零星的暖光）
+    if (p.rnd.frac() < 0.3) p.rect(bx + 1 + p.rnd.between(0, Math.max(0, cw - 5)), y + p.rnd.between(3, h - 4), 2, 1, p.rnd.pick([0xffc86a, 0xffb050, 0xffe0a0]));
     // 水塔
     if (p.rnd.frac() < 0.6) {
       p.circle(bx + Math.floor(cw / 2) - 1, y + 4, 1, 0xa8b0b8);
@@ -375,5 +378,17 @@ function debris(p: Painter): void {
     if (Math.abs(x - riverX(y)) < 30) continue;
     p.rect(x, y, 6, 3, OUTLINE);
     p.rect(x + 1, y + 1, 4, 1, p.rnd.pick([0x8a3a2a, 0x3a5a8a, 0xb0b0b0, 0x5a6a3a]));
+  }
+}
+
+/** 一層薄霧：冷藍色的稀疏點，讓整張圖偏 A2 的夜霧色調 */
+function fog(p: Painter): void {
+  for (let i = 0; i < 26; i++) {
+    const cx = p.rnd.between(0, WORLD_W);
+    const cy = p.rnd.between(0, WORLD_H);
+    const rx = p.rnd.between(40, 110);
+    const ry = Math.round(rx * 0.45);
+    p.ellipse(cx, cy, rx, ry, 0x9ab4c8, 0.05);
+    p.dither(cx - rx / 2, cy - ry / 2, rx, ry, 0xb8cad8, 0.12, 0.18);
   }
 }
