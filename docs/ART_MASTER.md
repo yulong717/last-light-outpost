@@ -30,6 +30,7 @@
 | 街景背景（天空、遠景、中景、地面、立面模組） | Meta AI（無縫圖、長立面再切） | `tools/art/ai/build_bg02.py`、`build_batch04.py` | `art/meta/raw/bg02` | [`SCENERY.md`](SCENERY.md) |
 | 招牌、雨遮 | **程式畫**（Meta 只當參考） | `tools/art/ai/build_signs.py` | — | LESSONS「招牌模組」 |
 | 靜態插圖（首頁、序章、章節、事件、QTE） | Meta AI | `tools/art/ai/build_illus01.py` | `art/meta/raw/illus01` | [`ai-art/ILLUS_01.md`](ai-art/ILLUS_01.md)、[`COMIC_CINEMATICS.md`](COMIC_CINEMATICS.md) |
+| 路線圖各段插圖（STAGE 標題卡、地點面板橫幅） | Meta AI A2 3×3 矩陣 | `tools/art/ai/build_stagemap.py` | 專案檔案 `game/route-v2/meta_stage_matrix_A2.png` | [`ROUTE.md`](ROUTE.md) |
 
 Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 25 秒→點縮圖開檢視器取圖網址→curl 抓 webp 轉 png（細節見 LESSONS 2026-12-02）。**每一批從 meta.ai 下載都要使用者先親口同意。**
 

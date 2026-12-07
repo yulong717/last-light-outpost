@@ -19,6 +19,7 @@ import {
   exploreHours,
   getNode,
   heroStartNode,
+  nodeArt,
   nearestOutpost,
   travelHours,
   type RouteNode,
@@ -419,16 +420,20 @@ export class ExploreMapScene extends Phaser.Scene {
     GameState.save();
     const cx = MAP_X + MAP_W / 2;
     const cy = MAP_Y + MAP_H / 2;
-    const band = this.add.rectangle(cx, cy, MAP_W, 64, 0x000000, 0.75).setDepth(150);
-    const t1 = pixelText(this, cx, cy - 14, `STAGE ${stage + 1}`, 14, '#f5d76e').setOrigin(0.5).setDepth(151);
-    const t2 = pixelText(this, cx, cy + 12, STAGES[stage].name, 12, '#ffffff').setOrigin(0.5).setDepth(151);
-    const all = [band, t1, t2];
+    // A2 插圖（300×200）＋下緣的標題帶
+    const dim = this.add.rectangle(MAP_X, MAP_Y, MAP_W, MAP_H, 0x000000, 0.55).setOrigin(0).setDepth(149);
+    const art = this.add.image(cx, cy - 6, `stage_${STAGES[stage].art}`).setDepth(150);
+    const frame = this.add.rectangle(cx, cy - 6, 302, 202).setStrokeStyle(1, 0xf5d76e, 0.8).setDepth(150);
+    const band = this.add.rectangle(cx, cy + 74, 302, 44, 0x000000, 0.8).setDepth(151);
+    const t1 = pixelText(this, cx, cy + 62, `STAGE ${stage + 1}`, 10, '#f5d76e').setOrigin(0.5).setDepth(152);
+    const t2 = pixelText(this, cx, cy + 82, STAGES[stage].name, 12, '#ffffff').setOrigin(0.5).setDepth(152);
+    const all = [dim, art, frame, band, t1, t2];
     for (const o of all) o.setAlpha(0);
     this.tweens.add({ targets: all, alpha: 1, duration: 300 });
     this.tweens.add({
       targets: all,
       alpha: 0,
-      delay: 1600,
+      delay: 2000,
       duration: 400,
       onComplete: () => {
         for (const o of all) o.destroy();
@@ -454,7 +459,10 @@ export class ExploreMapScene extends Phaser.Scene {
     const kindLabel = n.kind === 'outpost' ? '據點・小搜刮' : '探索點';
     add(pixelText(this, PANEL_X + 10, y0 + 8, n.name, 10, n.kind === 'outpost' ? '#9ad17a' : '#f5d76e'));
     add(pixelText(this, PANEL_X + PANEL_W - 10, y0 + 10, here ? '目前位置' : hours === null ? '不相鄰' : `${kindLabel}・路程 ${hours} 小時`, 8, '#c8c8c8').setOrigin(1, 0));
-    let y = y0 + 26;
+    // 地點插圖（A2）
+    add(this.add.image(PANEL_X + 8, y0 + 24, `stagebn_${nodeArt(n)}`).setOrigin(0).setDepth(100));
+    add(this.add.rectangle(PANEL_X + 8, y0 + 24, PANEL_W - 16, 40).setOrigin(0).setStrokeStyle(1, 0xf5d76e, 0.35).setDepth(100));
+    let y = y0 + 68;
     const text = (t: string, color = '#c8c8c8', size = 8) => {
       const o = pixelText(this, PANEL_X + 10, y, t, size, color).setWordWrapWidth(PANEL_W - 20, true);
       add(o);
@@ -464,12 +472,12 @@ export class ExploreMapScene extends Phaser.Scene {
     if (n.kind === 'outpost') {
       const map = getOutpostMap(n.map);
       text(map.blurb);
-      for (const p of map.perks) text(`・${p}`, '#9ad17a');
+      for (const p of map.perks) text(`・${p}`, '#9ad17a', 7);
       if (GameState.data.outpostMap !== map.id && GameState.data.buildings.length) text('換到這裡過夜：舊據點的建築拆掉，退回一半廢料。', '#ffcc80', 7);
     }
     if (canExplore(n)) {
       const z = getZone(n.zone)!;
-      if (n.kind === 'outpost') text(`也能搜刮：${z.name}`, '#f5d76e', 8);
+      if (n.kind === 'outpost' && z.name !== n.name) text(`也能搜刮：${z.name}`, '#f5d76e', 8);
       if (n.kind !== 'outpost') text(z.blurb);
       text(`風險 ${stars(z.risk)}　搜刮 ${exploreHours(z)} 小時　每趟 ${z.nodes} 站`, '#ff8a6a');
       text(`可能找到：${z.tags.join('、')}`, '#9ad17a');
@@ -510,7 +518,8 @@ export class ExploreMapScene extends Phaser.Scene {
       // 據點本來就能「前往」，不用再多一顆「路過」
       if (!here && n.kind !== 'outpost') button(`只是路過（${hours} 小時）`, locked ? '主線推進後開放' : hours! > left ? '時間不夠' : '', () => this.move(n, hours!), 0x2a3a5a);
       // 同行隊員
-      if (!locked && !done) {
+      // 面板放不下就不列隊員（據點的說明比較長）
+      if (!locked && !done && by + 26 - y >= 40) {
         add(pixelText(this, PANEL_X + 10, y + 2, `同行隊員（最多 ${EXPLORE_TIME.maxSquad} 位）`, 8, '#f5d76e'));
         const crew = GameState.data.crew.slice(0, Math.max(0, Math.floor((by + 26 - (y + 18)) / 22)));
         if (crew.length === 0) add(pixelText(this, PANEL_X + 10, y + 16, '沒有隊員，只能獨自出發。', 8, '#90a4ae'));

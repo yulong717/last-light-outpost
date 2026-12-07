@@ -35,9 +35,11 @@
 - 還沒開放的段蓋著霧，只看得到建築剪影和「主線第 N 章完成後開放」。
 - 每個地點下方顯示探索度 %，`✦N` 是還沒拿到的特殊物品數；全部搜過顯示「探索完成」。
 - 從目前位置出去的路是金色，旁邊標路程時數。
-- 城市底圖目前是程式繪製的暫代版（`src/art/WorldMapArt.ts`，1200×720 世界座標），之後換成 Meta AI 的 A2（32-bit 細緻像素）正式圖，只要換掉 `world_map` 這張貼圖。
+- 城市底圖是程式繪製的俯視圖（`src/art/WorldMapArt.ts`，1200×720 世界座標），配色對齊 A2 的夜霧色調；路線要對準道路，所以不用 AI 圖。
+- **A2 插圖**（Meta AI「32-bit 細緻像素」3×3 矩陣，`tools/art/ai/build_stagemap.py` 切格轉像素圖）：STAGE 標題卡用 300×200 的 `stage_<id>`，地點面板頂端用 208×40 的 `stagebn_<id>`。小據點沒有自己的圖，用所在那一段的（`nodeArt`）。
 
 ![路線圖](screenshots/route/stage2.png)
+![標題卡](screenshots/route/title.png)
 
 ## 換據點
 

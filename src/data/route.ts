@@ -23,16 +23,18 @@ export interface StageDef {
   rect: [number, number, number, number];
   /** 完成幾章後開放（阿凱的主線） */
   afterChapters: number;
+  /** 標題卡插圖（public/assets/sprites/stage/stage_<art>.png） */
+  art: string;
 }
 
 export const STAGES: StageDef[] = [
-  { name: '校園', rect: [40, 240, 150, 140], afterChapters: 0 },
-  { name: '住宅巷弄', rect: [110, 64, 225, 180], afterChapters: 1 },
-  { name: '商店街', rect: [285, 268, 185, 150], afterChapters: 2 },
-  { name: '鬧區・夜市', rect: [330, 428, 230, 172], afterChapters: 3 },
-  { name: '醫院區', rect: [655, 176, 220, 150], afterChapters: 3 },
-  { name: '警察局路口', rect: [780, 340, 215, 150], afterChapters: 4 },
-  { name: '撤離公路', rect: [1000, 130, 190, 280], afterChapters: 5 },
+  { name: '校園', rect: [40, 240, 150, 140], afterChapters: 0, art: 'school' },
+  { name: '住宅巷弄', rect: [110, 64, 225, 180], afterChapters: 1, art: 'homes' },
+  { name: '商店街', rect: [285, 268, 185, 150], afterChapters: 2, art: 'market' },
+  { name: '鬧區・夜市', rect: [330, 428, 230, 172], afterChapters: 3, art: 'downtown' },
+  { name: '醫院區', rect: [655, 176, 220, 150], afterChapters: 3, art: 'hospital' },
+  { name: '警察局路口', rect: [780, 340, 215, 150], afterChapters: 4, art: 'police' },
+  { name: '撤離公路', rect: [1000, 130, 190, 280], afterChapters: 5, art: 'checkpoint' },
 ];
 
 /**
@@ -43,6 +45,14 @@ export function stageOpen(stage: number, chaptersDone: number, hero: HeroId, sto
   if (storyDone) return true;
   if (hero !== 'student' && stage <= 3) return true;
   return chaptersDone >= STAGES[stage].afterChapters;
+}
+
+/** 有 A2 插圖的探索區（Meta AI 矩陣切出來的，見 tools/art/ai/build_stagemap.py） */
+export const STAGE_ART = ['school', 'homes', 'market', 'downtown', 'nightmarket', 'hospital', 'police', 'gas', 'checkpoint'];
+
+/** 這個地點面板用哪張插圖：自己有就用自己的，小據點用所在那一段的 */
+export function nodeArt(n: { zone: string; stage: number }): string {
+  return STAGE_ART.includes(n.zone) ? n.zone : STAGES[n.stage].art;
 }
 
 export type RouteNodeKind = 'explore' | 'outpost';
