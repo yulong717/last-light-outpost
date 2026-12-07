@@ -12,6 +12,7 @@ import { GameState } from '../../state/GameState';
 import { GameEvents } from '../../systems/GameEvents';
 import { heroTouch } from '../../systems/HeroSystem';
 import { pixelText } from '../../utils/text';
+import { Announcer } from '../../ui/Announcer';
 import { ensureUiTextures, iconKey, type IconName } from '../../ui/theme';
 import { LightField } from '../../explore/LightField';
 import { LIGHT } from '../../data/light';
@@ -189,8 +190,7 @@ export function makeLight(self: ExploreFieldScene): LightField {
       : sun === LIGHT.sunFog
         ? '起霧了：陽光被擋住，霧屍不再遲緩'
         : '傍晚：陽光變弱，霧屍快要不怕了';
-  const t = pixelText(self, GAME_WIDTH / 2, 22, msg, 7, '#ffe9a0').setOrigin(0.5, 0).setScrollFactor(0).setDepth(200).setStroke('#000000', 3);
-  self.tweens.add({ targets: t, alpha: 0, delay: 6000, duration: 800, onComplete: () => t.destroy() });
+  Announcer.of(self).show([{ text: msg, size: 7, color: '#ffe9a0' }], { key: 'light', hold: 6000 });
   return lf;
 }
 

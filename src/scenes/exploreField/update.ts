@@ -8,6 +8,7 @@ import { NOISE, WALK } from '../../data/explore';
 import { Zombie, type ZombieContext, type ZombieTarget } from '../../entities/Zombie';
 import { GameEvents } from '../../systems/GameEvents';
 import { pixelText } from '../../utils/text';
+import { Announcer } from '../../ui/Announcer';
 import { splitUiObjects } from '../../render/RenderScale';
 import type { ExploreFieldScene, FieldResult } from '../ExploreFieldScene';
 import { refreshHud, refreshInteractButton, shotFeedback, updateRig } from './hud';
@@ -72,12 +73,8 @@ export function update(self: ExploreFieldScene, _t: number, deltaMs: number): vo
   if (self.spec.meleeOnly) {
     if (inp.firePressed && !self.melee.stance && self.noGunCooldown <= 0) {
       self.noGunCooldown = 1.2;
-      const warn = pixelText(self, GAME_WIDTH / 2, 52, self.sys.game.device.input.touch ? '不能開槍！按「近戰」' : '不能開槍！用近戰（E／右鍵）', 9, '#ff8a80')
-        .setOrigin(0.5, 0)
-        .setScrollFactor(0)
-        .setDepth(210)
-        .setStroke('#000000', 3);
-      self.tweens.add({ targets: warn, alpha: 0, delay: 700, duration: 400, onComplete: () => warn.destroy() });
+      const warn = self.sys.game.device.input.touch ? '不能開槍！按「近戰」' : '不能開槍！用近戰（E／右鍵）';
+      Announcer.of(self).show([{ text: warn, size: 9, color: '#ff8a80' }], { key: 'no-gun', urgent: true, hold: 800 });
     }
   } else {
     self.scope.update(realDt, inp.scopeToggle, p.alive && melee.gunAllowed && !self.weapons.unarmed, p.footX, inp.aimX, inp.aimY);
@@ -157,7 +154,7 @@ export function update(self: ExploreFieldScene, _t: number, deltaMs: number): vo
     for (let j = i + 1; j < self.zombies.length; j++) Zombie.separate(self.zombies[i], self.zombies[j]);
   }
   refreshHud(self);
-  updateHints(self, realDt);
+  updateHints(self);
   splitCameras(self);
   checkEnd(self);
 }

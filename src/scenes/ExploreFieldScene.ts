@@ -88,12 +88,9 @@ export class ExploreFieldScene extends Phaser.Scene {
   stage?: PrologueStage;
   /** 序章：已經醒來的霧屍（走近 wakeRange 才醒，醒了就不會再站著） */
   awake = new Set<Zombie>();
-  hintText?: Phaser.GameObjects.Text;
-  hintBg?: Phaser.GameObjects.Rectangle;
   hintsShown = new Set<StageHint>();
   /** 單軸模式：主鏡頭拉近，HUD 改由這個不縮放的鏡頭畫 */
   uiCam?: Phaser.Cameras.Scene2D.Camera;
-  hintTimer = 0;
   /** 關卡寬度與出口位置（沿街前進比較長） */
   worldW = FIELD_W;
   exitX = FIELD_W - 34;
@@ -183,10 +180,7 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.walkDot = undefined;
     this.awake = new Set();
     this.hintsShown = new Set();
-    this.hintTimer = 0;
     // 場景物件每次重開都是新的，舊的提示框已經被銷毀
-    this.hintText = undefined;
-    this.hintBg = undefined;
     this.worldW = this.stage?.worldW ?? (this.spec.walk ? WALK.worldW : FIELD_W);
     this.exitX = this.worldW - 34;
     this.single = this.spec.axis === 'single' || !!this.spec.walk;

@@ -10,6 +10,7 @@ import { Fx } from '../fx/Fx';
 import { GameState } from '../state/GameState';
 import { enemyIds, prewarmLooks, spawnEnemy } from './ZombieFactory';
 import { pixelText } from '../utils/text';
+import { Announcer } from '../ui/Announcer';
 import { randomSeed } from '../utils/rng';
 
 /**
@@ -329,12 +330,13 @@ export class RescueEvent {
   }
 
   private banner(title: string, sub: string, color: string): void {
-    const t1 = pixelText(this.scene, GAME_WIDTH / 2, 96, title, 10, color).setOrigin(0.5);
-    const t2 = pixelText(this.scene, GAME_WIDTH / 2, 112, sub, 8, '#e0e0e0').setOrigin(0.5);
-    for (const t of [t1, t2]) {
-      t.setScrollFactor(0).setDepth(200).setStroke('#000000', 3).setAlpha(0);
-      this.scene.tweens.add({ targets: t, alpha: 1, duration: 200, hold: 3000, yoyo: true, onComplete: () => t.destroy() });
-    }
+    Announcer.of(this.scene).show(
+      [
+        { text: title, size: 10, color },
+        { text: sub, size: 8, color: '#e0e0e0' },
+      ],
+      { hold: 3000 },
+    );
   }
 
   private cleanup(): void {
