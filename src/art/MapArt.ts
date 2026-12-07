@@ -62,7 +62,7 @@ export function ensureCityMap(scene: Phaser.Scene, w: number, h: number): string
   return key;
 }
 
-function roofs(p: Painter, x: number, y: number, w: number, h: number): void {
+export function roofs(p: Painter, x: number, y: number, w: number, h: number): void {
   // 一塊街區切成 1～3 棟
   const split = p.rnd.between(1, 3);
   const vertical = p.rnd.frac() < 0.5;
@@ -95,7 +95,7 @@ function roofs(p: Painter, x: number, y: number, w: number, h: number): void {
   }
 }
 
-function park(p: Painter, x: number, y: number, w: number, h: number): void {
+export function park(p: Painter, x: number, y: number, w: number, h: number): void {
   p.rect(x, y, w, h, 0x1e3420);
   p.dither(x, y, w, h, 0x2a4428, 0.3);
   for (let i = 0; i < 5; i++) {
@@ -107,7 +107,7 @@ function park(p: Painter, x: number, y: number, w: number, h: number): void {
   }
 }
 
-function parking(p: Painter, x: number, y: number, w: number, h: number): void {
+export function parking(p: Painter, x: number, y: number, w: number, h: number): void {
   p.rect(x, y, w, h, 0x34373e);
   for (let i = x + 2; i < x + w - 2; i += 4) {
     p.rect(i, y + 1, 1, 5, 0x8a8a80);

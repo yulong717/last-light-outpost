@@ -130,7 +130,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.hud.removeAll(true);
     // 路線
-    const n = e.zone.nodes;
+    const n = e.stops.length;
     const x0 = 120;
     const x1 = GAME_WIDTH - 120;
     const y = 52;
@@ -143,7 +143,11 @@ export class ExpeditionScene extends Phaser.Scene {
       const cur = i === e.index;
       const finale = i === n - 1;
       this.hud.add(this.add.circle(x, y, finale ? 9 : 7, done ? 0x4caf50 : cur ? 0xf5d76e : 0x2a2f3a).setStrokeStyle(2, 0x000000));
-      this.hud.add(pixelText(this, x, y + 12, finale ? '大獎' : `第 ${i + 1} 站`, 7, cur ? '#f5d76e' : '#90a4ae').setOrigin(0.5, 0));
+      const sp = e.stops[i];
+      const seen = GameState.exploredSpots(e.zone.id).includes(sp.id);
+      this.hud.add(pixelText(this, x, y + 12, sp.name, 7, cur ? '#f5d76e' : seen ? '#6b7280' : '#90a4ae').setOrigin(0.5, 0));
+      // 還沒拿過的特殊物品：小星星提示
+      if (sp.special && !seen && !done) this.hud.add(pixelText(this, x + 8, y - 14, '✦', 7, '#ffd180').setOrigin(0.5));
       if (finale) this.hud.add(pixelText(this, x, y, '★', 8, '#000000').setOrigin(0.5));
     }
     // 起點（據點）
@@ -266,7 +270,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const first = e.index === 0;
     if (e.index === 0) this.drawBackdrop(null);
     const story = e.chapter && e.isFinale;
-    const title = story ? `最後一站：${e.chapter!.objective}` : e.isFinale ? '最後一站：大獎就在前面' : first ? `抵達${e.zone.name}` : `前往第 ${e.index + 1} 站`;
+    const title = story ? `最後一站：${e.chapter!.objective}` : e.isFinale ? `最後一站：${e.spot!.name}` : first ? `抵達${e.zone.name}` : `前往${e.spot!.name}`;
     const who = e.squad.length ? '你們' : '你';
     let text = first ? e.zone.blurb : `${who}稍作休息，檢查一下裝備。要繼續深入，還是見好就收？`;
     if (e.chapter && first) text += `\n\n主線　${e.chapter.title}：${e.chapter.objective}（在最後一站）`;
@@ -281,7 +285,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const x1 = x0 + bw + gap;
     const y1 = CARD_Y + CARD_H - 12 - bh;
     const y0 = y1 - bh - 6;
-    const stop = e.isFinale ? '大獎' : `第 ${e.index + 1} 站`;
+    const stop = e.spot!.name;
     this.card.add(
       this.withIcon(uiButton(this, x0, y0, bw, bh, '沿街前進 ▶', () => this.walk(stop), { fill: 0x7a2a22, size: 9, sub: '橫向推進・路上能搜刮' }), x0, y0, bh, 'walk'),
     );

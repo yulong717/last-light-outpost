@@ -58,6 +58,18 @@ export interface Loot {
   survivors?: CompanionRole[];
   /** 劇情救到的具名倖存者 */
   named?: { role: CompanionRole; name: string }[];
+  /** 用品上限永久 +N（藥局的整箱藥、證物室的開鎖工具組） */
+  capUp?: Partial<Record<SupplyId, number>>;
+}
+
+/** 一個固定的搜刮點 */
+export interface SpotDef {
+  id: string;
+  name: string;
+  /** 一定拿得到的特殊物品（已經有的武器會略過） */
+  special?: Loot;
+  /** 這一區的大獎（主線劇情也發生在這裡）：一趟的最後一站 */
+  finale?: true;
 }
 
 export type LootTier = 'small' | 'medium' | 'big';
@@ -68,11 +80,11 @@ export interface LootTable {
   supplies: Partial<Record<SupplyId, number>>;
 }
 
-/** 各級戰利品：掉幾份彈藥、幾件用品、武器與倖存者機率 */
-export const LOOT_TIERS: Record<LootTier, { scrapMul: number; ammoRolls: number; supplyChance: number; weaponChance: number }> = {
-  small: { scrapMul: 0.5, ammoRolls: 1, supplyChance: 0.2, weaponChance: 0 },
-  medium: { scrapMul: 1, ammoRolls: 2, supplyChance: 0.45, weaponChance: 0.12 },
-  big: { scrapMul: 1.8, ammoRolls: 3, supplyChance: 0.9, weaponChance: 0.6 },
+/** 各級戰利品：掉幾份彈藥、幾件用品（武器不再隨機掉，改綁在搜刮點上） */
+export const LOOT_TIERS: Record<LootTier, { scrapMul: number; ammoRolls: number; supplyChance: number }> = {
+  small: { scrapMul: 0.5, ammoRolls: 1, supplyChance: 0.2 },
+  medium: { scrapMul: 1, ammoRolls: 2, supplyChance: 0.45 },
+  big: { scrapMul: 1.8, ammoRolls: 3, supplyChance: 0.9 },
 };
 
 /** 一份彈藥是一盒的幾成（隨機） */
@@ -84,16 +96,21 @@ export interface ZoneDef {
   id: string;
   name: string;
   blurb: string;
-  /** 1 近、2 遠：要花的時段數 */
+  /** 1 近、2 遠：搜刮要花 time×2 小時（hours 有寫就用 hours） */
   time: 1 | 2;
+  /** 據點附帶的小搜刮：只花 1 小時 */
+  hours?: number;
   /** 風險 1～5：影響事件難度、霧屍數量與種類 */
   risk: number;
   unlockDay: number;
-  /** 路線上有幾個地點（最後一個是大獎） */
+  /** 一趟走幾站（最後一站是大獎） */
   nodes: number;
-  /** 地圖上的位置（640×360 邏輯座標） */
-  mapX: number;
-  mapY: number;
+  /**
+   * 固定的搜刮點。一趟會先走還沒搜過的點；搜過的點數 ÷ 總數 = 探索度。
+   * 特殊物品綁在搜刮點上，走到那一站、事件結束（成功失敗都算）就一定拿到，
+   * 所以探索度 100% 就代表這裡的特殊物品全部到手。
+   */
+  spots: SpotDef[];
   color: number;
   /** 戰鬥／潛入時出現的敵人（職業或動物 id，權重）；還沒解鎖的不會出現，動物只出現在戰鬥 */
   zombies: Record<string, number>;
@@ -117,8 +134,12 @@ export const ZONES: ZoneDef[] = [
     risk: 1,
     unlockDay: 1,
     nodes: 3,
-    mapX: 50,
-    mapY: 160,
+    spots: [
+      { id: 'office', name: '教官室', special: { weapons: ['knife'] } },
+      { id: 'storage', name: '器材室', special: { weapons: ['bat'] } },
+      { id: 'nurse', name: '保健室', special: { supplies: { medkit: 2 } } },
+      { id: 'gym', name: '體育館', finale: true },
+    ],
     color: 0x5a8ae0,
     zombies: { basic: 7, runner: 3 },
     loot: { scrap: [10, 18], ammo: { '9mm': 3 }, supplies: { medkit: 2, decoy: 1 } },
@@ -135,8 +156,12 @@ export const ZONES: ZoneDef[] = [
     risk: 2,
     unlockDay: 1,
     nodes: 3,
-    mapX: 330,
-    mapY: 265,
+    spots: [
+      { id: 'hardware', name: '五金行', special: { weapons: ['machete'], supplies: { lockpick: 2 } } },
+      { id: 'police_car', name: '翻覆的警車', special: { ammo: { '9mm': 30 } } },
+      { id: 'bus', name: '燒毀的公車' },
+      { id: 'convoy', name: '軍車', finale: true },
+    ],
     color: 0x7a8a4a,
     zombies: { basic: 8, runner: 3, police: 1 },
     loot: { scrap: [14, 22], ammo: { '556': 2, '9mm': 3 }, supplies: { medkit: 1 } },
@@ -153,8 +178,12 @@ export const ZONES: ZoneDef[] = [
     risk: 1,
     unlockDay: 1,
     nodes: 3,
-    mapX: 300,
-    mapY: 95,
+    spots: [
+      { id: 'casino', name: '地下賭場', special: { weapons: ['ak47'] } },
+      { id: 'shrine', name: '角頭神明廳', special: { weapons: ['katana'] } },
+      { id: 'firecracker', name: '鞭炮攤', special: { supplies: { decoy: 3 } } },
+      { id: 'lottery', name: '彩券行保險箱', finale: true, special: { ammo: { '357': 12 }, supplies: { lockpick: 1 } } },
+    ],
     color: 0xd05a8a,
     zombies: { basic: 8, runner: 2 },
     loot: { scrap: [16, 24], ammo: { '357': 2, '9mm': 2 }, supplies: { lockpick: 2, medkit: 1, decoy: 1 } },
@@ -165,14 +194,17 @@ export const ZONES: ZoneDef[] = [
   },
   {
     id: 'gas',
-    name: '廢棄加油站',
-    blurb: '公路邊的加油站，貨架早被翻過，但修車間可能還有東西。',
+    name: '公路加油站',
+    blurb: '往北撤離的快速公路邊，最後一個加油站。貨架早被翻過，但修車間和拖板車可能還有東西。',
     time: 1,
-    risk: 1,
+    risk: 4,
     unlockDay: 1,
     nodes: 3,
-    mapX: 120,
-    mapY: 250,
+    spots: [
+      { id: 'garage', name: '修車間', special: { scrap: 30 } },
+      { id: 'trailer', name: '拖板車', special: { ammo: { '12ga': 10 } } },
+      { id: 'mart', name: '加油站超商', finale: true },
+    ],
     color: 0xe0a040,
     zombies: { basic: 6, worker: 3, runner: 1, dog: 1.5 },
     loot: { scrap: [14, 22], ammo: { '9mm': 4, '12ga': 2 }, supplies: { decoy: 2, lockpick: 1 } },
@@ -189,8 +221,12 @@ export const ZONES: ZoneDef[] = [
     risk: 2,
     unlockDay: 1,
     nodes: 3,
-    mapX: 250,
-    mapY: 190,
+    spots: [
+      { id: 'sports', name: '運動用品區', special: { weapons: ['crossbow'], ammo: { bolt: 6 } } },
+      { id: 'pharmacy', name: '藥妝櫃', special: { supplies: { medkit: 2 } } },
+      { id: 'cold', name: '生鮮冷藏庫' },
+      { id: 'warehouse', name: '倉庫', finale: true },
+    ],
     color: 0x7ac060,
     zombies: { basic: 6, runner: 2, worker: 1, crow: 1 },
     loot: { scrap: [16, 26], ammo: { '9mm': 3, '12ga': 3, '357': 1, bolt: 2 }, supplies: { medkit: 3, decoy: 1 } },
@@ -207,8 +243,12 @@ export const ZONES: ZoneDef[] = [
     risk: 2,
     unlockDay: 1,
     nodes: 3,
-    mapX: 180,
-    mapY: 110,
+    spots: [
+      { id: 'bedroom', name: '某戶臥室', special: { weapons: ['python'] } },
+      { id: 'garage', name: '車庫', special: { supplies: { decoy: 2 } } },
+      { id: 'kitchen', name: '廚房' },
+      { id: 'backlane', name: '後巷', finale: true },
+    ],
     color: 0x80a0e0,
     zombies: { basic: 7, runner: 2, nurse: 1, dog: 1.5, crow: 1 },
     loot: { scrap: [12, 20], ammo: { '9mm': 2, '357': 2, '12ga': 2 }, supplies: { medkit: 2, lockpick: 2 } },
@@ -225,8 +265,13 @@ export const ZONES: ZoneDef[] = [
     risk: 3,
     unlockDay: 2,
     nodes: 4,
-    mapX: 400,
-    mapY: 120,
+    spots: [
+      { id: 'security', name: '保全室', special: { weapons: ['mp5'] } },
+      { id: 'pharmacy', name: '藥局', special: { supplies: { medkit: 3 }, capUp: { medkit: 1 } } },
+      { id: 'er', name: '急診室' },
+      { id: 'surgery', name: '手術室' },
+      { id: 'stock', name: '藥局倉庫', finale: true },
+    ],
     color: 0xe06a6a,
     zombies: { basic: 4, nurse: 3, runner: 2, brute: 1, dog: 1 },
     loot: { scrap: [20, 32], ammo: { '9mm': 3, '556': 1 }, supplies: { medkit: 5 } },
@@ -243,8 +288,12 @@ export const ZONES: ZoneDef[] = [
     risk: 4,
     unlockDay: 3,
     nodes: 4,
-    mapX: 470,
-    mapY: 230,
+    spots: [
+      { id: 'armory', name: '軍械室', special: { weapons: ['m4a1', 'm1014'] } },
+      { id: 'evidence', name: '證物室', special: { supplies: { lockpick: 1 }, capUp: { lockpick: 1 } } },
+      { id: 'desk', name: '值班台' },
+      { id: 'hall', name: '走廊', finale: true },
+    ],
     color: 0x5a80d0,
     zombies: { police: 4, basic: 3, prisoner: 2, runner: 1 },
     loot: { scrap: [24, 36], ammo: { '9mm': 3, '357': 2, '12ga': 3, '556': 1 }, supplies: { lockpick: 2 } },
@@ -261,8 +310,12 @@ export const ZONES: ZoneDef[] = [
     risk: 5,
     unlockDay: 5,
     nodes: 4,
-    mapX: 570,
-    mapY: 140,
+    spots: [
+      { id: 'mg', name: '機槍堡', special: { weapons: ['m249'] } },
+      { id: 'tower', name: '狙擊塔', special: { weapons: ['barrett'] } },
+      { id: 'ammo_truck', name: '彈藥車', special: { ammo: { '556': 30, '762': 20 } } },
+      { id: 'command', name: '指揮車', finale: true },
+    ],
     color: 0x9a9a50,
     zombies: { soldier: 4, runner: 2, brute: 2, firefighter: 1, dog: 2, bear: 0.6 },
     loot: { scrap: [30, 44], ammo: { '556': 4, '762': 3, '12ga': 1, '50': 1 }, supplies: { medkit: 2 } },
@@ -271,10 +324,121 @@ export const ZONES: ZoneDef[] = [
     floor: 0x2e2f28,
     wall: 0x44463a,
   },
+  // ── 據點附帶的小搜刮（1 小時、2 站） ──
+  {
+    id: 'house',
+    name: '巷口透天厝',
+    blurb: '老透天的一樓神明廳和二樓房間，主人走得很匆忙。',
+    time: 1,
+    hours: 1,
+    risk: 2,
+    unlockDay: 1,
+    nodes: 2,
+    spots: [
+      { id: 'altar', name: '神明桌', special: { supplies: { lockpick: 1 } } },
+      { id: 'upstairs', name: '二樓房間', finale: true },
+    ],
+    color: 0x9a6a4a,
+    zombies: { basic: 6, runner: 1 },
+    loot: { scrap: [8, 14], ammo: { '9mm': 2 }, supplies: { medkit: 1, lockpick: 1 } },
+    survivors: { medic: 1, engineer: 1 },
+    tags: ['開鎖工具', '廢料'],
+    floor: 0x2e2a28,
+    wall: 0x4a3e36,
+  },
+  {
+    id: 'schoolyard',
+    name: '光明國小',
+    blurb: '國小的校舍走廊和保健室。操場上的鞦韆還在晃。',
+    time: 1,
+    hours: 1,
+    risk: 2,
+    unlockDay: 1,
+    nodes: 2,
+    spots: [
+      { id: 'hose', name: '走廊消防箱', special: { weapons: ['axe'] } },
+      { id: 'nurse', name: '保健室', finale: true, special: { supplies: { medkit: 2 } } },
+    ],
+    color: 0xc8b89a,
+    zombies: { basic: 6, runner: 2 },
+    loot: { scrap: [8, 14], ammo: { '9mm': 2 }, supplies: { medkit: 2 } },
+    survivors: { medic: 1, engineer: 1 },
+    tags: ['醫療包', '消防斧'],
+    floor: 0x2e3236,
+    wall: 0x4a5058,
+  },
+  {
+    id: 'alley',
+    name: '後巷鐵捲門',
+    blurb: '超市後面的窄巷，回收場堆滿紙箱和鐵罐，小吃店後廚的門半開著。',
+    time: 1,
+    hours: 1,
+    risk: 2,
+    unlockDay: 1,
+    nodes: 2,
+    spots: [
+      { id: 'recycle', name: '回收場', special: { scrap: 25 } },
+      { id: 'kitchen', name: '小吃店後廚', finale: true },
+    ],
+    color: 0x6e6a64,
+    zombies: { basic: 6, runner: 2, dog: 1 },
+    loot: { scrap: [10, 16], ammo: { '9mm': 2, '12ga': 1 }, supplies: { decoy: 1 } },
+    survivors: { engineer: 1, shooter: 1 },
+    tags: ['廢料'],
+    floor: 0x2a2a2c,
+    wall: 0x3c3c40,
+  },
+  {
+    id: 'tower',
+    name: '爛尾樓工地',
+    blurb: '停工的工地：工具間鎖著，工寮裡還有沒帶走的東西。',
+    time: 1,
+    hours: 1,
+    risk: 3,
+    unlockDay: 1,
+    nodes: 2,
+    spots: [
+      { id: 'tools', name: '工具間', special: { supplies: { lockpick: 1 }, scrap: 30 } },
+      { id: 'hut', name: '工寮', finale: true },
+    ],
+    color: 0x8a8a7a,
+    zombies: { worker: 5, basic: 2, runner: 1 },
+    loot: { scrap: [16, 24], ammo: { '9mm': 2, '12ga': 1 }, supplies: { lockpick: 1 } },
+    survivors: { engineer: 3 },
+    tags: ['廢料', '開鎖工具'],
+    floor: 0x34322e,
+    wall: 0x4a463e,
+  },
+  {
+    id: 'islandshop',
+    name: '孤島小店',
+    blurb: '路口中間的便利商店，倉庫裡還有成箱的鬧鐘和手機。',
+    time: 1,
+    hours: 1,
+    risk: 4,
+    unlockDay: 1,
+    nodes: 2,
+    spots: [
+      { id: 'stock', name: '倉庫', special: { supplies: { decoy: 2 }, capUp: { decoy: 1 } } },
+      { id: 'counter', name: '收銀台', finale: true },
+    ],
+    color: 0x5aa0c0,
+    zombies: { basic: 5, police: 1, runner: 2 },
+    loot: { scrap: [14, 22], ammo: { '9mm': 2, '556': 1 }, supplies: { decoy: 1, medkit: 1 } },
+    survivors: { shooter: 1, medic: 1 },
+    tags: ['噪音誘餌'],
+    floor: 0x2a2e34,
+    wall: 0x3c4450,
+  },
 ];
 
 export function getZone(id: string): ZoneDef | undefined {
   return ZONES.find((z) => z.id === id);
+}
+
+/** 這一區所有搜刮點上的武器 */
+export function zoneWeapons(zoneId: string): string[] {
+  return (getZone(zoneId)?.spots ?? []).flatMap((s) => s.special?.weapons ?? []);
 }
 
 // ── 每日情報 ───────────────────────────────────────────

@@ -5,6 +5,7 @@ import { getZone } from '../data/explore';
 import { PROLOGUE_OUTRO, PROLOGUE_REWARD, PROLOGUE_STAGES } from '../data/prologue';
 import { Expedition } from '../explore/Expedition';
 import { GameState } from '../state/GameState';
+import { heroStartNode } from '../data/route';
 import { pixelText } from '../utils/text';
 import type { ExploreFieldData, FieldResult } from './ExploreFieldScene';
 import { playComic, type ComicSceneData } from './ComicScene';
@@ -108,8 +109,8 @@ export class PrologueScene extends Phaser.Scene {
     gs.data.story.introSeen = 1;
     gs.data.tutorialDone = true;
     gs.data.day = 2;
-    // 路線圖從學校後門出發，還沒有任何據點
-    gs.data.route = { node: 'school_gate', hours: 0 };
+    // 路線圖從市立高中出發，還沒有任何據點
+    gs.data.route = { node: heroStartNode('student'), hours: 0 };
     gs.startNewDay();
     gs.save();
     playComic(this, {

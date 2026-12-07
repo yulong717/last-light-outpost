@@ -422,9 +422,9 @@ export class ArmoryScene extends Phaser.Scene {
       const y = PY + 60 + i * 44;
       const have = st.supplies[id];
       this.root.add(this.add.rectangle(sx, y, colW, 40, 0x1a1d24, 0.9).setOrigin(0));
-      this.text(sx + 6, y + 3, `${s.name}　${have}/${s.max}`, 8, '#ffffff');
+      this.text(sx + 6, y + 3, `${s.name}　${have}/${GameState.supplyMax(s.id)}`, 8, '#ffffff');
       wrapCJK(this.text(sx + 6, y + 16, s.desc, 7, '#90a4ae'), colW - 118);
-      const full = have >= s.max;
+      const full = have >= GameState.supplyMax(s.id);
       const ok = !full && st.scrap >= price;
       this.button(sx + colW - 104, y + 9, 100, 21, full ? '已滿' : `買 1 個　${price} 廢料`, ok, () => {
         if (GameState.buySupply(id)) AudioManager.ui('confirm');

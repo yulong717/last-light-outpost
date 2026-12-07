@@ -12,6 +12,7 @@ import { createPropTextures } from '../art/PropArt';
 import { createHeroTextures } from '../art/HeroArt';
 import { facModuleFiles } from '../scenery/FacadeModules';
 import { ILLUS_ASSETS } from '../art/illusAssets';
+import { STAGE_ART } from '../data/route';
 import { applyHiResAssets, loadHiRes } from '../render/HiResAssets';
 
 /** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
@@ -114,6 +115,10 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('barricade', 'assets/sprites/props/barricade.png', { frameWidth: 28, frameHeight: 56 });
     // 新風格靜態插圖（首頁、序章、章節、事件分鏡、QTE 漫畫）：同名 key 優先於程式畫的占位圖
     for (const k of ILLUS_ASSETS) this.load.image(k, `assets/sprites/illus/${k}.png`);
+    for (const a of STAGE_ART) {
+      this.load.image(`stage_${a}`, `assets/sprites/stage/stage_${a}.png`);
+      this.load.image(`stagebn_${a}`, `assets/sprites/stage/stagebn_${a}.png`);
+    }
     for (const n of SCENERY_IMAGES) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
     for (const n of SCENERY_IMAGES_2) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
     // 新風格室內牆（9 種）與室內地板（4 種）
