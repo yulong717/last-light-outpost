@@ -11,14 +11,13 @@ import {
   ROUTE_EDGES,
   ROUTE_NODES,
   STAGES,
-  WORLD_H,
-  WORLD_W,
   canExplore,
   clockText,
   edgePath,
   exploreHours,
   getNode,
   heroStartNode,
+  neighbors,
   nodeArt,
   nearestOutpost,
   travelHours,
@@ -29,7 +28,7 @@ import { Expedition, describeLoot } from '../explore/Expedition';
 import { stars, uiButton, uiPanel, uiTopBar } from '../explore/ui';
 import { GameState } from '../state/GameState';
 import { pixelText } from '../utils/text';
-import { RENDER_SCALE, addUiCamera, setViewZoom, toLogical } from '../render/RenderScale';
+import { RENDER_SCALE, addUiCamera, setViewZoom } from '../render/RenderScale';
 import type { DefenseSceneData } from './DefenseScene';
 
 const MAP_X = 8;
@@ -38,16 +37,20 @@ const MAP_W = 392;
 const MAP_H = 320;
 const PANEL_X = 408;
 const PANEL_W = GAME_WIDTH - PANEL_X - 8;
-/** 地圖放大倍率：畫面只看得到目前這一段附近，可以拖曳看其他地方 */
-const ZOOM = 2;
-/** 世界裡的文字：抵銷放大倍率，維持原本字級 */
-const WT = 1 / ZOOM;
-/** 小地圖 */
-const MINI_S = 0.1;
-const MINI_W = WORLD_W * MINI_S;
-const MINI_H = WORLD_H * MINI_S;
-const MINI_X = MAP_X + MAP_W - MINI_W - 6;
-const MINI_Y = MAP_Y + MAP_H - MINI_H - 6;
+/**
+ * 地點標記、文字是照這個放大倍率設計的。實際倍率會跟著選到的地點變（自動框住相鄰地點），
+ * 標記與文字再反向縮放，螢幕上永遠一樣大。
+ */
+const ZREF = 2;
+/** 世界裡的文字：抵銷設計倍率，維持原本字級 */
+const WT = 1 / ZREF;
+/** 自動縮放的範圍 */
+const K_MIN = 0.42;
+const K_MAX = 2.4;
+/** 框住相鄰地點時留的邊（螢幕像素）：左右留名字寬度，上面讓開 STAGE 標題，下面留名字與探索度 */
+const PAD_X = 46;
+const PAD_TOP = 50;
+const PAD_BOTTOM = 32;
 
 export interface ExploreMapData {
   /** 剛逃出學校：還沒有據點可回（序章結束時帶入） */
@@ -64,8 +67,8 @@ function pendingSpecials(zoneId: string): SpotDef[] {
 
 /**
  * 路線圖：主角帶著隊伍沿路線移動，一邊搜刮、一邊找能過夜的據點。
- * 城市分成 7 段（STAGE），畫面放大鎖定在目前這一段，可以拖曳或點右下的小地圖看別段；
- * 還沒開放的段蓋著霧。上方是今天的時間條（08:00～18:00）。
+ * 城市分成 7 段（STAGE），還沒開放的段蓋著霧。不用拖曳：點一個地點，鏡頭就把它移到正中間，
+ * 並縮放到剛好看得到、點得到它所有相鄰的地點。上方是今天的時間條（08:00～18:00）。
  * 資料在 src/data/route.ts，說明見 docs/ROUTE.md。
  *
  * 兩台攝影機：主攝影機只拍地圖（視窗限在左邊的地圖框），ui 攝影機拍其他所有東西、疊在上面。
@@ -78,9 +81,11 @@ export class ExploreMapScene extends Phaser.Scene {
   private markers = new Map<string, Phaser.GameObjects.Container>();
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
   private building = false;
-  private miniView!: Phaser.GameObjects.Rectangle;
-  /** 拖曳中：按下時的指標位置與當時畫面中心 */
-  private drag: { x: number; y: number; sx: number; sy: number; moved: boolean } | null = null;
+  /** 鏡頭：中心的世界座標與放大倍率 k（1 = 一個世界像素一個邏輯像素） */
+  private view = { x: 0, y: 0, k: ZREF };
+  private viewDirty = true;
+  /** 螢幕上要維持固定大小的物件（標記、文字）與它在設計倍率下的縮放 */
+  private sized: { o: Phaser.GameObjects.Components.Transform; s: number }[] = [];
 
   constructor() {
     super('ExploreMap');
@@ -90,7 +95,8 @@ export class ExploreMapScene extends Phaser.Scene {
     this.selected = null;
     this.squad = [];
     this.markers.clear();
-    this.drag = null;
+    this.sized = [];
+    this.viewDirty = true;
     AudioManager.setMood('menu');
     const st = GameState.data;
     if (!st.route) {
@@ -107,20 +113,26 @@ export class ExploreMapScene extends Phaser.Scene {
 
     this.drawFrame();
     this.drawTopBar();
+    this.drawVignette();
     this.drawStageBanner();
-    this.drawMinimap();
     this.panel = this.add.container(0, 0).setDepth(100);
     this.selected = getNode(st.route.node) ?? null;
     this.refresh();
-    this.setupDrag();
+    this.focus(this.selected!, false);
     const here = getNode(st.route.node)!;
     if (!st.stagesSeen.includes(here.stage)) this.stageTitle(here.stage);
     else if (st.route.hours <= 0) this.time.delayedCall(400, () => this.nightfall());
   }
 
   update(): void {
-    const cam = this.cameras.main;
-    this.miniView?.setPosition(MINI_X + cam.worldView.x * MINI_S, MINI_Y + cam.worldView.y * MINI_S).setSize(cam.worldView.width * MINI_S, cam.worldView.height * MINI_S);
+    if (!this.viewDirty) return;
+    this.viewDirty = false;
+    const { x, y, k } = this.view;
+    setViewZoom(this.cameras.main, k);
+    // 加一點零頭：高解析度鏡頭用「scrollX 有沒有變」判斷外部改過捲動，
+    // 剛好算出和上一幀同一個整數時會被當成沒改（例如 Phaser 版 scrollX 正好是 0）
+    this.cameras.main.centerOn(x + 0.001, y + 0.001);
+    for (const { o, s } of this.sized) o.setScale((s * ZREF) / k);
   }
 
   private get route() {
@@ -131,60 +143,55 @@ export class ExploreMapScene extends Phaser.Scene {
     return getNode(this.route.node)!;
   }
 
-  // ── 攝影機與拖曳 ──
+  // ── 攝影機與自動置中 ──
 
   private setupCameras(): void {
     // ui 攝影機要在主攝影機改視窗之前建（它照主攝影機的大小建）
     this.uiCam = addUiCamera(this);
     const cam = this.cameras.main;
     const R = RENDER_SCALE;
-    cam.setViewport(MAP_X * R, MAP_Y * R, MAP_W * R, MAP_H * R).setBounds(0, 0, WORLD_W, WORLD_H).setBackgroundColor(0x111318);
-    setViewZoom(cam, ZOOM);
+    // 不設邊界：選到地圖邊上的地點也要能放在正中間
+    cam.setViewport(MAP_X * R, MAP_Y * R, MAP_W * R, MAP_H * R).setBackgroundColor(0x111318);
     this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, (o: Phaser.GameObjects.GameObject) => {
       if (this.building) this.uiCam.ignore(o);
       else cam.ignore(o);
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE));
-    this.centerOn(this.hereNode.x, this.hereNode.y);
   }
 
-  private centerOn(x: number, y: number, pan = false): void {
-    const cam = this.cameras.main;
-    if (pan) cam.pan(x, y, 350, 'Sine.easeInOut');
-    // 加一點零頭：高解析度鏡頭用「scrollX 有沒有變」判斷外部改過捲動，
-    // 剛好算出和上一幀同一個整數時會被當成沒改（例如 Phaser 版 scrollX 正好是 0）
-    else cam.centerOn(x + 0.001, y + 0.001);
+  /** 標記與文字：照設計倍率做好，之後跟著鏡頭倍率反向縮放 */
+  private keepSize<T extends Phaser.GameObjects.Components.Transform>(o: T): T {
+    this.sized.push({ o, s: o.scaleX });
+    return o;
   }
 
-  private inMap(ptr: Phaser.Input.Pointer): boolean {
-    const p = toLogical(ptr.x, ptr.y);
-    return p.x >= MAP_X && p.x < MAP_X + MAP_W && p.y >= MAP_Y && p.y < MAP_Y + MAP_H && !this.inMini(ptr);
+  /** 剛好框住這個地點與所有相鄰地點的倍率（地點本身在正中間） */
+  private fitZoom(n: RouteNode): number {
+    const all = neighbors(n.id).map((x) => x.node);
+    const open = all.filter((m) => !this.locked(m));
+    const pts = open.length ? open : all;
+    if (!pts.length) return ZREF;
+    let k = K_MAX;
+    for (const m of pts) {
+      const dx = Math.abs(m.x - n.x);
+      const dy = m.y - n.y;
+      if (dx > 0) k = Math.min(k, (MAP_W / 2 - PAD_X) / dx);
+      if (dy < 0) k = Math.min(k, (MAP_H / 2 - PAD_TOP) / -dy);
+      if (dy > 0) k = Math.min(k, (MAP_H / 2 - PAD_BOTTOM) / dy);
+    }
+    return Phaser.Math.Clamp(k, K_MIN, K_MAX);
   }
 
-  private inMini(ptr: Phaser.Input.Pointer): boolean {
-    const p = toLogical(ptr.x, ptr.y);
-    return p.x >= MINI_X && p.x < MINI_X + MINI_W && p.y >= MINI_Y && p.y < MINI_Y + MINI_H;
-  }
-
-  private setupDrag(): void {
-    const cam = this.cameras.main;
-    this.input.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
-      const p = toLogical(ptr.x, ptr.y);
-      if (this.inMini(ptr)) {
-        this.centerOn((p.x - MINI_X) / MINI_S, (p.y - MINI_Y) / MINI_S, true);
-        return;
-      }
-      if (this.inMap(ptr)) this.drag = { x: p.x, y: p.y, sx: cam.worldView.centerX, sy: cam.worldView.centerY, moved: false };
-    });
-    this.input.on('pointermove', (ptr: Phaser.Input.Pointer) => {
-      const d = this.drag;
-      if (!d || !ptr.isDown) return;
-      const p = toLogical(ptr.x, ptr.y);
-      if (Math.abs(p.x - d.x) + Math.abs(p.y - d.y) > 4) d.moved = true;
-      // centerOn 走 Phaser 的捲動（scrollX 被高解析度鏡頭換算過，不能直接拿來 setScroll）
-      if (d.moved) this.centerOn(d.sx - (p.x - d.x) / ZOOM, d.sy - (p.y - d.y) / ZOOM);
-    });
-    this.input.on('pointerup', () => this.time.delayedCall(0, () => (this.drag = null)));
+  /** 把地點移到畫面正中間並縮放到看得到所有相鄰地點 */
+  private focus(n: RouteNode, animate = true): void {
+    const to = { x: n.x, y: n.y, k: this.fitZoom(n) };
+    this.tweens.killTweensOf(this.view);
+    if (!animate) {
+      Object.assign(this.view, to);
+      this.viewDirty = true;
+      return;
+    }
+    this.tweens.add({ targets: this.view, ...to, duration: 380, ease: 'Sine.easeInOut', onUpdate: () => (this.viewDirty = true) });
   }
 
   private fadeOut(then: () => void): void {
@@ -261,8 +268,9 @@ export class ExploreMapScene extends Phaser.Scene {
       }
       this.add.rectangle(x, y, w, h, 0x0b0d12, 0.78).setOrigin(0).setDepth(5);
       for (let k = 0; k < 3; k++) this.add.rectangle(x - 4 - k * 4, y - 4 - k * 4, w + 8 + k * 8, h + 8 + k * 8, 0x0b0d12, 0.12).setOrigin(0).setDepth(5);
-      pixelText(this, x + w / 2, y + h / 2 - 6, `STAGE ${i + 1}  ${s.name}`, 9, '#6b7280').setOrigin(0.5).setScale(WT).setDepth(6);
-      pixelText(this, x + w / 2, y + h / 2 + 4, `主線第 ${s.afterChapters} 章完成後開放`, 7, '#565c66').setOrigin(0.5).setScale(WT).setDepth(6);
+      const t = this.keepSize(this.add.container(x + w / 2, y + h / 2).setDepth(6));
+      t.add(pixelText(this, 0, -6, `STAGE ${i + 1}  ${s.name}`, 9, '#6b7280').setOrigin(0.5).setScale(WT));
+      t.add(pixelText(this, 0, 4, `主線第 ${s.afterChapters} 章完成後開放`, 7, '#565c66').setOrigin(0.5).setScale(WT));
     });
 
     // 路線：主線實線、岔路虛線；從目前位置出去的路是金色＋時數
@@ -283,8 +291,8 @@ export class ExploreMapScene extends Phaser.Scene {
       }
       if (mine) {
         const [mx, my] = this.alongPath(e.a === here ? pts : [...pts].reverse(), 0.55);
-        this.add.rectangle(mx, my, 12, 7, 0x000000, 0.8).setStrokeStyle(0.5, 0xf5d76e, 0.8).setDepth(8);
-        pixelText(this, mx, my, `${e.hours}h`, 7, '#f5d76e').setOrigin(0.5).setScale(WT).setDepth(8);
+        const tag = this.keepSize(this.add.container(mx, my).setDepth(8));
+        tag.add([this.add.rectangle(0, 0, 12, 7, 0x000000, 0.8).setStrokeStyle(0.5, 0xf5d76e, 0.8), pixelText(this, 0, 0, `${e.hours}h`, 7, '#f5d76e').setOrigin(0.5).setScale(WT)]);
       }
     }
 
@@ -292,9 +300,10 @@ export class ExploreMapScene extends Phaser.Scene {
 
     // 目前位置：主角的小旗子
     const hp = this.hereNode;
-    const me = this.add.container(hp.x, hp.y - 10).setDepth(12);
-    me.add([this.add.rectangle(0, 0, 1.5, 8, 0xe8e8e8).setOrigin(0.5, 0), this.add.triangle(3, 1.5, 0, 0, 5, 2, 0, 4, 0xef5350)]);
-    this.tweens.add({ targets: me, y: me.y - 1.5, duration: 500, yoyo: true, repeat: -1 });
+    const me = this.keepSize(this.add.container(hp.x, hp.y).setDepth(12));
+    const flag = this.add.container(0, -13, [this.add.rectangle(0, 0, 1.5, 8, 0xe8e8e8).setOrigin(0.5, 0), this.add.triangle(3, 1.5, 0, 0, 5, 2, 0, 4, 0xef5350)]);
+    me.add(flag);
+    this.tweens.add({ targets: flag, y: flag.y - 1.5, duration: 500, yoyo: true, repeat: -1 });
   }
 
   private dashed(g: Phaser.GameObjects.Graphics, pts: [number, number][], color: number, alpha: number): void {
@@ -332,21 +341,27 @@ export class ExploreMapScene extends Phaser.Scene {
     const z = getZone(n.zone)!;
     const progress = GameState.exploreProgress(z.id);
     const doneToday = st.exploredToday.includes(z.id);
-    const c = this.add.container(n.x, n.y).setDepth(locked ? 6 : 10);
+    const c = this.keepSize(this.add.container(n.x, n.y).setDepth(locked ? 6 : 10));
+    // 立體感：標記浮在地面上，底下一圈影子
+    c.add(this.add.ellipse(1, 2, 16, 6, 0x000000, 0.5));
     const ring = this.add.circle(0, 0, 9).setStrokeStyle(1, 0xffffff, 0.9).setVisible(false);
     c.add(ring);
     let hit: Phaser.GameObjects.Shape;
     if (n.kind === 'outpost') {
       // 據點：方形圍牆＋燈光；最後經過的據點多一圈光
       if (this.route.lastOutpost === n.id) c.add(this.add.circle(0, 0, 11, 0xf5d76e, 0.15));
-      hit = this.add.rectangle(0, 0, 10, 10, locked ? 0x2a2d33 : 0x2e4a2a).setStrokeStyle(1, locked ? 0x000000 : 0x9ad17a, 0.95);
-      c.add([hit, this.add.rectangle(0, 0, 3, 3, locked ? 0x4a4d55 : 0xf5d76e)]);
+      // 方塊加一圈朝南的側面，看起來是立起來的
+      c.add(this.add.rectangle(0, 2, 10, 10, locked ? 0x16181c : 0x1a2c18).setStrokeStyle(1, 0x000000, 0.9));
+      hit = this.add.rectangle(0, -1, 10, 10, locked ? 0x2a2d33 : 0x2e4a2a).setStrokeStyle(1, locked ? 0x000000 : 0x9ad17a, 0.95);
+      c.add([hit, this.add.rectangle(0, -1, 3, 3, locked ? 0x4a4d55 : 0xf5d76e)]);
     } else {
       const r = z.time === 2 ? 7 : 6;
-      hit = this.add.circle(0, 0, r, locked ? 0x3a3d44 : z.color, doneToday ? 0.4 : 0.95).setStrokeStyle(1, locked ? 0x000000 : 0xffffff, 0.75);
+      // 圓章底下一層暗色厚度，像立在地上的徽章
+      c.add(this.add.circle(0, 2, r, 0x000000, 0.75));
+      hit = this.add.circle(0, -1, r, locked ? 0x3a3d44 : z.color, doneToday ? 0.4 : 0.95).setStrokeStyle(1, locked ? 0x000000 : 0xffffff, 0.75);
       c.add(hit);
       const icon = zoneIconFrame(z.id);
-      if (icon >= 0) c.add(this.add.image(0, 0, ZONE_ICON_KEY, icon).setScale(WT * 1.2).setAlpha(locked ? 0.4 : doneToday ? 0.6 : 1));
+      if (icon >= 0) c.add(this.add.image(0, -1, ZONE_ICON_KEY, icon).setScale(WT * 1.2).setAlpha(locked ? 0.4 : doneToday ? 0.6 : 1));
     }
     if (!locked) {
       if (st.intel?.zone === z.id) {
@@ -372,15 +387,30 @@ export class ExploreMapScene extends Phaser.Scene {
     }
     c.setData('ring', ring);
     hit.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-      if (this.drag?.moved) return;
       AudioManager.ui('tap');
       this.selected = n;
       this.refresh();
+      this.focus(n);
     });
     this.markers.set(n.id, c);
   }
 
-  // ── 左上：STAGE 標題；右下：小地圖 ──
+  // ── 地圖框：四周壓暗；左上：STAGE 標題 ──
+
+  /** 地圖四周漸暗，中間像打了光的桌面，地圖才有景深 */
+  private drawVignette(): void {
+    const g = this.add.graphics().setDepth(100);
+    const steps = 10;
+    for (let i = 0; i < steps; i++) {
+      const a = 0.06;
+      const d = i * 2;
+      g.fillStyle(0x000000, a);
+      g.fillRect(MAP_X + d, MAP_Y + d, MAP_W - d * 2, 2);
+      g.fillRect(MAP_X + d, MAP_Y + MAP_H - d - 2, MAP_W - d * 2, 2);
+      g.fillRect(MAP_X + d, MAP_Y + d + 2, 2, MAP_H - d * 2 - 4);
+      g.fillRect(MAP_X + MAP_W - d - 2, MAP_Y + d + 2, 2, MAP_H - d * 2 - 4);
+    }
+  }
 
   private drawStageBanner(): void {
     const i = this.hereNode.stage;
@@ -390,27 +420,20 @@ export class ExploreMapScene extends Phaser.Scene {
     const pct = Math.round(this.stageProgress(i) * 100);
     const t1 = pixelText(this, x + 6, y + 3, `STAGE ${i + 1}`, 8, '#f5d76e').setDepth(102);
     const t2 = pixelText(this, x + 6 + t1.width + 6, y + 3, s.name, 9, '#ffffff').setDepth(102);
-    const t3 = pixelText(this, x + 6, y + 17, `本段探索 ${pct}%`, 7, pct >= 100 ? '#9ad17a' : '#b0bec5').setDepth(102);
+    const t3 = pixelText(this, x + 6, y + 17, `本段探索 ${pct}%`, 8, pct >= 100 ? '#9ad17a' : '#b0bec5').setDepth(102);
     const w = Math.max(t2.x + t2.width - x + 8, t3.width + 12);
+    // 點標題：回到目前位置
     this.add
       .rectangle(x, y, w, 32, 0x000000, 0.7)
       .setOrigin(0)
       .setStrokeStyle(1, 0xf5d76e, 0.6)
       .setDepth(101)
       .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.centerOn(this.hereNode.x, this.hereNode.y, true));
-  }
-
-  private drawMinimap(): void {
-    this.add.rectangle(MINI_X - 2, MINI_Y - 2, MINI_W + 4, MINI_H + 4, 0x000000, 0.8).setOrigin(0).setStrokeStyle(1, 0xf5d76e, 0.5).setDepth(101);
-    this.add.image(MINI_X, MINI_Y, ensureWorldMap(this)).setOrigin(0).setScale(MINI_S).setDepth(101);
-    STAGES.forEach((s, i) => {
-      const [x, y, w, h] = s.rect;
-      if (!GameState.stageOpen(i)) this.add.rectangle(MINI_X + x * MINI_S, MINI_Y + y * MINI_S, w * MINI_S, h * MINI_S, 0x000000, 0.7).setOrigin(0).setDepth(101);
-    });
-    const hp = this.hereNode;
-    this.add.circle(MINI_X + hp.x * MINI_S, MINI_Y + hp.y * MINI_S, 2, 0xef5350).setDepth(102);
-    this.miniView = this.add.rectangle(MINI_X, MINI_Y, 10, 10).setOrigin(0).setStrokeStyle(1, 0xffffff, 0.9).setDepth(102);
+      .on('pointerdown', () => {
+        this.selected = this.hereNode;
+        this.refresh();
+        this.focus(this.hereNode);
+      });
   }
 
   /** 第一次走進這一段：大標題 */
@@ -456,41 +479,36 @@ export class ExploreMapScene extends Phaser.Scene {
     const here = n.id === r.node;
     const hours = here ? 0 : travelHours(r.node, n.id);
     const locked = this.locked(n);
-    const kindLabel = n.kind === 'outpost' ? '據點・小搜刮' : '探索點';
+    // 精簡版：手機上字要夠大，只留做決定要用的資訊（字級 8 以上，不列搜刮點清單與長說明）
     add(pixelText(this, PANEL_X + 10, y0 + 8, n.name, 10, n.kind === 'outpost' ? '#9ad17a' : '#f5d76e'));
-    add(pixelText(this, PANEL_X + PANEL_W - 10, y0 + 10, here ? '目前位置' : hours === null ? '不相鄰' : `${kindLabel}・路程 ${hours} 小時`, 8, '#c8c8c8').setOrigin(1, 0));
+    add(pixelText(this, PANEL_X + PANEL_W - 10, y0 + 9, here ? '目前位置' : hours === null ? '不相鄰' : `路程 ${hours} 小時`, 9, here ? '#9ad17a' : '#e8e8e8').setOrigin(1, 0));
     // 地點插圖（A2）
     add(this.add.image(PANEL_X + 8, y0 + 24, `stagebn_${nodeArt(n)}`).setOrigin(0).setDepth(100));
     add(this.add.rectangle(PANEL_X + 8, y0 + 24, PANEL_W - 16, 40).setOrigin(0).setStrokeStyle(1, 0xf5d76e, 0.35).setDepth(100));
-    let y = y0 + 68;
+    let y = y0 + 70;
     const text = (t: string, color = '#c8c8c8', size = 8) => {
       const o = pixelText(this, PANEL_X + 10, y, t, size, color).setWordWrapWidth(PANEL_W - 20, true);
       add(o);
-      y += o.height + 4;
+      y += o.height + 5;
     };
 
     if (n.kind === 'outpost') {
       const map = getOutpostMap(n.map);
-      text(map.blurb);
-      for (const p of map.perks) text(`・${p}`, '#9ad17a', 7);
-      if (GameState.data.outpostMap !== map.id && GameState.data.buildings.length) text('換到這裡過夜：舊據點的建築拆掉，退回一半廢料。', '#ffcc80', 7);
+      text(`據點：${map.perks[0] ?? map.blurb}`, '#9ad17a');
+      if (GameState.data.outpostMap !== map.id && GameState.data.buildings.length) text('換來這裡過夜：舊建築拆掉，退一半廢料', '#ffcc80');
     }
     if (canExplore(n)) {
       const z = getZone(n.zone)!;
-      if (n.kind === 'outpost' && z.name !== n.name) text(`也能搜刮：${z.name}`, '#f5d76e', 8);
-      if (n.kind !== 'outpost') text(z.blurb);
-      text(`風險 ${stars(z.risk)}　搜刮 ${exploreHours(z)} 小時　每趟 ${z.nodes} 站`, '#ff8a6a');
-      text(`可能找到：${z.tags.join('、')}`, '#9ad17a');
-      // 搜刮點：搜過打勾；有特殊物品的搜到就一定拿到（探索度 100% = 全部到手）
-      const explored = GameState.exploredSpots(z.id);
-      const spots = z.spots.map((sp) => `${sp.name}${explored.includes(sp.id) ? '✓' : sp.special ? '✦' : ''}`);
-      text(`探索度 ${explored.length}/${z.spots.length}（${Math.round(GameState.exploreProgress(z.id) * 100)}%）`, '#f5d76e', 7);
-      text(spots.join('、'), '#b0bec5', 7);
-      const left = pendingSpecials(z.id).flatMap((sp) => describeLoot(sp.special!));
-      text(left.length ? `還沒拿到：${left.join('、')}` : '這裡的特殊物品都拿到了', left.length ? '#ffd180' : '#90a4ae', 7);
-      if (GameState.isStoryZone(z.id)) text(`★主線　${GameState.chapter!.title}：${GameState.chapter!.objective}`, '#f5d76e', 7);
+      if (n.kind === 'outpost' && z.name !== n.name) text(`也能搜刮：${z.name}`, '#f5d76e');
+      text(`風險 ${stars(z.risk)}　搜刮 ${exploreHours(z)} 小時`, '#ff8a6a', 9);
+      text(`可找到：${z.tags.join('、')}`, '#9ad17a');
+      // 有特殊物品的搜刮點搜到就一定拿到（探索度 100% = 全部到手）
+      const explored = GameState.exploredSpots(z.id).filter((id) => z.spots.some((sp) => sp.id === id));
+      const left = pendingSpecials(z.id).flatMap((sp) => describeLoot(sp.special!)).length;
+      text(`探索 ${explored.length}/${z.spots.length}${left ? `　✦ 還有 ${left} 件特殊物品` : explored.length >= z.spots.length ? '　全部到手' : ''}`, left ? '#ffd180' : '#b0bec5');
+      if (GameState.isStoryZone(z.id)) text(`★主線：${GameState.chapter!.objective}`, '#f5d76e');
       const st = GameState.data;
-      if (st.intel?.zone === z.id) text(`情報：${INTEL[st.intel.kind].name}　${INTEL[st.intel.kind].desc}`, '#ffd24a', 7);
+      if (st.intel?.zone === z.id) text(`情報：${INTEL[st.intel.kind].name}`, '#ffd24a');
     }
 
     // 動作按鈕（由下往上排）
@@ -501,7 +519,7 @@ export class ExploreMapScene extends Phaser.Scene {
       by -= 32;
     };
     if (!here && hours === null) {
-      text('要從相鄰的地點過去（金色虛線是現在能走的路）。', '#90a4ae', 7);
+      text('要從相鄰的地點過去（金色的路）', '#90a4ae');
       return;
     }
     const left = r.hours;
@@ -544,7 +562,7 @@ export class ExploreMapScene extends Phaser.Scene {
     this.panel.add(pixelText(this, x + 36, y + 4, m.name, 8, ready ? '#ffffff' : '#6b7280'));
     this.panel.add(pixelText(this, x + 90, y + 4, COMPANION_ROLES[m.role].title, 8, ready ? '#c8c8c8' : '#6b7280'));
     const attrs = `腳${m.attrs.agi} 手${m.attrs.hand} 膽${m.attrs.nerve}`;
-    this.panel.add(pixelText(this, x + w - 6, y + 4, ready ? attrs : `負傷・休養 ${m.injuredDays} 天`, 7, ready ? '#b0bec5' : '#ef9a9a').setOrigin(1, 0));
+    this.panel.add(pixelText(this, x + w - 6, y + 4, ready ? attrs : `負傷・休養 ${m.injuredDays} 天`, 8, ready ? '#b0bec5' : '#ef9a9a').setOrigin(1, 0));
     if (!ready) return;
     bg.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
       AudioManager.ui('tap');
