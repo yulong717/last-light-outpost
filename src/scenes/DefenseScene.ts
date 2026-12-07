@@ -69,9 +69,8 @@ import {
 import { update } from './defense/update';
 import { drawBackdrop, wireFeedback, wireRig } from './defense/view';
 
-/** 從結算畫面進來時帶的資料：newDay 代表撐過一夜、進入新的一天 */
+/** 進入據點時帶的資料 */
 export interface DefenseSceneData {
-  newDay?: boolean;
   /** 換據點時拆掉舊建築退回的廢料（顯示用） */
   refund?: number;
   /** 新遊戲：看完序章先打一場開局教學，打完才進入第一天白天 */
@@ -366,7 +365,7 @@ export class DefenseScene extends Phaser.Scene {
       this.scene.stop('BuildUI');
     });
     if (data.tutorial) startTutorial(this);
-    else startDay(this, !!data.newDay);
+    else startDay(this);
     if (data.refund) this.time.delayedCall(500, () => this.fx.popText(this.homeX + 40, LANE_TOP - 40, `換據點：舊建築拆回 +${data.refund} 廢料`, '#f5d76e'));
   }
 

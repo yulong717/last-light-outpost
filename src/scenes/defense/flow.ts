@@ -4,7 +4,6 @@ import { BoltPickups } from '../../systems/BoltPickups';
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, GROUND_Y, LANE_TOP, clampLaneY } from '../../config';
 import { DUAL } from '../../data/buildings';
-import { ECONOMY } from '../../data/buildings';
 import { pixelText } from '../../utils/text';
 import { MeleeSystem } from '../../systems/MeleeSystem';
 import { nightGrade } from '../../fx/Atmosphere';
@@ -78,8 +77,8 @@ export function finishTutorial(self: DefenseScene, skipped = false): void {
   });
 }
 
-/** 白天：布置據點。新的一天先入帳白天搜刮的廢料 */
-export function startDay(self: DefenseScene, newDay: boolean): void {
+/** 白天：布置據點（新的一天在夜晚結算時就開好了，見 update.ts finish） */
+export function startDay(self: DefenseScene): void {
   self.phase = 'day';
   // 黃昏的暖色濾鏡，入夜時淡掉
   self.dusk = self.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xff9a4a, 0.1).setOrigin(0).setScrollFactor(0).setDepth(89);
@@ -88,15 +87,6 @@ export function startDay(self: DefenseScene, newDay: boolean): void {
   const data: BuildUIData = { mode: self.build, onStartNight: () => startNight(self), onExplore: () => goExplore(self) };
   self.scene.launch('BuildUI', data);
   showStoryIntro(self);
-  if (newDay) {
-    // 新的一天：探索時段補滿、換情報、負傷隊員休養一天
-    GameState.startNewDay();
-    GameState.data.scrap += ECONOMY.dailySalvage;
-    self.time.delayedCall(300, () => {
-      self.fx.popText(self.homeX, LANE_TOP - 40, `附近撿拾 +${ECONOMY.dailySalvage} 廢料`, '#f5d76e');
-      self.build.events.emit('changed');
-    });
-  }
 }
 
 /** 主線：序章或新章節的開場，還沒看過就跳出來 */

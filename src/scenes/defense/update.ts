@@ -331,6 +331,9 @@ export function finish(self: DefenseScene, survived: boolean, reason: GameOverDa
       self.scrapEarned += b.amount;
     }
     GameState.data.day += 1;
+    // 新的一天直接在這裡開：探索時段補滿、換情報、負傷隊員休養，再入帳附近撿拾的廢料（結算後自動回路線圖）
+    GameState.startNewDay();
+    GameState.data.scrap += ECONOMY.dailySalvage;
     GameState.save();
   }
   const data: GameOverData = {
@@ -339,6 +342,7 @@ export function finish(self: DefenseScene, survived: boolean, reason: GameOverDa
     kills: self.kills,
     headshots: self.headshots,
     scrapEarned: self.scrapEarned,
+    salvage: survived ? ECONOMY.dailySalvage : 0,
   };
   self.time.delayedCall(800, () => self.scene.start('GameOver', data));
 }
