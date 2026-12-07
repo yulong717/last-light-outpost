@@ -3,6 +3,7 @@ import { PAD, weaponArt, type PartName, type WeaponArtInfo } from '../art/Weapon
 import { getFirearm, getMelee, type FirearmDef } from '../data/weapons';
 import { rotFrame, rotatedWeapon, type GripAnchor } from '../art/MeleeGrip';
 import { Fx } from '../fx/Fx';
+import { armSegs, handSegs, paintSegs } from '../art/ArmPaint';
 
 /** 手臂與手的顏色（主角固定；隊員依外觀換色） */
 export interface RigColors {
@@ -58,7 +59,9 @@ interface ReloadAnim {
   done: Set<string>;
 }
 
-const OUTLINE = 0x140804;
+/** 肩膀相對腳底的水平位置（面向右、肩高 44 時，邏輯像素） */
+const SHOULDER_BACK = -7;
+const SHOULDER_FRONT = 5;
 const ease = (k: number) => k * k * (3 - 2 * k);
 const seg = (k: number, a: number, b: number) => Phaser.Math.Clamp((k - a) / (b - a), 0, 1);
 
@@ -253,10 +256,13 @@ export class WeaponRig {
     f.clear().setDepth(pose.depth + 0.006);
 
     // 肩膀：前肩（扳機手）、後肩（護木手）
-    const sx = pose.footX + 3 * flip * s;
+    // 肩膀貼在身體貼圖真正的肩頭：扳機手從後肩（槍托抵住的那側）出來，護木手從前肩出來。
+    // 位置以 128 阿凱量測（肩高 44：後肩 -7、前肩 +5），其他身形依肩高等比
     const lift = pose.shoulder ?? 35;
+    const bk = lift / 44;
+    const sx = pose.footX + SHOULDER_BACK * bk * flip * s;
     const sy = pose.footY - lift * s - pose.bob;
-    const s2x = pose.footX - 1 * flip * s;
+    const s2x = pose.footX + SHOULDER_FRONT * bk * flip * s;
     const s2y = pose.footY - (lift - 1) * s - pose.bob;
 
     if (this.bodyDrawsArms && this.melee && this.grip) {
@@ -390,7 +396,10 @@ export class WeaponRig {
     const cos = Math.cos(a);
     const sin = Math.sin(a);
     // 局部（槍身座標，x 沿槍管、y 往槍的下方）→ 世界
-    const reach = (map.reach - this.kick) * s;
+    // 長槍：槍托尾端抵在後肩上（握把到槍托的長度決定往前伸多少），不會整截戳到背後
+    const handgun = this.def?.cls === 'pistol' || this.def?.cls === 'revolver';
+    const baseReach = handgun ? map.reach : Math.max(map.reach, map.grip[0] - 3);
+    const reach = (baseReach - this.kick) * s;
     const gx = sx + Math.cos(pose.aim) * reach - Math.sin(pose.aim) * map.drop * flip * s;
     const gy = sy + Math.sin(pose.aim) * reach + Math.cos(pose.aim) * map.drop * flip * s;
     const toW = (lx: number, ly: number) => ({ x: gx + (lx * cos - ly * flip * sin) * s, y: gy + (lx * sin + ly * flip * cos) * s });
@@ -449,10 +458,17 @@ export class WeaponRig {
       hand2 = toW(fx, fy);
     } else hand2 = toW(1, 1);
 
-    this.arm(b, s2x, s2y, hand2.x, hand2.y);
-    this.arm(f, sx, sy, grip.x, grip.y);
-    this.hand(f, grip.x, grip.y);
-    this.hand(f, hand2.x, hand2.y);
+    // 扳機手沿握把往下握住；護木手沿槍管托住，換彈拿東西時掌心朝前
+    const dirOf = (lx: number, ly: number) => {
+      const o = toW(0, 0);
+      const p = toW(lx, ly);
+      return Math.atan2(p.y - o.y, p.x - o.x);
+    };
+    const gripDir = dirOf(-0.35, 1);
+    const foreDir = dirOf(1, 0.15);
+    paintSegs(b, armSegs(this.colors, s2x, s2y, hand2.x, hand2.y, s, { hand: false }));
+    paintSegs(f, armSegs(this.colors, sx, sy, grip.x, grip.y, s, { handDir: gripDir }));
+    paintSegs(f, handSegs(this.colors, hand2.x, hand2.y, s, foreDir));
 
     if (heldTex && this.scene.textures.exists(heldTex)) {
       this.held.setTexture(heldTex).setVisible(true).setPosition(hand2.x, hand2.y + 1).setRotation(a).setFlipY(flip < 0).setScale(s).setDepth(pose.depth + 0.007);
@@ -514,26 +530,6 @@ export class WeaponRig {
     }
   }
 
-  /** 像素風手臂：深色外框 + 袖子顏色，逐點畫，不會糊 */
-  private arm(g: Phaser.GameObjects.Graphics, x1: number, y1: number, x2: number, y2: number): void {
-    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1))));
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= n; i++) pts.push([Math.round(x1 + ((x2 - x1) * i) / n), Math.round(y1 + ((y2 - y1) * i) / n)]);
-    g.fillStyle(OUTLINE, 1);
-    for (const [x, y] of pts) g.fillRect(x - 2, y - 2, 5, 5);
-    g.fillStyle(this.colors.sleeve, 1);
-    for (const [x, y] of pts) g.fillRect(x - 1, y - 1, 3, 3);
-    g.fillStyle(this.colors.sleeveHi, 1);
-    for (const [x, y] of pts) g.fillRect(x - 1, y - 1, 3, 1);
-  }
-
-  private hand(g: Phaser.GameObjects.Graphics, x: number, y: number): void {
-    const hx = Math.round(x);
-    const hy = Math.round(y);
-    g.fillStyle(OUTLINE, 1).fillRect(hx - 2, hy - 2, 5, 5);
-    g.fillStyle(this.colors.skin, 1).fillRect(hx - 1, hy - 1, 3, 3);
-  }
-
   /** 近戰：槍收起來，手上換成近戰武器，依揮擊階段畫角度 */
   private drawMelee(pose: RigPose, sx: number, sy: number, s2x: number, s2y: number, s: number, flip: number): void {
     const m = this.melee!;
@@ -582,15 +578,16 @@ export class WeaponRig {
       .setFlipY(flip < 0)
       .setScale(s)
       .setDepth(pose.depth + 0.004);
-    this.arm(this.front, sx, sy, gx, gy);
+    // 握拳方向：垂直於武器（握柄穿過拳頭）
+    const fist = a + (Math.PI / 2) * flip;
     // 雙手武器：後手握在握柄後段
     if (heavy) {
       const hx = gx - Math.cos(a) * 3 * s;
       const hy = gy - Math.sin(a) * 3 * s;
-      this.arm(this.back, s2x, s2y, hx, hy);
-      this.hand(this.front, hx, hy);
+      paintSegs(this.back, armSegs(this.colors, s2x, s2y, hx, hy, s, { hand: false }));
+      paintSegs(this.front, handSegs(this.colors, hx, hy, s, fist));
     }
-    this.hand(this.front, gx, gy);
+    paintSegs(this.front, armSegs(this.colors, sx, sy, gx, gy, s, { handDir: fist }));
   }
 
   destroy(): void {
