@@ -59,6 +59,9 @@ interface ReloadAnim {
   done: Set<string>;
 }
 
+/** 肩膀相對腳底的水平位置（面向右、肩高 44 時，邏輯像素） */
+const SHOULDER_BACK = -7;
+const SHOULDER_FRONT = 5;
 const ease = (k: number) => k * k * (3 - 2 * k);
 const seg = (k: number, a: number, b: number) => Phaser.Math.Clamp((k - a) / (b - a), 0, 1);
 
@@ -253,10 +256,13 @@ export class WeaponRig {
     f.clear().setDepth(pose.depth + 0.006);
 
     // 肩膀：前肩（扳機手）、後肩（護木手）
-    const sx = pose.footX + 3 * flip * s;
+    // 肩膀貼在身體貼圖真正的肩頭：扳機手從後肩（槍托抵住的那側）出來，護木手從前肩出來。
+    // 位置以 128 阿凱量測（肩高 44：後肩 -7、前肩 +5），其他身形依肩高等比
     const lift = pose.shoulder ?? 35;
+    const bk = lift / 44;
+    const sx = pose.footX + SHOULDER_BACK * bk * flip * s;
     const sy = pose.footY - lift * s - pose.bob;
-    const s2x = pose.footX - 1 * flip * s;
+    const s2x = pose.footX + SHOULDER_FRONT * bk * flip * s;
     const s2y = pose.footY - (lift - 1) * s - pose.bob;
 
     if (this.bodyDrawsArms && this.melee && this.grip) {
@@ -390,7 +396,10 @@ export class WeaponRig {
     const cos = Math.cos(a);
     const sin = Math.sin(a);
     // 局部（槍身座標，x 沿槍管、y 往槍的下方）→ 世界
-    const reach = (map.reach - this.kick) * s;
+    // 長槍：槍托尾端抵在後肩上（握把到槍托的長度決定往前伸多少），不會整截戳到背後
+    const handgun = this.def?.cls === 'pistol' || this.def?.cls === 'revolver';
+    const baseReach = handgun ? map.reach : Math.max(map.reach, map.grip[0] - 3);
+    const reach = (baseReach - this.kick) * s;
     const gx = sx + Math.cos(pose.aim) * reach - Math.sin(pose.aim) * map.drop * flip * s;
     const gy = sy + Math.sin(pose.aim) * reach + Math.cos(pose.aim) * map.drop * flip * s;
     const toW = (lx: number, ly: number) => ({ x: gx + (lx * cos - ly * flip * sin) * s, y: gy + (lx * sin + ly * flip * cos) * s });
