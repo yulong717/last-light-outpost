@@ -213,7 +213,7 @@ export class BuildUIScene extends Phaser.Scene {
     const st = GameState.data;
     this.frame(74);
     this.text(PANEL_X + 10, PANEL_Y + 7, out.barricadeL ? '小店門面' : '據點外牆', 9, '#f5d76e');
-    this.text(PANEL_X + 10, PANEL_Y + 24, `耐久 ${st.baseHp} / ${st.baseMaxHp}　歸零就失守`, 8, '#c8c8c8');
+    this.text(PANEL_X + 10, PANEL_Y + 24, `耐久 ${st.baseHp} / ${st.baseMaxHp}　歸零霧屍就會湧進來`, 8, '#c8c8c8');
     this.actionButton(PANEL_X + 8, PANEL_Y + 42, PANEL_W - 16, '修理', out.wallRepairQuote(), () => this.mode.repair(), true);
   }
 

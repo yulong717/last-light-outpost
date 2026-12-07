@@ -60,14 +60,22 @@ export function zombieContext(self: DefenseScene, front: Front = self.fronts[0],
           }
         },
       }
-    : {
-        blockX: front.baseX,
-        hitBlock: (d: number) => {
-          const st = GameState.data;
-          st.baseHp = Math.max(0, st.baseHp - d);
-          GameEvents.of(self).emit('base:hit', { damage: d, hp: st.baseHp, maxHp: st.baseMaxHp, x: front.baseX });
-        },
-      };
+    : GameState.data.baseHp <= 0
+      ? // 據點外牆破了：不再有擋路線，霧屍湧進來全場追人（失敗只看主角倒不倒下）
+        { blockX: front.baseX - front.side * WORLD_WIDTH * 2, hitBlock: () => {}, aggroRange: WORLD_WIDTH * 2 }
+      : {
+          blockX: front.baseX,
+          hitBlock: (d: number) => {
+            const st = GameState.data;
+            const was = st.baseHp;
+            st.baseHp = Math.max(0, st.baseHp - d);
+            GameEvents.of(self).emit('base:hit', { damage: d, hp: st.baseHp, maxHp: st.baseMaxHp, x: front.baseX });
+            if (was > 0 && st.baseHp <= 0) {
+              self.fx.popText(front.baseX + front.side * 40, LANE_TOP - 30, '據點破了！霧屍湧進來了', '#ff6b6b');
+              self.cameras.main.shake(220, 0.008);
+            }
+          },
+        };
   const minFront = blocker.blockX;
   return {
     ...blocker,
@@ -252,9 +260,8 @@ export function update(self: DefenseScene, _time: number, deltaMs: number): void
 
   self.events.emit('hud', hud(self));
 
-  // 勝負
-  if (GameState.data.baseHp <= 0) finish(self, false, 'base');
-  else if (!self.player.alive) finish(self, false, 'player');
+  // 勝負：只有主角倒下才算失敗；據點破了霧屍會湧進來，但守到天亮仍算撐過（夥伴陣亡則永久離隊）
+  if (!self.player.alive) finish(self, false);
   else if (self.spawner.done && self.zombies.length === 0 && !self.rescue?.busy) finish(self, true);
 }
 
@@ -310,7 +317,7 @@ export function hud(self: DefenseScene): HudData {
   };
 }
 
-export function finish(self: DefenseScene, survived: boolean, reason: GameOverData['reason'] = 'base'): void {
+export function finish(self: DefenseScene, survived: boolean): void {
   self.ended = true;
   self.outpost.persist();
   // 彈匣裡剩的子彈退回備彈
@@ -338,7 +345,6 @@ export function finish(self: DefenseScene, survived: boolean, reason: GameOverDa
   }
   const data: GameOverData = {
     survived,
-    reason,
     kills: self.kills,
     headshots: self.headshots,
     scrapEarned: self.scrapEarned,
