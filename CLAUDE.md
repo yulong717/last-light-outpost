@@ -16,14 +16,14 @@
 |---|---|
 | `src/main.ts` | 遊戲設定與所有場景註冊 |
 | `src/config.ts` | 畫面尺寸等全域常數 |
-| `src/scenes/` | 各畫面：`DefenseScene` 夜晚防守、`UIScene` 戰鬥 HUD、`BuildUIScene` 白天布置、`ExploreMapScene` 大地圖、`ExploreFieldScene` 探索關卡、`ExpeditionScene` 搜刮、`SiegeScene` 圍困救援、`Qte/Lock/WiringScene` 探索小遊戲、`ComicScene` 漫畫演出、`Prologue/HeroSelect/Menu/Armory/Bestiary/GameOver` |
-| `src/entities/` | `Player`、`Zombie`、`Companion`、`Barricade`、`Building`、`WeaponRig`（手持武器骨架） |
+| `src/scenes/` | 各畫面：`DefenseScene` 夜晚防守（細節在 `scenes/defense/`：`flow` 流程、`field` 戰場、`update` 每格更新與結算、`view` 畫面回饋）、`UIScene` 戰鬥 HUD、`BuildUIScene` 白天布置、`ExploreMapScene` 大地圖、`ExploreFieldScene` 探索關卡（細節在 `scenes/exploreField/`：`setup` 布置、`stealth` 潛行、`hud`、`update` 每格更新與結算）、`ExpeditionScene` 搜刮、`SiegeScene` 圍困救援、`Qte/Lock/WiringScene` 探索小遊戲、`ComicScene` 漫畫演出、`Prologue/HeroSelect/Menu/Armory/Bestiary/GameOver` |
+| `src/entities/` | `Player`、`Zombie`（行為在 `zombieAI`、受傷與身體狀態在 `zombieBody`、參數在 `zombieTuning`）、`Companion`、`Barricade`、`Building`、`WeaponRig`（手持武器骨架） |
 | `src/systems/` | 戰鬥與流程系統：`MeleeSystem`、`WeaponSystem`、`WaveSpawner`、`ZombieFactory`、`CompanionSystem`、`Tutorial`、`GameEvents`（事件匯流排）… |
 | `src/data/` | 純資料表：武器、霧屍、波次、路線 `route`、探索事件 `explore`、劇情、隊員生成 `crew*` |
 | `src/state/` | `GameState`（存檔與全域狀態）、操作設定 |
 | `src/art/` | 程式繪圖與貼圖組合：`ZombieComposer`、`ZombieGore`、`crewPaint`、`PropArt`、`EventArt`… |
 | `src/render/` | 128 高解析度貼圖：`HiResAssets`、`hiresManifest`、`RenderScale` |
-| `src/scenery/` | 場景與地形：`SceneryBuilder`、`PropSystem`、`FacadeModules`、`Terrain` |
+| `src/scenery/` | 場景與地形：`SceneryBuilder`（總入口與天空遠景地面；建築正面在 `sceneryFacades`／`facadePainters`、室內在 `sceneryInterior`、共用工具在 `sceneryCommon`）、`PropSystem`、`FacadeModules`、`Terrain` |
 | `src/fx/` `src/feel/` | 特效、霧、鏡頭震動、準星、手感參數 |
 | `src/audio/` | 程式生成音效與音樂 |
 | `src/comic/` | 漫畫分格演出 |
@@ -34,7 +34,9 @@
 
 ### 大檔（只讀相關段落）
 
-`scenery/SceneryBuilder.ts` 71KB、`entities/Zombie.ts` 70KB、`scenes/ExploreFieldScene.ts` 65KB、`scenes/DefenseScene.ts` 65KB、`art/crewPaint.ts` 44KB、`scenes/SiegeScene.ts` 43KB、`art/ZombieComposer.ts` 40KB、`art/PropArt.ts`、`art/EventArt.ts`、`data/explore.ts`、`data/weapons.ts`、`systems/MeleeSystem.ts`、`data/scenery.ts`、`scenes/UIScene.ts`、`audio/SfxBank.ts`（皆 30KB 以上）
+`art/crewPaint.ts` 44KB、`data/explore.ts` 43KB、`scenes/SiegeScene.ts` 43KB、`art/ZombieComposer.ts` 40KB、`art/PropArt.ts`、`art/EventArt.ts`、`systems/MeleeSystem.ts`、`data/scenery.ts`、`data/weapons.ts`、`scenes/UIScene.ts`、`audio/SfxBank.ts`（皆 30KB 以上）
+
+場景類別拆分慣例：類別本體只留欄位、`create` 與小方法，大段邏輯放在同名子資料夾的模組裡，寫成 `function foo(self: XxxScene, ...)`，類別內用 `foo(this, ...)` 呼叫。新增邏輯時沿用這個做法，不要再把單檔養到 60KB 以上。
 
 ### 文件索引（`docs/`）
 
