@@ -1,12 +1,12 @@
 {
  "id": "axe",
  "width": 28,
- "height": 8,
+ "height": 6,
  "grip": [
-  6,
-  4
+  3,
+  2
  ],
  "outline": 1,
  "facing": "right",
- "source": "art/meta/raw/batch4/E4_melee.jpg"
+ "source": "art/meta/raw/weapons01/melee.jpg (Meta style 2)"
 }

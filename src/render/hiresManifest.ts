@@ -150,7 +150,6 @@ export const HIRES_GEN_IMAGES: string[] = [
   'wpn_m1911_mag',
   'wpn_m249_action',
   'wpn_m249_body',
-  'wpn_m249_hinge',
   'wpn_m249_mag',
   'wpn_m4a1_action',
   'wpn_m4a1_body',

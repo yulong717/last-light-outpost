@@ -5,16 +5,17 @@
  "outline": 1,
  "facing": "right",
  "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "source": "art/meta/raw/weapons01 (Meta style 2)",
  "grip": [
   3,
-  7
+  6
  ],
  "muzzle": [
   17,
   3
  ],
  "eject": [
-  6,
+  7,
   4
  ],
  "reach": 13,
@@ -22,10 +23,10 @@
  "parts": {
   "mag": {
    "box": [
-    3,
-    2,
+    4,
+    0,
     7,
-    5
+    7
    ]
   },
   "body": {

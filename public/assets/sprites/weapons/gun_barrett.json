@@ -1,31 +1,44 @@
 {
  "id": "barrett",
  "width": 53,
- "height": 13,
+ "height": 18,
  "outline": 1,
  "facing": "right",
  "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "source": "art/meta/raw/weapons01 (Meta style 2)",
  "grip": [
   13,
-  9
+  10
  ],
  "muzzle": [
   51,
-  5
+  8
  ],
  "eject": [
-  21,
-  4
+  24,
+  8
  ],
  "reach": 6,
  "drop": 2,
  "parts": {
-  "mag": {
+  "action": {
    "box": [
     17,
-    6,
-    7,
-    6
+    5,
+    8,
+    5
+   ],
+   "travel": [
+    -3,
+    0
+   ]
+  },
+  "mag": {
+   "box": [
+    20,
+    8,
+    8,
+    7
    ]
   },
   "body": {
@@ -33,24 +46,12 @@
     0,
     0,
     53,
-    13
-   ]
-  },
-  "action": {
-   "box": [
-    26,
-    3,
-    4,
-    3
-   ],
-   "travel": [
-    -5,
-    0
+    18
    ]
   }
  },
  "fore": [
-  34,
-  7
+  33,
+  9
  ]
 }

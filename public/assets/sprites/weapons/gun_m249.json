@@ -1,69 +1,57 @@
 {
  "id": "m249",
  "width": 48,
- "height": 11,
+ "height": 14,
  "outline": 1,
  "facing": "right",
  "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "source": "art/meta/raw/weapons01 (Meta style 2)",
  "grip": [
-  12,
-  7
+  14,
+  8
  ],
  "muzzle": [
   46,
-  4
+  5
  ],
  "eject": [
-  18,
-  5
+  20,
+  4
  ],
  "reach": 6,
  "drop": 2,
  "parts": {
-  "hinge": {
+  "action": {
    "box": [
-    8,
+    20,
     0,
-    15,
-    4
+    7,
+    5
    ],
-   "pivot": [
-    21,
-    2
-   ],
-   "openDeg": 40
+   "travel": [
+    -3,
+    0
+   ]
   },
   "mag": {
    "box": [
-    16,
-    4,
+    18,
+    5,
     8,
-    7
+    9
    ]
   },
   "body": {
    "box": [
     0,
-    1,
+    0,
     48,
-    10
-   ]
-  },
-  "action": {
-   "box": [
-    19,
-    3,
-    4,
-    3
-   ],
-   "travel": [
-    -4,
-    0
+    14
    ]
   }
  },
  "fore": [
-  28,
-  5
+  27,
+  6
  ]
 }
