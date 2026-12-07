@@ -1,20 +1,21 @@
 {
  "id": "coach",
  "width": 37,
- "height": 8,
+ "height": 15,
  "outline": 1,
  "facing": "right",
  "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "source": "art/meta/raw/weapons01 (Meta style 2)",
  "grip": [
-  10,
-  5
+  14,
+  7
  ],
  "muzzle": [
   35,
   3
  ],
  "eject": [
-  15,
+  20,
   3
  ],
  "reach": 6,
@@ -22,14 +23,14 @@
  "parts": {
   "hinge": {
    "box": [
-    15,
-    1,
-    22,
-    5
+    19,
+    0,
+    18,
+    9
    ],
    "pivot": [
-    16,
-    4
+    20,
+    5
    ],
    "openDeg": 35
   },
@@ -37,13 +38,13 @@
    "box": [
     0,
     0,
-    17,
-    8
+    37,
+    15
    ]
   }
  },
  "fore": [
-  21,
-  4
+  27,
+  5
  ]
 }

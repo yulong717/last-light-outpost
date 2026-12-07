@@ -6,7 +6,7 @@ import { DAY_HOURS, ROUTE_NODES, getNode, stageOpen } from '../data/route';
 import { EXPLORE_TIME, SUPPLIES, SUPPLY_PRICE, ZONES, INTEL, type IntelKind, type Loot, type SupplyId } from '../data/explore';
 import { CHAPTERS, chaptersFor, startZones, type Chapter } from '../data/story';
 import { getHero, type HeroId } from '../data/heroes';
-import { AMMO, DUPLICATE_WEAPON_SCRAP, MAX_GUNS, START_LOADOUT, getFirearm, getMelee, getWeapon, type AmmoType } from '../data/weapons';
+import { AMMO, DUPLICATE_WEAPON_SCRAP, START_LOADOUT, gunSlot, getFirearm, getMelee, getWeapon, type AmmoType } from '../data/weapons';
 
 /**
  * 跨場景的遊戲進度。之後白天探索、據點升級、存檔都會讀寫這裡。
@@ -89,8 +89,10 @@ function finishedStory(): StoryProgress {
 export interface ArmoryData {
   /** 擁有的武器 id（槍與近戰） */
   owned: string[];
-  /** 帶上場的槍（最多 MAX_GUNS 把，依 1/2/3 鍵順序） */
-  loadout: string[];
+  /** 主武器（長槍，1 鍵）；沒帶就是 null */
+  primary: string | null;
+  /** 副武器（手槍，2 鍵）；沒帶就是 null */
+  secondary: string | null;
   /** 帶上場的近戰武器 */
   melee: string;
   /** 各口徑備彈（彈匣裡的不算） */
@@ -99,16 +101,27 @@ export interface ArmoryData {
   finitePistol?: boolean;
 }
 
+/** 起始槍枝分到主／副武器槍位（同一格有兩把就留第一把） */
+function slotsOf(guns: string[]): { primary: string | null; secondary: string | null } {
+  const pick = (slot: 'primary' | 'secondary') => guns.find((id) => { const d = getFirearm(id); return d && gunSlot(d) === slot; }) ?? null;
+  return { primary: pick('primary'), secondary: pick('secondary') };
+}
+
+/** 主角身上的槍，依 1／2 鍵順序（主武器、副武器；空的槍位略過） */
+export function carriedGuns(a: ArmoryData): string[] {
+  return [a.primary, a.secondary].filter((id): id is string => !!id);
+}
+
 function freshArmory(hero?: HeroId): ArmoryData {
   const ammo = Object.fromEntries(Object.values(AMMO).map((a) => [a.id, a.start])) as Record<AmmoType, number>;
   if (!hero) {
-    return { owned: [...START_LOADOUT.guns, START_LOADOUT.melee], loadout: [...START_LOADOUT.guns], melee: START_LOADOUT.melee, ammo };
+    return { owned: [...START_LOADOUT.guns, START_LOADOUT.melee], ...slotsOf(START_LOADOUT.guns), melee: START_LOADOUT.melee, ammo };
   }
   const h = getHero(hero);
   for (const [t, n] of Object.entries(h.ammo) as [AmmoType, number][]) ammo[t] = n;
   return {
     owned: [...h.guns, h.melee],
-    loadout: [...h.guns],
+    ...slotsOf(h.guns),
     melee: h.melee,
     ammo,
     ...(h.infinitePistol ? {} : { finitePistol: true }),
@@ -123,7 +136,7 @@ export interface SavedBuilding {
 }
 
 const SAVE_KEY = 'llo-save';
-const SAVE_VERSION = 5;
+const SAVE_VERSION = 6;
 
 function fresh(hero: HeroId = 'soldier'): GameStateData {
   const story = freshStory(hero);
@@ -393,7 +406,11 @@ class GameStateStore {
         continue;
       }
       d.armory.owned.push(id);
-      if (def.kind === 'firearm' && d.armory.loadout.length < MAX_GUNS) d.armory.loadout.push(id);
+      // 撿到的槍：那個槍位空著就直接帶上
+      if (def.kind === 'firearm') {
+        const slot = gunSlot(def);
+        if (!d.armory[slot]) d.armory[slot] = id;
+      }
     }
     d.scrap += overflowScrap;
     const recruits = [
@@ -437,15 +454,19 @@ class GameStateStore {
     return true;
   }
 
-  /** 槍帶上／卸下（至少留一把）。已經配給隊員的槍不能直接拿走，要先到名冊收回 */
-  toggleLoadout(id: string): void {
+  /** 帶上這把槍：放進它的槍位（主武器或副武器），原本那格的槍掛回牆上。隊員拿著的要先到名冊收回 */
+  equipGun(id: string): void {
+    const d = getFirearm(id);
+    if (!d || !this.owns(id) || this.crewHolder(id)) return;
+    this.data.armory[gunSlot(d)] = id;
+  }
+
+  /** 把槍掛回牆上（身上至少留一把槍） */
+  unequipGun(id: string): void {
     const a = this.data.armory;
-    if (!getFirearm(id) || !this.owns(id)) return;
-    if (a.loadout.includes(id)) {
-      if (a.loadout.length > 1) a.loadout = a.loadout.filter((g) => g !== id);
-    } else if (a.loadout.length < MAX_GUNS && !this.crewHolder(id)) {
-      a.loadout.push(id);
-    }
+    if (carriedGuns(a).length <= 1) return;
+    if (a.primary === id) a.primary = null;
+    if (a.secondary === id) a.secondary = null;
   }
 
   equipMelee(id: string): void {
@@ -462,7 +483,7 @@ class GameStateStore {
   /** 誰拿著這把武器（主角回傳 'player'） */
   weaponHolder(id: string): 'player' | CrewMember | null {
     const a = this.data.armory;
-    if (a.loadout.includes(id) || a.melee === id) return 'player';
+    if (a.primary === id || a.secondary === id || a.melee === id) return 'player';
     return this.data.crew.find((c) => c.weaponId === id) ?? null;
   }
 
@@ -517,7 +538,7 @@ class GameStateStore {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
       const parsed = JSON.parse(raw) as GameStateData;
-      // 開發中不做舊存檔轉換：版本不同就當作沒有存檔（v4：武器改版、商店不賣槍）
+      // 開發中不做舊存檔轉換：版本不同就當作沒有存檔（v6：槍改成主武器＋副武器兩格）
       if (parsed.version !== SAVE_VERSION) return false;
       if (!parsed.armory) parsed.armory = freshArmory('soldier');
       parsed.hero ??= 'soldier';

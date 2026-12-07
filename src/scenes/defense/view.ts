@@ -7,7 +7,7 @@ import type { FirearmDef } from '../../data/weapons';
 import { FEEL } from '../../feel/FeelConfig';
 import { rumble } from '../../feel/Haptics';
 import { GameEvents } from '../../systems/GameEvents';
-import { GameState } from '../../state/GameState';
+import { GameState, carriedGuns } from '../../state/GameState';
 import { outpostScenery } from '../../scenery/locations';
 import type { DefenseScene } from '../DefenseScene';
 import { onBurst } from './field';
@@ -50,7 +50,7 @@ export function updateRig(self: DefenseScene, dt: number, aimX: number, aimY: nu
     a = Math.PI + Phaser.Math.Clamp(rel, -lim, lim);
   }
   // 沒有槍（阿凱開局）就不畫槍，近戰武器照樣畫
-  const armed = self.weapons ? !self.weapons.unarmed : GameState.data.armory.loadout.length > 0;
+  const armed = self.weapons ? !self.weapons.unarmed : carriedGuns(GameState.data.armory).length > 0;
   self.rig.setVisible(p.alive && armed);
   self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, depth: p.sprite.depth, shoulder: p.shoulderLift });
 }

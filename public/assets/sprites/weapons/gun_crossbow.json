@@ -1,48 +1,49 @@
 {
  "id": "crossbow",
  "width": 29,
- "height": 12,
+ "height": 13,
  "outline": 1,
  "facing": "right",
  "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "source": "art/meta/raw/weapons01 (Meta style 2)",
  "grip": [
-  10,
-  8
+  9,
+  7
  ],
  "muzzle": [
   27,
-  5
+  6
  ],
  "eject": [
   13,
-  4
+  5
  ],
  "reach": 6,
  "drop": 1,
  "parts": {
+  "action": {
+   "box": [
+    11,
+    4,
+    15,
+    5
+   ],
+   "travel": [
+    2,
+    0
+   ]
+  },
   "body": {
    "box": [
     0,
     0,
     29,
-    12
-   ]
-  },
-  "action": {
-   "box": [
-    8,
-    3,
-    18,
-    3
-   ],
-   "travel": [
-    3,
-    0
+    13
    ]
   }
  },
  "fore": [
-  18,
-  6
+  17,
+  7
  ]
 }

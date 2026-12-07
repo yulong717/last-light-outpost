@@ -8,7 +8,7 @@ import { pixelText } from '../../utils/text';
 import { Announcer } from '../../ui/Announcer';
 import { Barricade } from '../../entities/Barricade';
 import { Zombie } from '../../entities/Zombie';
-import { GameState } from '../../state/GameState';
+import { GameState, carriedGuns } from '../../state/GameState';
 import { AMMO } from '../../data/weapons';
 import { getFirearm } from '../../data/weapons';
 import type { DefenseScene } from '../DefenseScene';
@@ -63,7 +63,7 @@ export function updateSideTags(self: DefenseScene): void {
 
 /** 戰場上的物資箱：廢料，偶爾有手上槍的子彈 */
 export function crateLoot(_self: DefenseScene) {
-  const guns = GameState.data.armory.loadout.map((id) => getFirearm(id)).filter((d) => d && !d.infiniteReserve);
+  const guns = carriedGuns(GameState.data.armory).map((id) => getFirearm(id)).filter((d) => d && !d.infiniteReserve);
   const loot: { scrap: number; ammo?: Partial<Record<keyof typeof AMMO, number>> } = { scrap: Phaser.Math.Between(4, 10) };
   if (guns.length && Math.random() < 0.6) {
     const g = Phaser.Utils.Array.GetRandom(guns)!;

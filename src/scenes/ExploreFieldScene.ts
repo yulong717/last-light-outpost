@@ -27,7 +27,7 @@ import { HeroStatus } from '../ui/HeroStatus';
 import { createAtmosphere } from '../fx/Atmosphere';
 import { Fx } from '../fx/Fx';
 import { InputManager } from '../input/InputManager';
-import { GameState } from '../state/GameState';
+import { GameState, carriedGuns } from '../state/GameState';
 import { HeroSystem } from '../systems/HeroSystem';
 import { LUCK } from '../data/heroes';
 import { MeleeSystem } from '../systems/MeleeSystem';
@@ -201,7 +201,7 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.player.hp = this.stage ? this.player.maxHp : Math.max(1, exp.hp);
     this.fx.attachShadow(this.player.sprite, 22);
     this.rig = new WeaponRig(this, this.player.rigColors ?? heroRigColors(GameState.data.hero ?? 'soldier'));
-    this.rig.setWeapon(GameState.data.armory.loadout[0] ?? 'm1911');
+    this.rig.setWeapon(carriedGuns(GameState.data.armory)[0] ?? 'm1911');
     const cam = this.cameras.main;
     this.uiCam = undefined;
     if (this.single) {
@@ -218,12 +218,12 @@ export class ExploreFieldScene extends Phaser.Scene {
     cam.fadeIn(250, 0, 0, 0);
 
     const armory = GameState.data.armory;
-    this.weapons = new WeaponSystem(this, armory.loadout, armory.ammo, !!armory.finitePistol, GameState.data.hero === 'lucky' ? LUCK.critChance : 0);
+    this.weapons = new WeaponSystem(this, carriedGuns(armory), armory.ammo, !!armory.finitePistol, GameState.data.hero === 'lucky' ? LUCK.critChance : 0);
     this.melee = new MeleeSystem(this, armory.melee);
     // 禁止開槍的關卡：一進場就拿著近戰武器，點畫面就是揮
     if (this.spec.meleeOnly) this.melee.lockStance();
     // 沒帶任何槍（純近戰主角）：整場都是近戰模式
-    if (GameState.data.armory.loadout.length === 0) this.melee.lockStance();
+    if (carriedGuns(GameState.data.armory).length === 0) this.melee.lockStance();
     this.heroSys = new HeroSystem(this, this.player, this.melee, () => this.zombies);
     this.heroSys.onKill = () => this.kills++;
     this.input2 = new InputManager(this, { x: this.player.footX + 200, y: this.player.footY - 30 });

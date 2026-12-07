@@ -26,10 +26,11 @@
 | 角色動作（阿凱、霧屍、隊員） | MiniMax H3（ComfyUI）：姿勢類用靜態圖、連續動作用影片取格 | `llo-tools/tools/art/ai/build_akai_new.py`、`build_zombie_new.py`、`build_brute.py`、`build_crew.py` | `C:\AI\llo-tools\art\ai\raw\` | [`AI_ART_PIPELINE.md`](AI_ART_PIPELINE.md)、[`ai-art/TEST_SPEC.md`](ai-art/TEST_SPEC.md)、[`ai-art/AKAI_COMBO.md`](ai-art/AKAI_COMBO.md)、[`ai-art/ZOMBIE_REACT.md`](ai-art/ZOMBIE_REACT.md)、[`ai-art/ZOMBIE_GORE.md`](ai-art/ZOMBIE_GORE.md) |
 | 防守物件、車輛、路障 | Meta AI 設定圖／H3 Image | `build_props.py`、`build_batch04.py` | `art/meta/raw/batch2～4` | LESSONS「靜態物件」「車輛換色」 |
 | 近戰武器 | Meta 設定圖＋握點 json | `build_weapon.py`、`build_grip.py` | `art/meta/raw/` | [`ai-art/MELEE_WEAPONS.md`](ai-art/MELEE_WEAPONS.md) |
-| 槍枝 | **程式畫**（材質字元圖，部件拆件） | `tools/art/ai/build_guns.py` | — | LESSONS「槍枝 10 把」 |
+| 槍枝 | Meta AI 畫風 2（部件從整把槍切） | `tools/art/ai/build_weapon_inhand.py` | `art/meta/raw/weapons01/` | 本表 §4.2 |
 | 街景背景（天空、遠景、中景、地面、立面模組） | Meta AI（無縫圖、長立面再切） | `tools/art/ai/build_bg02.py`、`build_batch04.py` | `art/meta/raw/bg02` | [`SCENERY.md`](SCENERY.md) |
 | 招牌、雨遮 | **程式畫**（Meta 只當參考） | `tools/art/ai/build_signs.py` | — | LESSONS「招牌模組」 |
 | 靜態插圖（首頁、序章、章節、事件、QTE） | Meta AI | `tools/art/ai/build_illus01.py` | `art/meta/raw/illus01` | [`ai-art/ILLUS_01.md`](ai-art/ILLUS_01.md)、[`COMIC_CINEMATICS.md`](COMIC_CINEMATICS.md) |
+| 軍械庫武器展示圖 | Meta AI（4×3 矩陣選畫風，再一張一類量產） | `tools/art/ai/build_weapon_display.py` | `art/meta/raw/weapons01/` | 本表 §4.2 |
 | 路線圖各段插圖（STAGE 標題卡、地點面板橫幅） | Meta AI A2 3×3 矩陣 | `tools/art/ai/build_stagemap.py` | 專案檔案 `game/route-v2/meta_stage_matrix_A2.png` | [`ROUTE.md`](ROUTE.md) |
 
 Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 25 秒→點縮圖開檢視器取圖網址→curl 抓 webp 轉 png（細節見 LESSONS 2026-12-02）。**每一批從 meta.ai 下載都要使用者先親口同意。**
@@ -78,8 +79,9 @@ Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 
 | 車輛（白紅藍綠、計程車、警車、機車、救護車、卡車、公車）＋燒毀版 | ✅ | |
 | 路燈（亮／熄） | ✅ | 52×202 |
 | 路障 7 種在地化（垃圾桶、貨架、課桌、輪胎、木箱、鷹架、家具） | ✅ | 28×56 |
-| 近戰武器本體 5 把 | ✅ | |
-| 槍枝 10 把（部件拆件） | ✅ | 程式畫 |
+| 近戰武器本體 5 把 | ✅ | 2026-12-08 改用 Meta 畫風 2（與軍械庫展示圖同一批），`tools/art/ai/build_weapon_inhand.py` |
+| 槍枝 10 把（部件拆件） | ✅ | 2026-12-08 改用 Meta 畫風 2：`tools/art/ai/build_weapon_inhand.py` 從整把槍切出 mag／action／hinge，錨點用比例座標標在腳本裡；寬度沿用舊版、高度照新圖比例。舊程式畫腳本 `build_guns.py` 不再使用 |
+| 軍械庫展示圖 15 把（牆上 `wpn_<id>_disp`、詳細頁 `wpn_<id>_big`，2 倍密度） | ✅ | Meta 矩陣選「畫風 2」（厚塗像素、舊化金屬、冷藍輪廓光），`tools/art/ai/build_weapon_display.py`；原圖 `art/meta/raw/weapons01/`（不進 git）；手上武器也用同一批原圖（見上兩列） |
 
 ### 4.3 場景
 | 項目 | 狀態 | 備註 |

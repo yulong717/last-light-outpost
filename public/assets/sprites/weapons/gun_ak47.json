@@ -1,10 +1,11 @@
 {
  "id": "ak47",
  "width": 38,
- "height": 13,
+ "height": 11,
  "outline": 1,
  "facing": "right",
  "note": "coordinates are PNG pixels (outline included); the game subtracts 1",
+ "source": "art/meta/raw/weapons01 (Meta style 2)",
  "grip": [
   13,
   6
@@ -14,18 +15,30 @@
   3
  ],
  "eject": [
-  19,
-  2
+  17,
+  3
  ],
  "reach": 6,
  "drop": 1,
  "parts": {
+  "action": {
+   "box": [
+    18,
+    0,
+    6,
+    5
+   ],
+   "travel": [
+    -5,
+    0
+   ]
+  },
   "mag": {
    "box": [
-    17,
-    4,
-    8,
-    9
+    16,
+    3,
+    7,
+    8
    ]
   },
   "body": {
@@ -33,24 +46,12 @@
     0,
     0,
     38,
-    10
-   ]
-  },
-  "action": {
-   "box": [
-    19,
-    2,
-    4,
-    3
-   ],
-   "travel": [
-    -5,
-    0
+    11
    ]
   }
  },
  "fore": [
-  26,
+  24,
   4
  ]
 }

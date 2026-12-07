@@ -14,7 +14,7 @@ import { AimReadout } from '../../ui/AimReadout';
 import { GameEvents } from '../../systems/GameEvents';
 import { InputManager } from '../../input/InputManager';
 import { TouchAim } from '../../input/TouchAim';
-import { GameState } from '../../state/GameState';
+import { GameState, carriedGuns } from '../../state/GameState';
 import { WeaponSystem } from '../../systems/WeaponSystem';
 import type { BuildUIData } from '../BuildUIScene';
 import { EXPLORE_TIME, getZone } from '../../data/explore';
@@ -200,10 +200,10 @@ export function startNight(self: DefenseScene, tutorial = false): void {
   if (self.scenery.neon.length) self.tweens.add({ targets: self.scenery.neon, alpha: 0.45, duration: 1800 });
   // 武器在入夜才上膛：白天在軍械庫換的配置、買的子彈都算進去
   const armory = GameState.data.armory;
-  self.weapons = new WeaponSystem(self, armory.loadout, armory.ammo, !!armory.finitePistol, GameState.data.hero === 'lucky' ? LUCK.critChance : 0);
+  self.weapons = new WeaponSystem(self, carriedGuns(armory), armory.ammo, !!armory.finitePistol, GameState.data.hero === 'lucky' ? LUCK.critChance : 0);
   self.melee = new MeleeSystem(self, armory.melee);
   // 沒帶任何槍（純近戰主角）：整場都是近戰模式
-  if (GameState.data.armory.loadout.length === 0) self.melee.lockStance();
+  if (carriedGuns(GameState.data.armory).length === 0) self.melee.lockStance();
   // 主角技能、被抓住的狀態（見 src/systems/HeroSystem.ts）
   self.heroSys = new HeroSystem(self, self.player, self.melee, () => self.zombies);
   self.heroSys.onKill = () => self.kills++;
@@ -228,7 +228,7 @@ export function startNight(self: DefenseScene, tutorial = false): void {
       spawn: (id, x) => spawnZombie(self, id, x),
       barricadeX: self.fronts[0].barX,
       touch: self.sys.game.device.input.touch,
-      unarmed: GameState.data.armory.loadout.length === 0,
+      unarmed: carriedGuns(GameState.data.armory).length === 0,
       onDone: () => finishTutorial(self),
     });
     self.events.once('tutorial-skip', () => finishTutorial(self, true));
