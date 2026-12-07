@@ -9,6 +9,7 @@
  * - illus_<區域>：章節插圖 400×120（IllustrationArt）
  * - evart_<事件>：探索事件分鏡 284×86，各區域共用（EventArt）
  * - comic_<事件>_<格>：QTE 漫畫格 128×78，各區域共用（ComicArt）
+ * - qte_lunge_side／qte_lunge_high：閃避 QTE 撲向鏡頭的霧屍剪影（QteScene，透明底；側撲鏡像當右撲）
  */
 export const ILLUS_ASSETS: string[] = [
   'cine_missing',
@@ -78,4 +79,6 @@ export const ILLUS_ASSETS: string[] = [
   'illus_outpost',
   'illus_police',
   'illus_school',
+  'qte_lunge_high',
+  'qte_lunge_side',
 ];

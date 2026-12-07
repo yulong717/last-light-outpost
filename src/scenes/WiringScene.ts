@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import type { LockSpec } from '../data/explore';
+import { WIRING_TIME } from '../data/minigames';
 import { Expedition } from '../explore/Expedition';
 import { uiButton, uiPanel } from '../explore/ui';
 import { GameState } from '../state/GameState';
@@ -97,7 +98,7 @@ export class WiringScene extends Phaser.Scene {
     this.tick(dt);
     this.timeLeft -= dt;
     this.timerBar.width = (BW - 2) * Math.max(0, this.timeLeft / this.totalTime);
-    if (this.timeLeft < 5) this.timerBar.setFillStyle(Math.floor(this.timeLeft * 4) % 2 ? 0xff6b6b : 0xf5d76e);
+    if (this.timeLeft < 4) this.timerBar.setFillStyle(Math.floor(this.timeLeft * 4) % 2 ? 0xff6b6b : 0xf5d76e);
     if (this.timeLeft <= 0) this.finish(false);
   }
 
@@ -120,7 +121,7 @@ export class WiringScene extends Phaser.Scene {
   private useTool(): void {
     if (this.assisted || this.done || !GameState.useSupply('lockpick')) return;
     this.assisted = true;
-    this.timeLeft = Math.min(this.totalTime, this.timeLeft + 8);
+    this.timeLeft = Math.min(this.totalTime, this.timeLeft + WIRING_TIME.toolBonus * WIRING_TIME.timeMul);
     AudioManager.ui('confirm');
     this.assist();
     this.drawFooter();
@@ -163,7 +164,7 @@ export class WiringScene extends Phaser.Scene {
     const { spec, ease } = this.d;
     const cols = spec.tier === 1 ? 4 : spec.tier === 2 ? 5 : 6;
     const rows = spec.tier === 3 ? 4 : 3;
-    this.totalTime = (18 + cols * rows * 1.4) * ease;
+    this.totalTime = (WIRING_TIME.base + cols * rows * WIRING_TIME.perCell) * ease * WIRING_TIME.timeMul;
     const T = Math.min(40, Math.floor((BH - 10) / rows));
     const gx = GAME_WIDTH / 2 - (cols * T) / 2;
     const gy = BY + (BH - rows * T) / 2;

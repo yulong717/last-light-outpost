@@ -243,7 +243,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (opt.consume) return opt.consume;
     switch (a.type) {
       case 'qte':
-        return a.qte.kind === 'timing' ? 'timing' : a.qte.kind === 'sequence' ? 'arrows' : 'mash';
+        return a.qte.kind === 'timing' ? 'timing' : a.qte.kind === 'sequence' ? 'arrows' : 'dodge';
       case 'field':
         if (a.field.mode === 'stealth') return 'stealth';
         if (a.field.meleeOnly) return 'melee';

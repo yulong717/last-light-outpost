@@ -1,6 +1,7 @@
 import type { CompanionRole } from './companions';
 import type { AttrKey } from './crewTraits';
 import type { AmmoType } from './weapons';
+import { DODGE } from './minigames';
 
 /**
  * 白天探索的所有數值與內容：區域、隨機事件、掉落表、輔助用品。
@@ -466,7 +467,7 @@ export const NOISE = {
 
 // ── 隨機事件 ───────────────────────────────────────────
 
-export type QteKind = 'timing' | 'sequence' | 'mash';
+export type QteKind = 'timing' | 'sequence' | 'dodge';
 
 /** QTE 的評等：great 大成功（一次都沒失誤／剩很多時間）、ok 成功、fail 失敗 */
 export type QteGrade = 'great' | 'ok' | 'fail';
@@ -495,9 +496,9 @@ export interface QteSpec {
   kind: QteKind;
   /** 題目說明（例如「抓準時機跳過去」） */
   prompt: string;
-  /** timing：要命中幾次；sequence：幾個方向；mash：要按幾下 */
+  /** timing：要命中幾次；sequence：幾個方向；dodge：撲幾次 */
   count: number;
-  /** 限時（秒），timing 是每次的指針週期 */
+  /** 限時（秒），timing 是每次的指針週期，dodge 是每次撲擊從出現到撲到臉上的秒數 */
   time: number;
 }
 
@@ -590,7 +591,7 @@ export interface ExploreEvent {
 
 const timing = (prompt: string, count = 3, time = 1.2): QteSpec => ({ kind: 'timing', prompt, count, time });
 const sequence = (prompt: string, count = 5, time = 3.2): QteSpec => ({ kind: 'sequence', prompt, count, time });
-const mash = (prompt: string, count = 14, time = 3): QteSpec => ({ kind: 'mash', prompt, count, time });
+const dodge = (prompt: string, count = DODGE.count, time = DODGE.lunge): QteSpec => ({ kind: 'dodge', prompt, count, time });
 
 export const EVENTS: ExploreEvent[] = [
   // ── 搜刮 ──
@@ -726,14 +727,14 @@ export const EVENTS: ExploreEvent[] = [
     options: [
       {
         label: '硬抬上去',
-        hint: 'QTE 連打・漫畫分鏡',
+        hint: 'QTE 閃避・漫畫分鏡',
         action: {
           type: 'qte',
           comic: 'door',
-          qte: mash('連打把門抬起來！', 18, 3.4),
-          great: { text: '你一口氣把門推到頂，卡榫喀一聲扣住，裡面的箱子全都搬得出來。', loot: 'big', noise: 10 },
-          success: { text: '鐵捲門嘎嘎作響地升了上去。', loot: 'medium', noise: 15 },
-          fail: { text: '門砸了下來，差點壓到手。', hurt: 10, noise: 20 },
+          qte: dodge('門縫裡有東西撲出來！往反方向閃！'),
+          great: { text: '你閃過每一次撲擊，順勢把門推到頂，卡榫喀一聲扣住，裡面的箱子全都搬得出來。', loot: 'big', noise: 10 },
+          success: { text: '你狼狽地閃開門後的霧屍，鐵捲門嘎嘎作響地升了上去。', loot: 'medium', noise: 15 },
+          fail: { text: '門後的霧屍把你撲倒，門砸了下來，差點壓到手。', hurt: 10, noise: 20 },
         },
       },
       {
