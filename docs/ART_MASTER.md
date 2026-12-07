@@ -30,6 +30,7 @@
 | 街景背景（天空、遠景、中景、地面、立面模組） | Meta AI（無縫圖、長立面再切） | `tools/art/ai/build_bg02.py`、`build_batch04.py` | `art/meta/raw/bg02` | [`SCENERY.md`](SCENERY.md) |
 | 招牌、雨遮 | **程式畫**（Meta 只當參考） | `tools/art/ai/build_signs.py` | — | LESSONS「招牌模組」 |
 | 靜態插圖（首頁、序章、章節、事件、QTE） | Meta AI | `tools/art/ai/build_illus01.py` | `art/meta/raw/illus01` | [`ai-art/ILLUS_01.md`](ai-art/ILLUS_01.md)、[`COMIC_CINEMATICS.md`](COMIC_CINEMATICS.md) |
+| 軍械庫武器展示圖 | Meta AI（4×3 矩陣選畫風，再一張一類量產） | `tools/art/ai/build_weapon_display.py` | `art/meta/raw/weapons01/` | 本表 §4.2 |
 | 路線圖各段插圖（STAGE 標題卡、地點面板橫幅） | Meta AI A2 3×3 矩陣 | `tools/art/ai/build_stagemap.py` | 專案檔案 `game/route-v2/meta_stage_matrix_A2.png` | [`ROUTE.md`](ROUTE.md) |
 
 Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 25 秒→點縮圖開檢視器取圖網址→curl 抓 webp 轉 png（細節見 LESSONS 2026-12-02）。**每一批從 meta.ai 下載都要使用者先親口同意。**
@@ -79,6 +80,7 @@ Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 
 | 路障 7 種在地化（垃圾桶、貨架、課桌、輪胎、木箱、鷹架、家具） | ✅ | 28×56 |
 | 近戰武器本體 5 把 | ✅ | |
 | 槍枝 10 把（部件拆件） | ✅ | 程式畫 |
+| 軍械庫展示圖 15 把（牆上 `wpn_<id>_disp`、詳細頁 `wpn_<id>_big`，2 倍密度） | ✅ | Meta 矩陣選「畫風 2」（厚塗像素、舊化金屬、冷藍輪廓光），`tools/art/ai/build_weapon_display.py`；原圖 `art/meta/raw/weapons01/`（不進 git）；只用在軍械庫，手上武器仍是程式畫 |
 
 ### 4.3 場景
 | 項目 | 狀態 | 備註 |
