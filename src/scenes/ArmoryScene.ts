@@ -47,6 +47,16 @@ const SLOT_NAME = { primary: '主武器', secondary: '副武器' } as const;
 
 const TAG = { pierce: 0x6a3aa0, crowd: 0xa04a2a, control: 0x2a5a9a, power: 0x8a2a2a, speed: 0x2a7a4a, warn: 0x5a4a1a, neutral: 0x3a3f4a, special: 0x8a6a1a } as const;
 
+/**
+ * 武器在軍械庫用的圖：有 Meta 展示圖（wall＝牆上與身上欄、big＝詳細頁）就用它、照原尺寸顯示（不再放大）；
+ * 沒有就退回遊戲裡的小圖示，可以整數倍放大。
+ */
+function artOf(scene: Phaser.Scene, id: string, size: 'disp' | 'big'): { key: string; maxScale: number } | null {
+  if (scene.textures.exists(`wpn_${id}_${size}`)) return { key: `wpn_${id}_${size}`, maxScale: 1 };
+  if (scene.textures.exists(`wpn_${id}_icon`)) return { key: `wpn_${id}_icon`, maxScale: size === 'big' ? 4 : 2 };
+  return null;
+}
+
 /** 槍的特性標籤（從數值推出來，不用另外寫） */
 function gunTags(d: FirearmDef): [string, number][] {
   const t: [string, number][] = [];
@@ -263,12 +273,13 @@ export class ArmoryScene extends Phaser.Scene {
     });
     this.root.add(zone);
 
-    const key = `wpn_${id}_icon`;
-    if (!this.textures.exists(key)) return;
+    const art = artOf(this, id, 'disp');
+    if (!art) return;
+    const key = art.key;
     const tex = this.textures.getFrame(key); // 顯示尺寸（2 倍貼圖也是邏輯尺寸）
     const tw = upright ? tex.height : tex.width;
     const th = upright ? tex.width : tex.height;
-    const s = Math.max(1, Math.min(2, Math.floor((w - 6) / tw), Math.floor((h - 6) / th)));
+    const s = Math.max(1, Math.min(art.maxScale, Math.floor((w - 6) / tw), Math.floor((h - 6) / th)));
     const cx = x + w / 2;
     const cy = y + h / 2 + 1;
     const angle = upright ? -90 : 0;
@@ -308,8 +319,7 @@ export class ArmoryScene extends Phaser.Scene {
     this.root.add(this.add.rectangle(x - 6, PY + 28, w + 10, PH - 36, 0x13161d, 0.95).setOrigin(0).setStrokeStyle(1, 0xffffff, 0.08));
     let y = PY + 32;
     const owned = GameState.owns(id);
-    this.showcase(x + w, y, id, w, !owned);
-    y += 50;
+    y += this.showcase(x + w, y, id, w, !owned) + 6;
     const nm = this.text(x, y, name, 11, owned ? '#ffffff' : '#9aa0aa');
     this.text(x + nm.width + 6, y + 4, sub, 7, '#90a4ae');
     y += 17;
@@ -483,7 +493,8 @@ export class ArmoryScene extends Phaser.Scene {
         .setStrokeStyle(1, active ? 0xf5d76e : 0x3a3f4a, active ? 0.9 : 1);
       this.root.add(box);
       this.text(x + 3, y + 5, label, 7, '#6f7782');
-      if (id && this.textures.exists(`wpn_${id}_icon`)) {
+      const art = id ? artOf(this, id, 'disp') : null;
+      if (id && art) {
         box.setInteractive({ useHandCursor: true }).on('pointerdown', (_p: unknown, _x: number, _y: number, e: Phaser.Types.Input.EventData) => {
           e.stopPropagation();
           AudioManager.ui('tap');
@@ -492,10 +503,14 @@ export class ArmoryScene extends Phaser.Scene {
             this.redraw();
           });
         });
-        const tex = this.textures.getFrame(`wpn_${id}_icon`);
-        const s = Math.max(1, Math.min(2, Math.floor((w - 8) / tex.width), Math.floor((h - 12) / tex.height)));
-        this.root.add(this.add.image(x + w / 2 + 1, y + 4 + h / 2 + 5, `wpn_${id}_icon`).setScale(s).setTintFill(0x000000).setAlpha(0.4));
-        this.root.add(this.add.image(x + w / 2, y + 4 + h / 2 + 3, `wpn_${id}_icon`).setScale(s));
+        const tex = this.textures.getFrame(art.key);
+        // 身上欄比牆上格子小：展示圖放不下就退回小圖示
+        const fits = tex.width <= w - 8 && tex.height <= h - 10;
+        const key = fits ? art.key : `wpn_${id}_icon`;
+        const fr = this.textures.getFrame(key);
+        const s = fits ? 1 : Math.max(1, Math.min(2, Math.floor((w - 8) / fr.width), Math.floor((h - 12) / fr.height)));
+        this.root.add(this.add.image(x + w / 2 + 1, y + 4 + h / 2 + 5, key).setScale(s).setTintFill(0x000000).setAlpha(0.4));
+        this.root.add(this.add.image(x + w / 2, y + 4 + h / 2 + 3, key).setScale(s));
       } else {
         this.text(x + w / 2, y + 4 + h / 2, '空', 8, '#3f4550').setOrigin(0.5);
       }
@@ -506,16 +521,17 @@ export class ArmoryScene extends Phaser.Scene {
   // ── 小元件 ────────────────────────────────────────────
 
   /**
-   * 詳細頁右上的展示框：深色泡棉襯底＋洞洞板，武器放大、底下有影子（右上角對齊 x, y）。
+   * 詳細頁右上的展示框：深色泡棉襯底＋洞洞板，武器大圖、底下有影子（右上角對齊 x, y）。回傳框高。
    * silhouette：還沒撿到，只畫黑色剪影。
    */
-  private showcase(x: number, y: number, id: string, boxW: number, silhouette: boolean): void {
-    const key = `wpn_${id}_icon`;
-    if (!this.textures.exists(key)) return;
+  private showcase(x: number, y: number, id: string, boxW: number, silhouette: boolean): number {
+    const art = artOf(this, id, 'big');
+    if (!art) return 44;
+    const key = art.key;
     const tex = this.textures.getFrame(key); // 顯示尺寸（2 倍貼圖也是邏輯尺寸）
-    const s = Math.max(1, Math.min(4, Math.floor((boxW - 16) / tex.width), Math.floor(30 / tex.height)));
+    const s = Math.max(1, Math.min(art.maxScale, Math.floor((boxW - 16) / tex.width), Math.floor(30 / tex.height)));
     const w = boxW;
-    const h = Math.max(44, tex.height * s + 14);
+    const h = Math.max(44, tex.height * s + 12);
     const left = x - w;
     const g = this.add.graphics();
     this.root.add(g);
@@ -530,10 +546,11 @@ export class ArmoryScene extends Phaser.Scene {
     const cy = y + h / 2;
     if (silhouette) {
       this.root.add(this.add.image(cx, cy, key).setScale(s).setTintFill(0x0e1014));
-      return;
+      return h;
     }
     this.root.add(this.add.image(cx + 2, cy + 3, key).setScale(s).setTintFill(0x000000).setAlpha(0.45));
     this.root.add(this.add.image(cx, cy, key).setScale(s));
+    return h;
   }
 
   private text(x: number, y: number, s: string, size: number, color: string): Phaser.GameObjects.Text {

@@ -13,7 +13,7 @@ import { createHeroTextures } from '../art/HeroArt';
 import { facModuleFiles } from '../scenery/FacadeModules';
 import { ILLUS_ASSETS } from '../art/illusAssets';
 import { STAGE_ART } from '../data/route';
-import { applyHiResAssets, loadHiRes } from '../render/HiResAssets';
+import { applyHiResAssets, loadHiRes, shrinkTexture } from '../render/HiResAssets';
 
 /** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
 const NEW_PROPS: [string, number, number][] = [
@@ -38,6 +38,7 @@ const SIGN_STYLES = ['box', 'tin', 'faded', 'cracked', 'wood'];
 /** 新風格近戰武器圖 */
 const NEW_MELEE = ['knife', 'machete', 'bat', 'axe', 'katana'];
 /** 新風格槍枝（tools/art/ai/build_guns.py）：gun_<id>.json 列出有哪些部件，部件 PNG 載成 wpn_<id>_<part> */
+const DISPLAY_VARIANTS = ['disp', 'big'];
 const NEW_GUNS = ['m1911', 'python', 'mp5', 'm4a1', 'ak47', 'coach', 'm1014', 'barrett', 'm249', 'crossbow'];
 
 /** 新風格阿凱的影格表：'grip' 表示有同名 .json 握把資料 */
@@ -143,6 +144,8 @@ export class BootScene extends Phaser.Scene {
       this.load.image(`wpn_${id}_icon`, `assets/sprites/weapons/wpn_${id}_body.png`);
       this.load.json(`wpn_${id}_body_data`, `assets/sprites/weapons/wpn_${id}_body.json`);
     }
+    // 軍械庫展示圖（tools/art/ai/build_weapon_display.py）：牆上 _disp、詳細頁 _big，都是 2 倍密度，create 時顯示尺寸減半
+    for (const id of [...NEW_GUNS, ...NEW_MELEE]) for (const v of DISPLAY_VARIANTS) this.load.image(`wpn_${id}_${v}`, `assets/sprites/weapons/display/wpn_${id}_${v}.png`);
     this.load.spritesheet('player_reload', 'assets/sprites/player_reload.png', { frameWidth: 64, frameHeight: 64 });
     // 霧屍底圖：一般霧屍 64×64、巨屍 72×72（H3 生成的 26 格，見 ZOMBIE_BASES）；跑屍是舊的 15 格
     for (const key of ZOMBIE_SHEETS) {
@@ -153,6 +156,9 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     applyHiResAssets(this);
+    for (const id of [...NEW_GUNS, ...NEW_MELEE]) {
+      for (const v of DISPLAY_VARIANTS) if (this.textures.exists(`wpn_${id}_${v}`)) shrinkTexture(this.textures.get(`wpn_${id}_${v}`), 2);
+    }
     createFxTextures(this);
     // 有新風格路障圖就不再用程式畫
     if (!this.textures.exists('barricade')) createBarricadeTexture(this);
