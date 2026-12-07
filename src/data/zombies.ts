@@ -444,7 +444,7 @@ Object.assign(PROFESSIONS, ANIMALS);
 /** 屍鴉：巡航高度、俯衝到的高度、啄完拉開的時間 */
 export const CROW = { cruiseAlt: 70, strikeAlt: 20, diveSpeed: 110, retreatTime: 1.1 };
 /** 屍犬撲咬：距離、冷卻、速度、傷害倍率 */
-export const POUNCE = { range: 56, cooldown: 2.2, speed: 170, time: 0.32, damageMul: 1.5, aggro: 200 };
+export const POUNCE = { range: 68, cooldown: 1.6, speed: 190, time: 0.32, damageMul: 1.5, aggro: 260 };
 /**
  * 狂奔屍的衝刺：
  * - range：目標（主角／夥伴／路障）進入這個距離就開始蓄力
@@ -452,7 +452,7 @@ export const POUNCE = { range: 56, cooldown: 2.2, speed: 170, time: 0.32, damage
  * - speed／maxTime：衝刺速度（像素／秒）與最長時間；方向在蓄力結束那一刻鎖定，可以閃開
  * - impactMul：撞上的第一下傷害倍率；recover：撞完喘氣的秒數；cooldown：下次衝刺前的冷卻
  */
-export const SPRINT = { range: 210, minRange: 44, windup: 0.85, speed: 200, maxTime: 1.2, impactMul: 1.8, recover: 0.9, cooldown: 3.5 };
+export const SPRINT = { range: 230, minRange: 44, windup: 0.85, speed: 220, maxTime: 1.2, impactMul: 1.8, recover: 0.7, cooldown: 2.6 };
 /** 屍熊衝撞：離擋路線多遠開始衝、速度倍率、第一下傷害倍率 */
 export const CHARGE = { from: 130, speedMul: 2.4, impactMul: 2 };
 
