@@ -734,7 +734,7 @@ export type IconId =
   | 'noise'
   | 'timing'
   | 'arrows'
-  | 'mash'
+  | 'dodge'
   | 'stealth'
   | 'fight'
   | 'protect'
@@ -762,7 +762,7 @@ const ICONS: Record<Exclude<IconId, 'none'>, { rows: string[]; pal: Record<strin
   noise: { rows: ['.....#......', '....##...#..', '...#w#.#..#.', '####w#..#.#.', '#www.#.#.#.#', '#www.#.#.#.#', '#www.#.#.#.#', '####w#..#.#.', '...#w#.#..#.', '....##...#..', '.....#......', '............'], pal: { w: 0xffcc80 } },
   timing: { rows: ['............', '############', '#dddggggddd#', '#dddggggddd#', '#dddggggddd#', '############', '.....#y.....', '....#yy#....', '...#yyyy#...', '...######...', '............', '............'], pal: { d: 0x2a2f3a, g: 0x4caf50, y: 0xf5d76e } },
   arrows: { rows: ['.....##.....', '....#yy#....', '...#yyyy#...', '..###yy###..', '.##..yy..##.', '#yy..yy..yy#', '#yyyyyyyyyy#', '.##......##.', '..#.####.#..', '....#yy#....', '.....##.....', '............'], pal: { y: 0xf5d76e } },
-  mash: { rows: ['..##.##.##..', '.#ss#ss#ss#.', '.#ss#ss#ss#.', '.#ss#ss#ss##', '.#ssssssss#s', '.#ssssssss##', '.#ssssssss#.', '..#ssssss#..', '..#bbbbbb#..', '..#bbbbbb#..', '..########..', '............'], pal: { s: 0xd8a878, b: 0x4a5a3a } },
+  dodge: { rows: ['............', 'r...........', '.r.r........', '..r.r.r.#...', 'r..r.r..##..', '.r..r.###y#.', '..r..r#yyyy#', '...r..###y#.', '....r...##..', '........#...', '............', '............'], pal: { r: 0xc0392b, y: 0xf5d76e } },
   stealth: { rows: ['............', '....####....', '..##wwww##..', '.#wwwbbwww#.', '#wwwbbbbwww#', '#wwwbbbbwww#', '.#wwwbbwww#.', '..##wwww##..', '....####....', '.#........#.', '..#......#..', '............'], pal: { w: 0xc8d0d8, b: 0x2a3a5a } },
   fight: { rows: ['....rrrr....', '..rr.rr.rr..', '.r...rr...r.', '.r........r.', 'r..........r', 'rrrr....rrrr', 'rrrr....rrrr', 'r..........r', '.r........r.', '.r...rr...r.', '..rr.rr.rr..', '....rrrr....'], pal: { r: 0xff6b6b } },
   protect: { rows: ['.##########.', '#bbbbbbbbbb#', '#bbbwwwwbbb#', '#bbbwwwwbbb#', '#bwwwwwwwwb#', '#bwwwwwwwwb#', '.#bbwwwwbb#.', '.#bbbwwbbb#.', '..#bbbbbb#..', '...#bbbb#...', '....####....', '............'], pal: { b: 0x4a7ab0, w: 0xe8e8e0 } },

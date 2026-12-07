@@ -67,11 +67,11 @@ export const COMICS: Record<string, ComicDef> = {
       { caption: '鐵捲門卡在半空。', sfx: '嘎……' },
       { caption: '門縫後面，一整排物資箱。', sfx: '' },
     ],
-    action: '用盡全力把門抬上去！',
+    action: '門縫裡撲出霧屍！往反方向閃！',
     result: {
-      great: { caption: '門一路推到頂，卡榫扣住了！', sfx: '喀鏘！' },
-      ok: { caption: '門升到一半，夠鑽進去了。', sfx: '嘎嘎嘎' },
-      fail: { caption: '手一軟，鐵捲門整片砸下來。', sfx: '轟隆！' },
+      great: { caption: '閃過了，順勢把門推到頂，卡榫扣住！', sfx: '喀鏘！' },
+      ok: { caption: '總算閃開，門升到一半，夠鑽進去了。', sfx: '嘎嘎嘎' },
+      fail: { caption: '被撲倒在地，鐵捲門整片砸下來。', sfx: '轟隆！' },
     },
   },
   trap: {

@@ -267,10 +267,10 @@ export const CHAPTERS: Chapter[] = [
       options: [
         {
           label: '硬把鐵捲門撐開',
-          hint: 'QTE 連打・失敗很吵',
+          hint: 'QTE 閃避・失敗很吵',
           action: {
             type: 'qte',
-            qte: { kind: 'mash', prompt: '連打把鐵捲門撐上去！', count: 18, time: 3.4 },
+            qte: { kind: 'dodge', prompt: '門縫裡的霧屍撲出來了！往反方向閃！', count: 5, time: 1.0 },
             success: { text: '鐵捲門嘎啦嘎啦地升起。雙管獵槍、整箱霰彈，還有保全的急救箱。', story: true, noise: 15 },
             fail: { text: '鐵捲門砸回地上，整間超市的霧屍都朝這裡湧來。你只能先撤。', noise: 40, hurt: 10 },
           },

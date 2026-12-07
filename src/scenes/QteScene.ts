@@ -8,6 +8,7 @@ import type { Beat, ComicScript, Rect } from '../comic/types';
 import { uiPanel } from '../explore/ui';
 import { pixelText } from '../utils/text';
 import { rumble } from '../feel/Haptics';
+import { DODGE } from '../data/minigames';
 
 export interface QteData {
   spec: QteSpec;
@@ -24,6 +25,69 @@ const DIRS: Dir[] = ['up', 'down', 'left', 'right'];
 
 /** 一般模式：畫面中間的面板 */
 const BOX = { x: 120, y: 110, w: GAME_WIDTH - 240, h: 150 };
+/** 一般模式的閃避：第一人稱要看得到撲過來的霧屍，面板放大 */
+const DODGE_BOX = { x: 100, y: 36, w: GAME_WIDTH - 200, h: 288 };
+
+/** 閃避 QTE：撲來的方向 → 要往哪閃 */
+type Lunge = 'left' | 'right' | 'high';
+type DodgeDir = 'left' | 'right' | 'down';
+const DODGE_ANSWER: Record<Lunge, DodgeDir> = { left: 'right', right: 'left', high: 'down' };
+
+/**
+ * 撲向鏡頭的霧屍（正面、雙手往前抓）：左半邊的像素圖，右半邊鏡像。
+ * #：輪廓　s：皮膚　d：暗部　e：發光的眼睛　m：嘴　b：血　c：破衣服
+ */
+const LUNGER_HALF = [
+  's.s.s........',
+  'sssss........',
+  '#ssss#.......',
+  '.#ssd#.......',
+  '..#sd#....###',
+  '...#sd#..#dss',
+  '....#sd#.#ses',
+  '.....#sd##sss',
+  '......#sd#smm',
+  '.......#sd#sb',
+  '.......#cccss',
+  '......#cccccc',
+  '......#ccbccc',
+  '.....#cccccdc',
+  '.....#ccccccc',
+  '.....#cdccccc',
+  '.....#ccccccb',
+  '.....#ccccccc',
+  '......#cccccc',
+  '......#ddd#dd',
+  '......#dd#..#',
+  '......#dd#...',
+];
+const LUNGER_PAL: Record<string, number> = {
+  '#': 0x0b0c0f,
+  s: 0x6f8466,
+  d: 0x45573f,
+  e: 0xffe27a,
+  m: 0x1a0606,
+  b: 0x8a1c1c,
+  c: 0x2f3440,
+};
+
+/** 產生撲擊霧屍的貼圖（第一次用到時畫一次） */
+function lungerTexture(scene: Phaser.Scene): string {
+  const key = 'qte_lunger';
+  if (scene.textures.exists(key)) return key;
+  const rows = LUNGER_HALF.map((r) => r + r.split('').reverse().join(''));
+  const g = scene.make.graphics({}, false);
+  rows.forEach((r, y) => {
+    for (let x = 0; x < r.length; x++) {
+      const c = LUNGER_PAL[r[x]];
+      if (c === undefined) continue;
+      g.fillStyle(c, 1).fillRect(x, y, 1, 1);
+    }
+  });
+  g.generateTexture(key, rows[0].length, rows.length);
+  g.destroy();
+  return key;
+}
 /** 漫畫模式的版面：上排兩格交代狀況、左下動作格（QTE 在裡面）、右下結果格 */
 const COMIC_RECT: Record<'s1' | 's2' | 'act' | 'result', Rect> = {
   s1: { x: 18, y: 14, w: 300, h: 158 },
@@ -36,9 +100,10 @@ const COMIC_RECT: Record<'s1' | 's2' | 'act' | 'result', Rect> = {
  * 快速反應事件（疊在探索畫面上）：
  * - timing：指針來回掃，進到綠區時按下（空白鍵、點擊）
  * - sequence：照順序按方向鍵（觸控有四個方向按鈕）
- * - mash：限時內連打（空白鍵、點擊）
+ * - dodge：第一人稱閃避，霧屍從左、右或上方撲向鏡頭，往反方向閃（從上撲下就蹲）；
+ *   方向鍵／WASD、面板下方三顆按鈕、或在畫面上滑動
  *
- * 結果分三級：大成功（時機條沒失誤、方向鍵／連打剩很多時間）、成功、失敗。
+ * 結果分三級：大成功（時機條沒失誤、閃避全閃過、方向鍵剩很多時間）、成功、失敗。
  *
  * 漫畫模式（data.comic）：用共用的分格演出引擎（src/comic/ComicSequencer.ts）——
  * 第 1、2 格交代狀況 → 動作格揭開，QTE 就在這格裡 → 結果格依評等換圖砸進來，點一下繼續。
@@ -60,6 +125,8 @@ export class QteScene extends Phaser.Scene {
   private comic: ComicDef | null = null;
   /** 時機條失誤次數（大成功判定） */
   private misses = 0;
+  /** 閃避被撲中的次數（評等用） */
+  private hits = 0;
   /** 漫畫模式：QTE 結束時交還給分格演出 */
   private resolveQte: ((grade: string) => void) | null = null;
   private grade: QteGrade = 'fail';
@@ -72,6 +139,7 @@ export class QteScene extends Phaser.Scene {
     this.data0 = data;
     this.done = false;
     this.misses = 0;
+    this.hits = 0;
     this.tick = () => {};
     this.totalTime = 1;
     this.timeLeft = 0;
@@ -86,10 +154,11 @@ export class QteScene extends Phaser.Scene {
       this.PW = r.w;
       this.PH = r.h;
     } else {
-      this.PX = BOX.x;
-      this.PY = BOX.y;
-      this.PW = BOX.w;
-      this.PH = BOX.h;
+      const b = data.spec.kind === 'dodge' ? DODGE_BOX : BOX;
+      this.PX = b.x;
+      this.PY = b.y;
+      this.PW = b.w;
+      this.PH = b.h;
     }
   }
 
@@ -108,7 +177,7 @@ export class QteScene extends Phaser.Scene {
     this.timerBar = this.add.rectangle(PX + 11, PY + PH - 11, PW - 22, 2, 0xff8a6a).setOrigin(0).setDepth(101);
     if (spec.kind === 'timing') this.setupTiming();
     else if (spec.kind === 'sequence') this.setupSequence();
-    else this.setupMash();
+    else this.setupDodge();
     // 漫畫模式：QTE 的元件先藏起來，動作格滑進來之後才出現
     if (this.comic) this.setWidgetsAlpha(0);
   }
@@ -305,33 +374,181 @@ export class QteScene extends Phaser.Scene {
     });
   }
 
-  // ── 連打 ──
-  private setupMash(): void {
+  // ── 閃避（第一人稱） ──
+  private setupDodge(): void {
     const { spec, ease } = this.data0;
-    const { PX, PY, PW } = this;
-    this.totalTime = this.timeLeft = spec.time * ease;
-    const need = Math.max(6, Math.round(spec.count / Math.sqrt(ease)));
-    const bx = PX + 40;
-    const bw = PW - 80;
-    const by = PY + 60;
-    this.add.rectangle(bx, by, bw, 14, 0x1c2029).setOrigin(0).setStrokeStyle(1, 0xffffff, 0.3).setDepth(100);
-    const fill = this.add.rectangle(bx + 1, by + 1, 0, 12, 0xffa726).setOrigin(0).setDepth(101);
-    const big = pixelText(this, (PX + PW / 2), by + 34, '連打！', 14, '#ffffff').setOrigin(0.5);
-    pixelText(this, (PX + PW / 2), by + 52, '空白鍵或點擊', 7, '#90a4ae').setOrigin(0.5, 0);
-    let v = 0;
-    this.tick = (dt) => {
-      // 不按就慢慢掉回去
-      v = Math.max(0, v - dt * need * 0.12);
-      fill.width = (bw - 2) * Math.min(1, v / need);
+    const { PX, PY, PW, PH } = this;
+    const comic = !!this.comic;
+    this.timerBar.setVisible(false);
+    const lungeTime = spec.time * ease;
+    const total = Math.max(1, spec.count);
+    // 可視區：題目下面到按鈕上面
+    const btnH = comic ? 24 : 30;
+    const btnY = PY + PH - btnH - 8;
+    const view = { x: PX + 4, y: PY + (comic ? 22 : 26), w: PW - 8, h: btnY - 6 - (PY + (comic ? 22 : 26)) };
+    const cx = view.x + view.w / 2;
+    const horizon = view.y + view.h * 0.42;
+    const maskG = this.make.graphics({}, false);
+    maskG.fillStyle(0xffffff).fillRect(view.x, view.y, view.w, view.h);
+    const mask = maskG.createGeometryMask();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => maskG.destroy());
+    if (!comic) {
+      // 第一人稱的走廊：消失點在地平線中間，霧從遠處壓過來
+      const g = this.add.graphics().setDepth(100);
+      g.fillStyle(0x0c0e12, 1).fillRect(view.x, view.y, view.w, view.h);
+      g.fillStyle(0x161a20, 1).fillTriangle(view.x, view.y + view.h, view.x + view.w, view.y + view.h, cx, horizon);
+      g.lineStyle(1, 0x2a3038, 1);
+      for (const [x, y] of [[view.x, view.y], [view.x + view.w, view.y], [view.x, view.y + view.h], [view.x + view.w, view.y + view.h]]) {
+        g.lineBetween(cx, horizon, x, y);
+      }
+      for (let i = 1; i <= 4; i++) {
+        const k = (i / 5) ** 1.6;
+        const y = horizon + (view.y + view.h - horizon) * k;
+        g.lineBetween(cx - (cx - view.x) * k, y, cx + (cx - view.x) * k, y);
+      }
+      const fog = this.add.ellipse(cx, horizon, view.w * 0.7, view.h * 0.5, 0x9aa8b4, 0.12).setDepth(100);
+      this.tweens.add({ targets: fog, alpha: 0.2, scaleX: 1.1, duration: 1400, yoyo: true, repeat: -1 });
+    }
+    // 撲來那一側的紅色警示
+    const warn = this.add.rectangle(0, 0, 10, 10, 0xff1a1a, 0).setOrigin(0).setDepth(102).setMask(mask);
+    const z = this.add.image(cx, horizon, lungerTexture(this)).setOrigin(0.5, 0.3).setDepth(101).setMask(mask);
+    z.setVisible(false);
+    const hurt = this.add.rectangle(view.x, view.y, view.w, view.h, 0xb01010, 0).setOrigin(0).setDepth(104);
+    const status = pixelText(this, view.x + view.w - 4, view.y + view.h - 4, '', 7, '#e0e0e0').setOrigin(1, 1).setDepth(105);
+    const hint = pixelText(this, view.x + 4, view.y + view.h - 4, '撲向哪邊就往另一邊閃・從上面撲就蹲', 7, '#90a4ae').setOrigin(0, 1).setDepth(105);
+    const label = (done: number) =>
+      status.setText(`${'●'.repeat(done)}${'○'.repeat(total - done)}　還能被撲中 ${Math.max(0, DODGE.maxHits - this.hits)} 次`);
+
+    let done = 0;
+    let cur: Lunge | null = null;
+    let t = 0;
+    let last: Lunge[] = [];
+    const sFar = (view.h * 0.2) / z.height;
+    const sNear = (view.h * 1.7) / z.height;
+    const path = (side: Lunge) => {
+      const dx = view.w * 0.24;
+      if (side === 'left') return { x0: cx - dx, y0: horizon, x1: cx - dx * 0.45, y1: horizon + view.h * 0.1, a: 14 };
+      if (side === 'right') return { x0: cx + dx, y0: horizon, x1: cx + dx * 0.45, y1: horizon + view.h * 0.1, a: -14 };
+      return { x0: cx, y0: view.y + view.h * 0.08, x1: cx, y1: view.y + view.h * 0.32, a: 0 };
     };
-    this.onPress(() => {
-      if (!this.live) return;
-      v += 1;
-      AudioManager.ui('tap');
-      big.setScale(1.25);
-      this.tweens.add({ targets: big, scale: 1, duration: 80 });
-      if (v >= need) this.finish(true);
+    const warnRect = (side: Lunge) => {
+      if (side === 'high') warn.setPosition(view.x, view.y).setSize(view.w, view.h * 0.38);
+      else warn.setPosition(side === 'left' ? view.x : view.x + view.w * 0.55, view.y).setSize(view.w * 0.45, view.h);
+    };
+
+    const next = () => {
+      if (this.done) return;
+      if (done >= total) return this.finish(true);
+      const opts: Lunge[] = ['left', 'right', 'high'];
+      // 不要連三次同一邊
+      const pool = last.length >= 2 && last[0] === last[1] ? opts.filter((o) => o !== last[0]) : opts;
+      cur = Phaser.Utils.Array.GetRandom(pool);
+      last = [cur, ...last].slice(0, 2);
+      t = 0;
+      warnRect(cur);
+      z.setVisible(true).setAlpha(0).setScale(sFar).setAngle(0);
+      AudioManager.play('zombie_groan');
+    };
+
+    const resolve = (ok: boolean) => {
+      const side = cur!;
+      cur = null;
+      warn.setFillStyle(0xff1a1a, 0);
+      if (ok) {
+        done++;
+        AudioManager.play('swing_light');
+        rumble(30, 0.3);
+        // 往旁邊閃：霧屍從反方向掠過；蹲下：從頭上飛過去
+        const p = path(side);
+        const off = side === 'high' ? { y: view.y - view.h * 0.6 } : { x: side === 'left' ? view.x - view.w * 0.3 : view.x + view.w * 1.3 };
+        this.tweens.add({ targets: z, ...off, angle: p.a * 2, alpha: 0, duration: 200, ease: 'Quad.easeIn' });
+        const ans = DODGE_ANSWER[side];
+        const tx = ans === 'left' ? view.x + view.w * 0.25 : ans === 'right' ? view.x + view.w * 0.75 : cx;
+        const pop = pixelText(this, tx, view.y + view.h * (ans === 'down' ? 0.7 : 0.5), '閃！', 14, '#7dff8a').setOrigin(0.5).setStroke('#000000', 3).setDepth(106);
+        this.tweens.add({ targets: pop, y: pop.y - 12, alpha: 0, duration: 450, onComplete: () => pop.destroy() });
+      } else {
+        this.hits++;
+        AudioManager.play('zombie_attack');
+        AudioManager.play('player_hurt');
+        rumble(140, 0.8);
+        this.cameras.main.shake(180, 0.012);
+        hurt.setFillStyle(0xb01010, 0.55);
+        this.tweens.add({ targets: hurt, fillAlpha: 0, duration: 380 });
+        this.tweens.add({ targets: z, alpha: 0, duration: 260 });
+        if (this.hits > DODGE.maxHits) {
+          label(done);
+          return this.time.delayedCall(260, () => this.finish(false));
+        }
+        done++;
+      }
+      label(done);
+      this.time.delayedCall(DODGE.gap * 1000, next);
+    };
+
+    this.tick = (dt) => {
+      if (!cur) return;
+      t += dt;
+      const p = Math.min(1, t / lungeTime);
+      const path0 = path(cur);
+      // 先慢後快：最後一段猛撲到臉上
+      const k = p * p;
+      const bob = Math.sin(t * 22) * view.h * 0.012 * (1 - p);
+      z.setPosition(Phaser.Math.Linear(path0.x0, path0.x1, k), Phaser.Math.Linear(path0.y0, path0.y1, k) + bob);
+      z.setScale(Phaser.Math.Linear(sFar, sNear, k));
+      z.setAngle(path0.a * k);
+      z.setAlpha(Math.min(1, p / 0.15));
+      if (p > DODGE.warnAt) {
+        const w = (p - DODGE.warnAt) / (1 - DODGE.warnAt);
+        warn.setFillStyle(0xff1a1a, (0.12 + 0.22 * w) * (Math.floor(t * 12) % 2 ? 1 : 0.6));
+      }
+      if (p >= 1) resolve(false);
+    };
+
+    const press = (d: DodgeDir) => {
+      if (!this.live || !cur) return;
+      if (t / lungeTime < DODGE.tellAt) return;
+      resolve(d === DODGE_ANSWER[cur]);
+    };
+
+    // 鍵盤
+    const kb = this.input.keyboard;
+    const bind: [string, DodgeDir][] = [
+      ['LEFT', 'left'], ['A', 'left'], ['RIGHT', 'right'], ['D', 'right'], ['DOWN', 'down'], ['S', 'down'],
+    ];
+    for (const [key, d] of bind) kb?.on(`keydown-${key}`, () => press(d));
+    // 觸控：三顆大按鈕（左閃／蹲下／右閃）
+    const btns: [DodgeDir, string][] = [['left', '← 左閃'], ['down', '↓ 蹲下'], ['right', '右閃 →']];
+    const bw = Math.min(110, (PW - 32) / 3 - 6);
+    btns.forEach(([d, text], i) => {
+      const x = PX + PW / 2 + (i - 1) * (bw + 8);
+      const b = this.add.rectangle(x, btnY + btnH / 2, bw, btnH, 0x1c2029).setStrokeStyle(1, 0xffffff, 0.5).setDepth(105);
+      pixelText(this, x, btnY + btnH / 2, text, 9, '#e6e6e6').setOrigin(0.5).setDepth(106);
+      b.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        b.setFillStyle(0x3a4250);
+        this.time.delayedCall(90, () => b.setFillStyle(0x1c2029));
+        press(d);
+      });
     });
+    // 觸控：在畫面上滑動也行（往左滑＝左閃、往下滑＝蹲）
+    let sw: { x: number; y: number } | null = null;
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      sw = over.length === 0 ? { x: p.x, y: p.y } : null;
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (!sw) return;
+      const dx = p.x - sw.x;
+      const dy = p.y - sw.y;
+      sw = null;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+      if (Math.abs(dx) >= Math.abs(dy)) press(dx < 0 ? 'left' : 'right');
+      else if (dy > 0) press('down');
+    });
+
+    label(0);
+    hint.setAlpha(0.85);
+    // 漫畫模式要等動作格揭開才開始撲
+    const start = () => (this.live ? next() : this.time.delayedCall(100, start));
+    this.time.delayedCall(comic ? 100 : 450, start);
   }
 
   private flash(o: Phaser.GameObjects.Rectangle, color: number): void {
@@ -339,13 +556,14 @@ export class QteScene extends Phaser.Scene {
     this.tweens.add({ targets: f, alpha: 0, scaleY: 2, duration: 200, onComplete: () => f.destroy() });
   }
 
-  /** 評等：時機條沒失誤、方向鍵／連打剩一半左右的時間 = 大成功 */
+  /** 評等：時機條沒失誤、閃避沒被撲中、方向鍵剩一半左右的時間 = 大成功 */
   private gradeOf(ok: boolean): QteGrade {
     if (!ok) return 'fail';
     const kind = this.data0.spec.kind;
     if (kind === 'timing') return this.misses === 0 ? 'great' : 'ok';
+    if (kind === 'dodge') return this.hits === 0 ? 'great' : 'ok';
     const left = this.timeLeft / Math.max(0.01, this.totalTime);
-    return left > (kind === 'mash' ? 0.4 : 0.45) ? 'great' : 'ok';
+    return left > 0.45 ? 'great' : 'ok';
   }
 
   private finish(ok: boolean): void {

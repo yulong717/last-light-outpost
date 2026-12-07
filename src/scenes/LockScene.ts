@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import type { LockModel, LockSpec } from '../data/explore';
+import { LOCK_TIME } from '../data/minigames';
 import { Expedition } from '../explore/Expedition';
 import { uiButton, uiPanel } from '../explore/ui';
 import { GameState } from '../state/GameState';
@@ -126,7 +127,7 @@ export class LockScene extends Phaser.Scene {
     // 判定帶：接縫離剪切線幾像素以內算對準
     this.band = (tier === 1 ? 4.5 : tier === 2 ? 3.5 : 3) * d.ease;
     this.speedMul = 1;
-    this.totalTime = (24 + n * 6) * d.ease;
+    this.totalTime = (LOCK_TIME.base + n * LOCK_TIME.perPin) * d.ease * LOCK_TIME.timeMul;
   }
 
   create(): void {
@@ -222,7 +223,7 @@ export class LockScene extends Phaser.Scene {
     if (!this.done) {
       this.timeLeft -= dt;
       this.timerBar.width = (PW - 30) * Math.max(0, this.timeLeft / this.totalTime);
-      if (this.timeLeft < 6) this.timerBar.setFillStyle(Math.floor(this.timeLeft * 4) % 2 ? 0xff6b6b : 0xf5d76e);
+      if (this.timeLeft < 4) this.timerBar.setFillStyle(Math.floor(this.timeLeft * 4) % 2 ? 0xff6b6b : 0xf5d76e);
       if (this.timeLeft <= 0) this.finish(false);
       this.stepPins(dt);
     }
@@ -485,7 +486,7 @@ export class LockScene extends Phaser.Scene {
     this.assisted = true;
     this.band *= 1.8;
     this.speedMul = 0.65;
-    this.timeLeft = Math.min(this.totalTime, this.timeLeft + 8);
+    this.timeLeft = Math.min(this.totalTime, this.timeLeft + LOCK_TIME.toolBonus * LOCK_TIME.timeMul);
     AudioManager.ui('confirm');
     this.drawFooter();
   }
