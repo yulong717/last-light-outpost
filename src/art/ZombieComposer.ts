@@ -14,8 +14,12 @@ import { ZOMBIE_NECK_ROW } from './sprites';
  * 完全不需要外部工具；同一組外觀只會合成一次（以 key 快取）。
  */
 
-/** 0–3 走路、4–5 撲咬、6–14 倒地；15–25 受擊、擊飛、落地、爬起（見 REACT_FRAMES） */
-const FRAMES = 26;
+/**
+ * 0–3 走路、4–5 撲咬、6–14 倒地；15–25 受擊、擊飛、落地、爬起（見 REACT_FRAMES）；
+ * 26–35 往前撲倒、趴地、趴姿爬行、趴姿起身（見 PRONE_FRAMES，只有一般霧屍有，巨屍仍是 26 格）。
+ */
+const MIN_FRAMES = 26;
+const MAX_FRAMES = 36;
 const OUTLINE = 0x120d0a;
 
 export interface BodyLook {
@@ -42,7 +46,7 @@ export interface BodyLook {
 export type HairStyle = 'long' | 'ponytail' | 'bob';
 
 type Pt = { x: number; y: number };
-type Box = { x0: number; y0: number; x1: number; y1: number };
+export type Box = { x0: number; y0: number; x1: number; y1: number };
 
 /**
  * 霧屍底圖的規格。兩張底圖的影格順序相同（0–3 走路、4–5 撲咬、6–14 倒地、15–25 受擊到爬起），
@@ -67,6 +71,11 @@ export interface ZombieBaseSpec {
   anchors: (Pt | null)[];
   /** 倒地格（12–14）的頭部範圍，畫長髮用（頭往後仰躺在左邊） */
   lyingHeads: Record<number, Box>;
+  /**
+   * 趴姿格（26–35）的頭部範圍：頭在右邊（前面）、臉朝下，後腦朝上，長髮只染上半部。
+   * 斷腳爬行、趴著時的頭飾位置、趴著被打死時切頭都用它。沒有趴姿格的底圖不填。
+   */
+  proneHeads?: Record<number, Box>;
 }
 
 const N = null;
@@ -89,6 +98,15 @@ export const ZOMBIE_BASES = {
       12: { x0: 7, y0: 39, x1: 23, y1: 53 },
       13: { x0: 9, y0: 39, x1: 25, y1: 55 },
       14: { x0: 8, y0: 40, x1: 24, y1: 54 },
+    },
+    // 趴姿格（art/ai/out/prone01）：頭在右邊貼地
+    proneHeads: {
+      28: { x0: 48, y0: 49, x1: 58, y1: 61 },
+      29: { x0: 44, y0: 40, x1: 56, y1: 54 },
+      30: { x0: 45, y0: 40, x1: 56, y1: 54 },
+      31: { x0: 44, y0: 39, x1: 56, y1: 52 },
+      32: { x0: 46, y0: 40, x1: 56, y1: 54 },
+      33: { x0: 48, y0: 39, x1: 61, y1: 54 },
     },
   },
   /** 巨屍：新風格（art/ai/out/zombie_new），72×72、腳底第 69 列 */
@@ -129,6 +147,13 @@ export const HEAD_ANCHORS = ZOMBIE_BASES.basic.anchors;
 /** 受擊與擊飛影格在 zombie_basic 裡的位置（舊的 15 格底圖沒有這些，要先檢查 hasReact） */
 export const REACT_FRAMES = { hit: [15, 16, 17], rise: 18, fall: 19, bounce: 20, down: 21, getup: [22, 23, 24, 25] } as const;
 
+/**
+ * 趴姿影格（一般霧屍第 26–35 格，要先檢查底圖有沒有第 35 格）：
+ * stumble 往前踉蹌、fall 往前倒、down 臉朝下趴地（也是往前倒的死亡最後一格）、
+ * crawl 趴姿爬行 4 格（右手伸、右手拖、左手伸、左手拖）、getup 趴姿起身 3 格（撐起上身、跪起、半蹲）。
+ */
+export const PRONE_FRAMES = { stumble: 26, fall: 27, down: 28, crawl: [29, 30, 31, 32], getup: [33, 34, 35] } as const;
+
 
 // ───────────────────────── 區域分類 ─────────────────────────
 
@@ -151,6 +176,8 @@ interface BaseData {
   /** 各區域明度範圍，用來把原本的明暗映射到新顏色 */
   vRange: Record<number, [number, number]>;
   frames: FrameInfo[];
+  /** 影格數（26，或有趴姿格的 36） */
+  n: number;
   /** 影格邊長 */
   F: number;
   spec: ZombieBaseSpec;
@@ -222,10 +249,11 @@ function loadBase(scene: Phaser.Scene, spec: ZombieBaseSpec = ZOMBIE_BASES.basic
   // 2 倍底圖：在縮回 64 的複本上分類、合成（src/render/HiResPixels.ts）
   const K = texK(scene, spec.key);
   const img = K === 1 ? (tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement) : logicalSource(scene, spec.key);
-  if (!img || img.width < F * FRAMES || img.height < F) {
+  if (!img || img.width < F * MIN_FRAMES || img.height < F) {
     cache.set(spec.key, null);
     return null;
   }
+  const FRAMES = Math.min(MAX_FRAMES, Math.floor(img.width / F));
   const cv = document.createElement('canvas');
   cv.width = F * FRAMES;
   cv.height = F;
@@ -251,7 +279,7 @@ function loadBase(scene: Phaser.Scene, spec: ZombieBaseSpec = ZOMBIE_BASES.basic
   keepEyes(region, cv.width, cv.height, F);
   const frames: FrameInfo[] = [];
   for (let f = 0; f < FRAMES; f++) frames.push(frameInfo(region, cv.width, f, spec));
-  const data: BaseData = { w: cv.width, h: cv.height, rgba, region, hsv, vRange, frames, F, spec, K, hi: K === 1 ? undefined : nativePixels(scene, spec.key) };
+  const data: BaseData = { w: cv.width, h: cv.height, rgba, region, hsv, vRange, frames, n: FRAMES, F, spec, K, hi: K === 1 ? undefined : nativePixels(scene, spec.key) };
   cache.set(spec.key, data);
   return data;
 }
@@ -416,7 +444,7 @@ export function composeZombie(scene: Phaser.Scene, look: BodyLook): string {
     out[i * 4 + 2] = c[2];
   };
 
-  for (let f = 0; f < FRAMES; f++) {
+  for (let f = 0; f < base.n; f++) {
     const info = base.frames[f];
     const torso = info.torso;
     for (let y = 0; y < F; y++) {
@@ -527,7 +555,7 @@ export function composeZombie(scene: Phaser.Scene, look: BodyLook): string {
   cv.height = FK;
   const cc = cv.getContext('2d')!;
   cc.imageSmoothingEnabled = false;
-  for (let f = 0; f < FRAMES; f++) {
+  for (let f = 0; f < base.n; f++) {
     if (Math.abs(look.widen - 1) < 0.01) {
       cc.drawImage(rawK, f * FK, 0, FK, FK, f * FK, 0, FK, FK);
       continue;
@@ -546,11 +574,11 @@ export function composeZombie(scene: Phaser.Scene, look: BodyLook): string {
   let tex: Phaser.Textures.CanvasTexture;
   if (K === 1) {
     tex = scene.textures.addCanvas(key, cv)!;
-    for (let f = 0; f < FRAMES; f++) tex.add(f, 0, f * F, 0, F, F);
+    for (let f = 0; f < base.n; f++) tex.add(f, 0, f * F, 0, F, F);
   } else {
-    tex = addHiResCanvas(scene, key, cv, K, Array.from({ length: FRAMES }, (_, f) => [f, f * F, 0, F, F] as [number, number, number, number, number]));
+    tex = addHiResCanvas(scene, key, cv, K, Array.from({ length: base.n }, (_, f) => [f, f * F, 0, F, F] as [number, number, number, number, number]));
   }
-  registerAnims(scene, key);
+  registerAnims(scene, key, base.n);
   registerHeadFrames(scene, key, spec.neck, F);
   widenByKey.set(key, look.widen);
   baseByKey.set(key, spec);
@@ -575,6 +603,10 @@ export interface GoreBase {
   /** 某格褲子開始的列（至少 4 個褲子像素的第一列） */
   pantsTop: (f: number) => number;
   center: (f: number) => number;
+  /** 底圖影格數（有趴姿格的是 36） */
+  frames: number;
+  /** 趴姿格的頭部範圍（加寬前座標） */
+  proneHead: (f: number) => Box | null;
 }
 
 export const GORE_REGION = { none: Region.None, outline: Region.Outline, shirt: Region.Shirt, pants: Region.Pants } as const;
@@ -617,6 +649,8 @@ export function goreBase(scene: Phaser.Scene, key: string): GoreBase | null {
       if (c === undefined) centers.set(f, (c = frameCenter(base, f)));
       return c;
     },
+    frames: base.n,
+    proneHead: (f) => base.spec.proneHeads?.[f] ?? null,
   };
   goreBaseCache.set(base, gb);
   return gb;
@@ -727,6 +761,18 @@ function drawHair(
   const shade = (k: number) => ramp(hair.color, k);
   const a = base.spec.anchors[f];
   if (!a) {
+    const pb = base.spec.proneHeads?.[f];
+    if (pb) {
+      // 趴著：後腦朝上，染頭部上半段
+      const cutY = pb.y0 + (pb.y1 - pb.y0) * 0.45;
+      for (let y = pb.y0; y <= cutY; y++) {
+        for (let x = pb.x0; x <= pb.x1; x++) {
+          if (!opaque(x, y) || base.region[y * W + f * F + x] === Region.Outline) continue;
+          set(x, y, shade(0.35 + 0.4 * (((x + y) & 3) === 0 ? 1 : 0.5)));
+        }
+      }
+      return;
+    }
     const b = base.spec.lyingHeads[f];
     if (!b) return;
     const cut = b.x0 + (b.x1 - b.x0) * 0.42;
@@ -792,11 +838,19 @@ function lighten(c: number): number {
   return (Math.min(255, r + 40) << 16) | (Math.min(255, g + 40) << 8) | Math.min(255, b + 40);
 }
 
-function registerAnims(scene: Phaser.Scene, key: string): void {
+function registerAnims(scene: Phaser.Scene, key: string, n: number): void {
   const fr = (list: number[]) => list.map((frame) => ({ key, frame }));
   scene.anims.create({ key: `${key}_walk`, frames: fr([0, 1, 2, 3]), frameRate: 6, repeat: -1 });
   scene.anims.create({ key: `${key}_attack`, frames: fr([4, 4, 5, 5, 0]), frameRate: 14 });
   scene.anims.create({ key: `${key}_death`, frames: fr([6, 7, 8, 9, 10, 11, 12, 13, 14]), frameRate: 16 });
+  if (n > PRONE_FRAMES.getup[2]) registerProneDeath(scene, key);
+}
+
+/** 往前撲倒的死亡：踉蹌 → 往前倒 → 臉朝下趴地（Fx.fall 依倒的方向選這個或 _death） */
+export function registerProneDeath(scene: Phaser.Scene, key: string): void {
+  if (scene.anims.exists(`${key}_death_fwd`)) return;
+  const P = PRONE_FRAMES;
+  scene.anims.create({ key: `${key}_death_fwd`, frames: [P.stumble, P.fall, P.fall, P.down].map((frame) => ({ key, frame })), frameRate: 11 });
 }
 
 // ───────────────────────── 頭飾 ─────────────────────────

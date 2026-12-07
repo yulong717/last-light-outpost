@@ -5,7 +5,7 @@ import { PLACEHOLDER_COLORS } from '../config';
 import { ENEMIES } from '../data/enemies';
 import { createBarricadeStyles, createBarricadeTexture, registerHeadFrames } from '../art/ProceduralArt';
 import { createBuildingTextures } from '../art/BuildingArt';
-import { createGearTexture, zombieBaseOf } from '../art/ZombieComposer';
+import { createGearTexture, registerProneDeath, zombieBaseOf } from '../art/ZombieComposer';
 import { ZOMBIE_SHEETS } from '../art/sprites';
 import { createFxTextures } from '../fx/FxTextures';
 import { createPropTextures } from '../art/PropArt';
@@ -232,6 +232,8 @@ export class BootScene extends Phaser.Scene {
           frameRate: 16,
         });
       }
+      // 往前撲倒的死亡（有趴姿格 26–35 的底圖）
+      if (this.textures.get(key).frameTotal > 36) registerProneDeath(this, key);
       const base = zombieBaseOf(key);
       if (base.key === key) registerHeadFrames(this, key, base.neck, base.size);
       else registerHeadFrames(this, key, 22);

@@ -40,6 +40,8 @@ export interface GameEventMap {
   'player:dodge': { x: number; y: number };
   /** 被霧屍抓住（count：目前有幾隻抓著） */
   'player:grabbed': { count: number };
+  /** 被趴在地上的霧屍抓住腳（PRONE.ankleGrab.enabled 時定住一下） */
+  'player:ankle': { x: number; y: number };
   'player:hurt': { amount: number; hp: number; maxHp: number; fromX: number; fromY: number };
   /** 進入／離開低血量狀態 */
   'player:low-hp': { entering: boolean; hp: number; maxHp: number };

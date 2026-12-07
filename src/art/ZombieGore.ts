@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GORE_REGION, goreBase, widenOf, type GoreBase } from './ZombieComposer';
+import { GORE_REGION, PRONE_FRAMES, goreBase, widenOf, type GoreBase } from './ZombieComposer';
 import { registerHeadFrames } from './ProceduralArt';
 import { addHiResCanvas, canvasOf, downK, liftK, nativePixels, texK } from '../render/HiResPixels';
 
@@ -8,8 +8,8 @@ import { addHiResCanvas, canvasOf, downK, liftK, nativePixels, texK } from '../r
  * 影格大小、脖子列跟著底圖（一般霧屍 64、巨屍 72，見 ZOMBIE_BASES）。
  *
  * - `${key}~arm`：斷手。站姿各格把伸在身體前面的前臂挖掉，斷口塗成暗紅。影格編號和原圖相同。
- * - `${key}~crawl`：斷腳爬行。拿倒地、撐起上身的兩格（21、22），切掉腿、左右翻轉成頭朝前，
- *   當作「拖著半身往前爬」的暫代影格（之後換成 H3 做的爬行影格，見 docs/ai-art/ZOMBIE_GORE.md）。
+ * - `${key}~crawl`：斷腳爬行。底圖有趴姿格（26–35）時，拿趴姿爬行 4 格（29–32）把腰以下切掉；
+ *   舊底圖沒有趴姿格，才退回拿倒地、撐起上身的兩格（21、22）切掉腿、左右翻轉成頭朝前。
  * - `${key}~parts`：飛出去的碎塊：'arm' 前臂、'leg' 一條腿、'h0'..'h5' 頭的碎片。
  *
  * 同一張貼圖只會切一次（以 key 快取）。
@@ -238,7 +238,8 @@ function registerAnims(scene: Phaser.Scene, key: string, crawl: boolean): void {
   const fr = (list: number[]) => list.map((frame) => ({ key, frame }));
   if (scene.anims.exists(`${key}_walk`)) return;
   if (crawl) {
-    scene.anims.create({ key: `${key}_walk`, frames: fr([0, 1]), frameRate: 3, repeat: -1 });
+    const four = scene.textures.get(key).has('3');
+    scene.anims.create({ key: `${key}_walk`, frames: fr(four ? [0, 1, 2, 3] : [0, 1]), frameRate: four ? 5 : 3, repeat: -1 });
     scene.anims.create({ key: `${key}_attack`, frames: fr([1, 0, 1]), frameRate: 10 });
     return;
   }
@@ -352,6 +353,7 @@ function* buildCrawl(scene: Phaser.Scene, key: string, armless: boolean): Job {
   const base = goreBase(scene, key);
   const widen = widenOf(key);
   if (!base || widen === null) return null;
+  if (base.frames > PRONE_FRAMES.getup[2]) return yield* buildProneCrawl(scene, srcKey, out, base, widen);
   const F = base.size;
   const img = pixels(scene, srcKey);
   const W = img.width;
@@ -442,6 +444,85 @@ function* buildCrawl(scene: Phaser.Scene, key: string, armless: boolean): Job {
     };
     const hiCv = canvasOf(liftK(dst, img, nativePixels(scene, srcKey), K, map));
     addHiResCanvas(scene, out, hiCv, K, CRAWL_SRC.map((_, n) => [n, n * F, 0, F, F] as [number, number, number, number, number]));
+  }
+  crawlInfo.set(out, info);
+  registerAnims(scene, out, true);
+  return out;
+}
+
+/**
+ * 斷腳爬行（有趴姿格的底圖）：趴姿爬行 4 格本來就頭朝前、身體貼地，只要把腰以下（上衣最左欄再往左的腿和鞋）切掉，
+ * 斷口塗暗紅。不用翻轉，所以 2 倍時直接取原圖同位置的細節。
+ */
+function* buildProneCrawl(scene: Phaser.Scene, srcKey: string, out: string, base: GoreBase, widen: number): Job {
+  const F = base.size;
+  const src = PRONE_FRAMES.crawl;
+  const img = pixels(scene, srcKey);
+  const W = img.width;
+  const d = img.data;
+  const cv = document.createElement('canvas');
+  cv.width = F * src.length;
+  cv.height = F;
+  const cx = cv.getContext('2d')!;
+  const dst = cx.createImageData(cv.width, F);
+  const o = dst.data;
+  const info: CrawlInfo = { head: [], neckX: F, cx: F / 2 };
+  let minX = F;
+  let maxX = 0;
+  for (let n = 0; n < src.length; n++) {
+    const f = src[n];
+    yield;
+    // 腰：上衣最左邊那欄（腿在身體後面＝左邊）
+    let waist = F;
+    for (let y = 0; y < F; y++) {
+      for (let X = 0; X < F; X++) {
+        if (base.region(f, srcX(base, widen, f, X), y) === GORE_REGION.shirt) waist = Math.min(waist, X);
+      }
+    }
+    const cut = waist + 1;
+    const removed = new Uint8Array(F * F);
+    for (let y = 0; y < F; y++) {
+      for (let X = 0; X < F; X++) {
+        const i = (y * W + f * F + X) * 4;
+        if (d[i + 3] === 0) continue;
+        if (X < cut) {
+          removed[y * F + X] = 1;
+          continue;
+        }
+        const j = (y * cv.width + n * F + X) * 4;
+        let near = false;
+        for (let dx = -1; dx <= 1 && !near; dx++) for (let dy = -1; dy <= 1; dy++) if (X + dx >= 0 && y + dy >= 0 && y + dy < F && removed[(y + dy) * F + X + dx]) near = true;
+        // 斷口：切線右邊一欄（左鄰被切掉的）
+        if (!near && X === cut && X > 0 && d[(y * W + f * F + X - 1) * 4 + 3] > 0) near = true;
+        const c = near ? ((X + y) % 3 === 0 ? STUMP_DARK : STUMP) : [d[i], d[i + 1], d[i + 2]];
+        o[j] = c[0];
+        o[j + 1] = c[1];
+        o[j + 2] = c[2];
+        o[j + 3] = 255;
+        minX = Math.min(minX, X);
+        maxX = Math.max(maxX, X);
+      }
+    }
+    const hb = base.proneHead(f);
+    info.head.push(hb ? { x: (hb.x0 + hb.x1) / 2, y: hb.y0 } : { x: F * 0.75, y: base.foot - 12 });
+    if (hb) info.neckX = Math.min(info.neckX, hb.x0);
+  }
+  if (info.neckX >= F) info.neckX = Math.round(F * 0.62);
+  yield;
+  if (scene.textures.exists(out)) return out;
+  info.cx = (minX + maxX + 1) / 2;
+  const K = texK(scene, srcKey);
+  if (K === 1) {
+    cx.putImageData(dst, 0, 0);
+    const tex = scene.textures.addCanvas(out, cv)!;
+    src.forEach((_, n) => tex.add(n, 0, n * F, 0, F, F));
+  } else {
+    const map = (x: number, y: number) => {
+      const n = Math.floor(x / F);
+      return { x: src[n] * F + (x - n * F), y };
+    };
+    const hiCv = canvasOf(liftK(dst, img, nativePixels(scene, srcKey), K, map));
+    addHiResCanvas(scene, out, hiCv, K, src.map((_, n) => [n, n * F, 0, F, F] as [number, number, number, number, number]));
   }
   crawlInfo.set(out, info);
   registerAnims(scene, out, true);
