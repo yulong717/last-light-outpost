@@ -1,3 +1,4 @@
+import { LIGHT } from '../data/light';
 import type { IconId } from '../art/EventArt';
 import { crewStats } from '../data/crewLoadout';
 import { COMPANION_ROLES, type CompanionRole, type CrewMember } from '../data/companions';
@@ -58,6 +59,8 @@ export class Expedition {
   readonly lootMul: number;
   readonly intel?: (typeof INTEL)[keyof typeof INTEL];
   kills = 0;
+  /** 手電筒剩幾秒電（每趟重新充滿） */
+  flashlight: number = LIGHT.flashlight.battery;
   /** 這趟是主線劇情的地點：大獎換成劇情事件 */
   readonly chapter?: Chapter;
   /** 劇情事件已經成功（平安回家就完成這一章） */
