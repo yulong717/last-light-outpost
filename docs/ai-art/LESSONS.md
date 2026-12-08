@@ -54,3 +54,4 @@
 - 2026-12-07｜閃避 QTE 剪影（Meta）｜容器連不到 fbcdn：在頁面裡 fetch 圖→createImageBitmap→OffscreenCanvas 去洋紅（r−g>60 且 b−g>50）、切框、縮 0.14 倍、alpha 二值化、色階 16 階，輸出 PNG base64（約 1 萬字元）再搬回容器，用 SHA-256 比對確認沒抄錯（抄錯時用每 100 字 SHA-1 對齊找出錯位）。剪影邊緣的紫色殘邊把 r、g 對調就變成藍綠輪廓光。紅色警示要壓在剪影下面，不然黑剪影會被染紅。
 - 2026-12-08｜武器展示圖（Meta）｜多把武器同一張圖時要寫「2 column by 3 row grid, one per cell, thick empty margins」，用「stacked in rows」會互相壓到（AK 彈匣蓋在 M4 上）切不開。雲端執行緒連不到 fbcdn 圖片網址，要請使用者在內建瀏覽器右鍵另存到已授權資料夾再 stage。
 - 2026-12-07｜統一新舊圖｜盤點方法：逐畫面截圖＋在 dev 頁面 `import('/src/art/xxx.ts')` 直接呼叫 ensure* 把貼圖匯出成 PNG，比翻程式快。Phaser 的 preFX 會把超出畫面的圖片裁掉（漫畫橫幅格右側黑邊就是這個），大插圖別用 preFX，褪色改蓋一層灰。主角立繪要跟遊戲內同一套圖：執行時從影格＋握把 json＋預轉武器合成一張，避免另外維護一套舊立繪。
+- 2026-12-08｜好運姐造型（Meta）｜把阿凱 128 圖放大貼洋紅底當附圖，Meta 的畫風與頭身會靠近；容器連不到 fbcdn，改在頁面疊一層全螢幕圖（CSS 寬＝原寬÷devicePixelRatio，1:1 顯示）再用 Chrome 的 zoom 分 4 塊截圖存檔拼回原解析度，不用下載檔案。要 4×3 時 Meta 常只畫 2 列。Meta 出的走路表每格步幅幾乎一樣、鞋款會亂跳，動畫仍要用 H3 影片。
