@@ -5,6 +5,7 @@ import { AudioManager } from '../../audio/AudioManager';
 import { propKey } from '../../art/PropArt';
 import { LIGHT } from '../../data/light';
 import { INTERIOR_ITEMS, type Fixture, type InteriorRoom, type Passage } from '../../data/interiors';
+import { drawLuckWreck, updateLuck } from './luck';
 import { LightField } from '../../explore/LightField';
 import type { InteriorRun } from '../../explore/InteriorRun';
 import { mergeLoot, describeLoot } from '../../explore/Expedition';
@@ -49,6 +50,8 @@ export interface RoomRuntime {
   keypad?: Phaser.GameObjects.Container;
   /** 房間背景（好運姐篇室內第 2 批）：開燈／沒電兩張，跟著燈切換 */
   bg?: { lit: Phaser.GameObjects.Image; dark: Phaser.GameObjects.Image };
+  /** 好運巧合演出中（停住房間） */
+  luckBusy?: boolean;
 }
 
 const NEAR = 26;
@@ -87,6 +90,8 @@ export function setupRoom(self: ExploreFieldScene): void {
   for (const p of room.passages) rt.passages.push({ p, img: drawPassage(self, p) });
   for (const f of room.fixtures) rt.fixtures.push(drawFixture(self, f));
   rt.bg = drawRoomBg(self, room);
+  // 發生過的好運巧合：撞進攤位的車子還停在那
+  for (const l of room.luck ?? []) if (run.isUsed(`luck:${l.id}`)) drawLuckWreck(self, l, run.mem().wrecks?.[l.id] ?? l.stopX);
   self.light = roomLight(self);
   applyLights(self);
   // 房名漆在牆上
@@ -147,7 +152,15 @@ export function roomBright(self: ExploreFieldScene): boolean {
 function drawPassage(self: ExploreFieldScene, p: Passage): Phaser.GameObjects.GameObject | undefined {
   const y = wallY(self);
   let img: Phaser.GameObjects.GameObject | undefined;
-  if (p.kind === 'door' || p.kind === 'exit') {
+  if (p.kind === 'path') {
+    // 露天通道（夜市攤位之間）：不畫門，只有往那邊走的箭頭
+    const dir = p.x < self.worldW / 2 ? '◀' : '▶';
+    pixelText(self, p.x, y - 52, `${dir} ${p.label}`, 7, '#c8d0d8').setOrigin(0.5).setDepth(70).setStroke('#000000', 3);
+    return undefined;
+  }
+  if (p.bare) {
+    // 背景圖已經畫了門：不另外畫
+  } else if (p.kind === 'door' || p.kind === 'exit') {
     img = self.add.image(p.x, y, propKey(p.kind === 'exit' && p.id === 'front' ? 'shutter' : 'door'), 0).setOrigin(0.5, 1).setDepth(5);
   } else if (p.kind === 'stairs') {
     // 樓梯口：一個暗暗的開口＋幾階台階
@@ -257,7 +270,7 @@ function fixtureIcon(f: Fixture): IconName {
   return 'scrap';
 }
 
-function say(self: ExploreFieldScene, text: string, color = '#fff3c4', hold = 2600): void {
+export function say(self: ExploreFieldScene, text: string, color = '#fff3c4', hold = 2600): void {
   Announcer.of(self).show([{ text, size: 9, color }], { key: 'room-act', panel: 'box', hold });
 }
 
@@ -496,6 +509,8 @@ export function isHiding(self: ExploreFieldScene): boolean {
 export function updateRoom(self: ExploreFieldScene, dt: number): boolean {
   const rt = self.roomRt;
   if (!rt) return false;
+  updateTips(self);
+  updateLuck(self);
   if (rt.radio) {
     rt.radio.t -= dt;
     if (rt.radio.t <= 0) rt.radio = null;
@@ -506,8 +521,20 @@ export function updateRoom(self: ExploreFieldScene, dt: number): boolean {
   return true;
 }
 
+/** 序章的教學提示：主角第一次往右走到 x 就跳出來（記在房間的 used，回存檔點不會再跳） */
+function updateTips(self: ExploreFieldScene): void {
+  const { run, room } = self.room!;
+  room.tips?.forEach((t, i) => {
+    const id = `_tip${i}`;
+    if (self.player.footX < t.x || run.isUsed(id)) return;
+    run.use(id);
+    Announcer.of(self).show([{ text: t.text, size: 8, color: '#b3e5fc' }], { key: `tip${i}`, panel: 'box', hold: 5200 });
+  });
+}
+
 /** 收音機正在響的位置（潛行的霧屍被吸過去，和車子警報一樣） */
 export function roomLures(self: ExploreFieldScene): { x: number; y: number }[] {
+  // 好運巧合撞爛的車警報也走這裡（luck.ts 設 rt.radio）
   const r = self.roomRt?.radio;
   return r ? [{ x: r.x, y: SINGLE_LANE_Y }] : [];
 }

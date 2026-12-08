@@ -478,6 +478,26 @@ export const EVENT_SETS: Record<string, SetDressing> = {
     noExtras: true,
   },
 
+  // ── 好運姐篇序章：夜市攤棚（露天，src/data/interiors.ts 的 market）：攤位是背景圖（room.ts drawRoomBg），這裡只留沒圖時的街道 ──
+  mk_stall: {
+    setting: 'ext',
+    facade: 'street',
+    pieces: [],
+    noExtras: true,
+  },
+  mk_food: {
+    setting: 'ext',
+    facade: 'street',
+    pieces: [],
+    noExtras: true,
+  },
+  mk_gate: {
+    setting: 'ext',
+    facade: 'street',
+    pieces: [],
+    noExtras: true,
+  },
+
   // ── 會進戰鬥／潛入的事件 ──
   sleepers: {
     setting: 'int',

@@ -14,7 +14,7 @@
 | `src/data/scenery.ts` 的 `lt_*` | 各房間沒有背景圖時借用的室內牆（有圖時 `room.ts drawRoomBg` 蓋過去，不撒隨機擺設） |
 | `public/assets/sprites/…/lt_<房>_<lit|dark>`、`prop_lt_*` | 房間背景（開燈／沒電，跟著燈切換）與互動物件，`tools/art/ai/build_interior02.py` 產生 |
 
-標題畫面點「開始」後選「好運姐篇」，直接從第一棟彩券行開始（`src/scenes/menu/campaignPick.ts`）。逃出後接「好運姐篇　未完待續」結尾再回標題，之後的章節做好再改接下一棟。
+標題畫面點「開始」後選「好運姐篇」：播序章劇情（`story.ts` 的 `PROLOGUES.lucky`）→ 序章夜市攤棚（`market`）→ 逃出後播「第一章　頭獎」標題（`InteriorBuilding.nextTitle`）→ 彩券行（`lottery`）→「好運姐篇　未完待續」結尾回標題。建築的 `next` 決定逃出後接哪一棟（`InteriorScene.toNext`，身上的槍和子彈照帶）。
 
 ## 房間裡能做的事（按 F）
 
@@ -48,6 +48,20 @@
 - 每間房一張背景圖（牆底對齊 `wallY`、往下多畫 14px 地板），開燈與沒電兩張由 `applyLights` 切換；電箱通電後換成打開、燈亮的那格。
 - 物件用 `prop_lt_*`；`Fixture.mount` 是掛牆高度（開關、月曆、電箱）。房間寬度與物件位置照背景圖重排過（店面 600、後場 590、客廳 600、浴室 520、臥室 600）。
 - 換背景圖時：照 `docs/ai-art/INTERIOR02.md` 重跑腳本，再對一下 `interiors.ts` 的物件 x。
+
+## 序章：夜市攤棚（`market`，教學關）
+
+三段露天攤位街，出入口用 `path`（不畫門，只畫箭頭）。開局空手、有電。
+
+| 房間 | 教什麼 |
+|---|---|
+| 好運彩券攤 `stall`（存檔） | 移動、燈下霧屍慢但看得到你、躲進攤子、開關攤子的燈 |
+| 小吃攤區 `food` | 背後撞昏（背對你站著的那隻）、收音機引怪或推倒攤架（守在出口的那隻） |
+| 夜市口 `gate`（存檔） | 手電筒；三隻堵在路口 → 第一次好運巧合 |
+
+- **教學提示**（`InteriorRoom.tips`）：主角第一次往右走到 x 就跳一次，記在房間的 used（`_tip<i>`）。
+- **好運巧合**（`InteriorRoom.luck`，`scenes/exploreField/luck.ts`）：往右走過 `at`，或在 `at±range` 內被發現而且霧屍貼到 70px 內就觸發。車燈先照過來 → 停住房間播 3 格漫畫（`ComicScene`，`bringToTop`）→ 回房間，車子從 `from` 那側衝進來，車頭經過的霧屍全撞死，停在 `stopX`（至少在主角前 46px）→ 車子警報響 9 秒（走收音機的引怪，`rt.radio`）。撞爛的車位置記在 `RoomMemory.wrecks`，回來還在；倒下回存檔點會重來一次。好運值還沒做，目前巧合一定觸發。
+- 場景：背景圖 `lt_stall／food／gate_<lit|dark>`（`tools/art/ai/build_market.py`，攤位、彩券亭、牌樓、對面的彩券行都畫在圖裡，所以躲藏點和出口不另外畫道具，出口用 `Passage.bare`）；沒圖時借 `scenery.ts` 的 `mk_*` 街道立面。
 
 ## 還沒做
 

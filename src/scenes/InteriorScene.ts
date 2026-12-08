@@ -1,18 +1,25 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
+import { storyComic } from '../comic/storyComic';
 import { getZone } from '../data/explore';
+import { PROLOGUES } from '../data/story';
 import { INTERIORS, getRoom } from '../data/interiors';
 import { Expedition } from '../explore/Expedition';
 import { InteriorRun } from '../explore/InteriorRun';
 import { GameState } from '../state/GameState';
 import { pixelText } from '../utils/text';
 import type { ExploreFieldData, FieldResult } from './ExploreFieldScene';
+import { playComic } from './ComicScene';
 import { drawFloorMap } from './interior/floorMap';
 
 export interface InteriorData {
   /** 哪棟建築（src/data/interiors.ts 的 INTERIORS） */
   building?: string;
+  /** 開場先播好運姐篇序章劇情（src/data/story.ts 的 PROLOGUES.lucky） */
+  intro?: boolean;
+  /** 開場先播章節標題（從上一棟接過來） */
+  title?: { title: string; lines: string[]; objective?: string };
 }
 
 /**
@@ -28,7 +35,7 @@ export class InteriorScene extends Phaser.Scene {
   }
 
   create(data: InteriorData = {}): void {
-    const id = data.building && INTERIORS[data.building] ? data.building : 'lottery';
+    const id = data.building && INTERIORS[data.building] ? data.building : 'market';
     const run = new InteriorRun(id);
     this.run = run;
     InteriorRun.current = run;
@@ -38,7 +45,9 @@ export class InteriorScene extends Phaser.Scene {
     Expedition.current = new Expedition(getZone(run.b.zone)!, []);
     this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000).setOrigin(0);
     AudioManager.setMood('night');
-    this.showMap();
+    const story = data.intro ? { id: 'prologue_lucky', ...PROLOGUES.lucky, hero: 'lucky' as const, objective: run.b.goalText } : data.title ? { id: `chapter_${id}`, ...data.title } : null;
+    if (story) playComic(this, { script: storyComic({ ...story, zone: run.b.zone }), onDone: () => this.showMap() });
+    else this.showMap();
   }
 
   /** 平面圖：點一下或等一下就進房間 */
@@ -95,7 +104,7 @@ export class InteriorScene extends Phaser.Scene {
     this.showMap();
   }
 
-  /** 逃出建築：先把搜到的東西收進倉庫，接「未完待續」結尾，回標題（之後接好運姐篇的下一章） */
+  /** 逃出建築：先把搜到的東西收進倉庫；有下一棟就接過去（序章→彩券行），沒有就接「未完待續」結尾回標題 */
   private escaped(): void {
     const run = this.run;
     const exp = Expedition.current;
@@ -106,6 +115,7 @@ export class InteriorScene extends Phaser.Scene {
     AudioManager.play('stinger_win');
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
+    if (run.b.next) return this.toNext(run.b.next);
     const objs: Phaser.GameObjects.GameObject[] = [
       pixelText(this, cx, cy - 60, run.b.doneText, 20, '#9ad17a').setOrigin(0.5).setStroke('#000000', 4),
       pixelText(this, cx, cy - 30, `打倒霧屍 ${run.kills} 隻・拿到 ${run.items.size} 樣關鍵道具`, 9, '#d8d8d8').setOrigin(0.5),
@@ -136,6 +146,21 @@ export class InteriorScene extends Phaser.Scene {
     this.time.delayedCall(2200, () => {
       this.input.once('pointerdown', leave);
       this.input.keyboard?.once('keydown-SPACE', leave);
+    });
+  }
+
+  /** 逃出去之後直接進下一棟：身上的槍和子彈照帶（CAMPAIGNS §2.5），開場播下一章的標題 */
+  private toNext(next: string): void {
+    const run = this.run;
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const done = pixelText(this, cx, cy - 10, run.b.doneText, 18, '#9ad17a').setOrigin(0.5).setStroke('#000000', 4).setAlpha(0);
+    this.tweens.add({ targets: done, alpha: 1, duration: 500 });
+    this.time.delayedCall(1800, () => {
+      this.cameras.main.fadeOut(400, 0, 0, 0);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.scene.restart({ building: next, title: run.b.nextTitle } satisfies InteriorData);
+      });
     });
   }
 }

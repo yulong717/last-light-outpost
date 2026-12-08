@@ -39,6 +39,8 @@ const INTERIOR_IMAGES = [
   ...['tile', 'linoleum', 'wood', 'checker'].map((n) => `floor_${n}`),
   // 好運姐篇彩券行的房間背景（開燈／沒電），room.ts 有圖就蓋掉借用的室內牆
   ...['shop', 'back', 'living', 'bath', 'bedroom'].flatMap((r) => [`lt_${r}_lit`, `lt_${r}_dark`]),
+  // 好運姐篇序章夜市攤棚（tools/art/ai/build_market.py）
+  ...['stall', 'food', 'gate'].flatMap((r) => [`lt_${r}_lit`, `lt_${r}_dark`]),
 ];
 const SIGN_STYLES = ['box', 'tin', 'faded', 'cracked', 'wood'];
 /** 新風格近戰武器圖 */

@@ -11,6 +11,8 @@ interface RoomMemory {
   lightOn?: boolean;
   /** 霧屍被收音機引到哪（x）；沒有就照原本的位置 */
   lured?: Record<number, number>;
+  /** 好運巧合撞爛的車停在哪（luck id → 車頭 x） */
+  wrecks?: Record<string, number>;
 }
 
 interface Snapshot {

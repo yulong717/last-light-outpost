@@ -15,7 +15,8 @@ export interface InteriorItem {
   desc: string;
 }
 
-export type PassageKind = 'door' | 'stairs' | 'vent' | 'exit';
+/** path：露天的通道（夜市攤位之間），不畫門 */
+export type PassageKind = 'door' | 'stairs' | 'vent' | 'exit' | 'path';
 
 /** 通往別的房間（或外面）的出入口 */
 export interface Passage {
@@ -32,6 +33,8 @@ export interface Passage {
   blockedAfterGoal?: string;
   /** exit：要先拿到大獎才能走 */
   needGoal?: boolean;
+  /** 背景圖上已經畫了門（不另外畫門的道具） */
+  bare?: boolean;
 }
 
 export type FixtureKind =
@@ -81,6 +84,32 @@ export interface Fixture {
   rounds?: number;
 }
 
+/**
+ * 好運巧合（CAMPAIGNS §2.3）：被逼到絕境時，場景裡的巧合救你一命，演出是一段漫畫格（ComicScene）。
+ * 觸發：主角往右走到 at，或被發現而且霧屍貼到身邊 70px 內（在 at 前後 range 內）。每個巧合只會發生一次。
+ */
+export interface LuckSpot {
+  id: string;
+  /** car：車子從 from 那一側竄出來，把路上的霧屍全撞飛，撞進攤位停住（之後車子警報響，把剩下的引過去） */
+  kind: 'car';
+  at: number;
+  range?: number;
+  /** 車子從哪一側衝進來：1＝右邊 */
+  from: 1 | -1;
+  /** 車頭最遠停在哪（會依主角位置往後縮，不會撞到主角） */
+  stopX: number;
+  /** 哪台車（src/art/PropArt.ts 的 car_*） */
+  prop: string;
+  /** 漫畫格的字：竄出來那一格、撞完那一格 */
+  lines: [string, string];
+}
+
+/** 教學提示：主角第一次走到 x 附近時跳出來 */
+export interface RoomTip {
+  x: number;
+  text: string;
+}
+
 export interface InteriorRoom {
   id: string;
   name: string;
@@ -102,6 +131,10 @@ export interface InteriorRoom {
   checkpoint?: boolean;
   /** 第一次進來時的一句話 */
   enterText?: string;
+  /** 好運巧合點 */
+  luck?: LuckSpot[];
+  /** 教學提示（序章） */
+  tips?: RoomTip[];
 }
 
 export interface InteriorBuilding {
@@ -119,6 +152,10 @@ export interface InteriorBuilding {
   /** 拿到大獎後的目標說明 */
   escapeText: string;
   doneText: string;
+  /** 逃出去之後直接接哪一棟（序章→彩券行）；沒有就是「未完待續」 */
+  next?: string;
+  /** 接下一棟之前播的章節開場（src/data/story.ts） */
+  nextTitle?: { title: string; lines: string[]; objective?: string };
   rooms: InteriorRoom[];
 }
 
@@ -256,7 +293,131 @@ const LOTTERY: InteriorBuilding = {
   ],
 };
 
-export const INTERIORS: Record<string, InteriorBuilding> = { lottery: LOTTERY };
+/**
+ * 好運姐篇序章「爆發當晚」：夜市攤棚（CAMPAIGNS §2.6）。教學關：躲藏、開關燈、背後撞昏、收音機引怪、推倒攤架、手電筒，
+ * 最後在夜市口被霧屍堵住時第一次好運巧合（車子竄出撞飛霧屍）。逃出去直接接第一章彩券行。
+ * 三段都是露天的攤位街（出入口用 path，不畫門）。
+ */
+const MARKET: InteriorBuilding = {
+  id: 'market',
+  name: '夜市攤棚',
+  zone: 'nightmarket',
+  power: true,
+  start: { room: 'stall', x: 60 },
+  goal: '',
+  goalText: '穿過夜市，逃到夜市口',
+  escapeText: '',
+  doneText: '逃出夜市攤棚',
+  next: 'lottery',
+  nextTitle: {
+    title: '第一章　頭獎',
+    lines: [
+      '那台車的警報響了一整條街。你頭也不回，鑽進自己的彩券行。',
+      '鐵捲門拉下來，外面全是霧。',
+      '店裡斷電了。樓上住家的保險箱裡，還鎖著那張沒刮的刮刮樂。',
+    ],
+    objective: '找出保險箱密碼，拿到刮刮樂，從後巷逃出去',
+  },
+  rooms: [
+    {
+      id: 'stall',
+      name: '好運彩券攤',
+      floor: 1,
+      col: 0,
+      set: 'mk_stall',
+      worldW: 560,
+      lit: true,
+      darkLevel: 0.5,
+      checkpoint: true,
+      enterText: '霧從夜市口灌進來，人群一下子全散了。攤子的燈還亮著。',
+      sleepers: [{ x: 400, id: 'basic', facing: -1, patrol: 70 }],
+      fixtures: [
+        { id: 'switch', kind: 'switch', x: 110, mount: 40, label: '攤子的燈' },
+        // 彩券亭、攤桌都畫在背景圖裡（tools/art/ai/build_market.py），這裡只放互動點
+        { id: 'booth', kind: 'hide', x: 175, label: '躲到彩券亭後' },
+        { id: 'cashbox', kind: 'loot', x: 225, prop: 'boxes', label: '收錢箱', loot: { supplies: { medkit: 1 } } },
+        { id: 'stools', kind: 'hide', x: 330, label: '躲到攤桌下' },
+      ],
+      passages: [{ id: 'east', kind: 'path', x: 535, label: '夜市裡面', to: { room: 'food', via: 'west' } }],
+      tips: [
+        { x: 60, text: 'A／D 移動。燈下的霧屍走得慢，但牠也看得清楚你' },
+        { x: 140, text: '霧屍走過來了。靠近攤子按 F 躲進去，等牠走開' },
+        { x: 120, text: '按 F 關掉攤子的燈：暗處好藏，但霧屍會變快變兇' },
+      ],
+    },
+    {
+      id: 'food',
+      name: '小吃攤區',
+      floor: 1,
+      col: 1,
+      set: 'mk_food',
+      worldW: 600,
+      lit: false,
+      darkLevel: 0.48,
+      enterText: '一半的燈泡熄了。蚵仔煎的鐵板還在冒煙。',
+      sleepers: [
+        // 背對你、站著不動：教背後撞昏
+        { x: 240, id: 'basic', facing: 1, patrol: 0 },
+        // 守在出口前不肯走：教收音機引怪、推倒攤架
+        { x: 480, id: 'basic', facing: -1, patrol: 0 },
+      ],
+      fixtures: [
+        { id: 'cart', kind: 'hide', x: 70, label: '躲到蚵仔煎車後' },
+        { id: 'radio', kind: 'radio', x: 140, prop: 'lt_radio', label: '攤販的收音機' },
+        { id: 'rack', kind: 'topple', x: 420, prop: 'shelf', label: '推倒攤架' },
+        { id: 'stock', kind: 'loot', x: 330, prop: 'crate', label: '翻攤位底下', loot: { supplies: { medkit: 1 } } },
+      ],
+      passages: [
+        { id: 'west', kind: 'path', x: 25, label: '彩券攤', to: { room: 'stall', via: 'east' } },
+        { id: 'east', kind: 'path', x: 575, label: '夜市口', to: { room: 'gate', via: 'west' } },
+      ],
+      tips: [
+        { x: 170, text: '牠背對你。空手也能從背後按 E 撞昏牠（昏 7 秒，殺不死）' },
+        { x: 330, text: '出口那隻不肯走：打開收音機把牠引開，或面向牠推倒攤架砸下去' },
+      ],
+    },
+    {
+      id: 'gate',
+      name: '夜市口',
+      floor: 1,
+      col: 2,
+      set: 'mk_gate',
+      worldW: 620,
+      lit: false,
+      darkLevel: 0.34,
+      checkpoint: true,
+      enterText: '夜市口停電了。路口對面就是你的彩券行。',
+      sleepers: [
+        { x: 410, id: 'basic', facing: -1, patrol: 20 },
+        { x: 450, id: 'basic', facing: -1, patrol: 0 },
+        { x: 495, id: 'runner', facing: -1, patrol: 15 },
+      ],
+      fixtures: [{ id: 'stand', kind: 'hide', x: 95, label: '躲到空攤子後' }],
+      passages: [
+        { id: 'west', kind: 'path', x: 25, label: '小吃攤區', to: { room: 'food', via: 'east' } },
+        { id: 'shop', kind: 'exit', x: 550, label: '彩券行', bare: true },
+      ],
+      luck: [
+        {
+          id: 'car',
+          kind: 'car',
+          at: 330,
+          range: 220,
+          from: 1,
+          stopX: 360,
+          prop: 'car_white',
+          lines: ['路口一台車失控竄出來，車燈直直照過來——', '砰！整排霧屍被撞飛，車子一頭栽進攤位。'],
+        },
+      ],
+      tips: [
+        { x: 90, text: 'L 開手電筒：照到的霧屍會僵一下，但牠們也看得到你' },
+        { x: 250, text: '三隻擋在路口……躲不過去了' },
+      ],
+    },
+  ],
+};
+
+export const INTERIORS: Record<string, InteriorBuilding> = { market: MARKET, lottery: LOTTERY };
 
 export function getRoom(b: InteriorBuilding, id: string): InteriorRoom {
   const r = b.rooms.find((x) => x.id === id);
