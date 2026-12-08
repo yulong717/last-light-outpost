@@ -21,7 +21,8 @@ export function setFor(zoneId: string, eventId?: string): SetDressing {
 }
 
 /** 探索裡的潛入／戰鬥小關卡 */
-export function fieldScenery(scene: Phaser.Scene, zoneId: string, eventId: string | undefined, worldW: number, keepClear: [number, number][], extras = 4): SceneryResult {
+/** decor：0 不撒隨機擺設（好運姐篇的房間有整張背景圖） */
+export function fieldScenery(scene: Phaser.Scene, zoneId: string, eventId: string | undefined, worldW: number, keepClear: [number, number][], extras = 4, decor = 1): SceneryResult {
   const theme = THEMES[zoneId] ?? THEMES.gas;
   const set = setFor(zoneId, eventId);
   return buildScenery(scene, {
@@ -34,7 +35,7 @@ export function fieldScenery(scene: Phaser.Scene, zoneId: string, eventId: strin
     seed: `${zoneId}-${eventId ?? 'none'}-${Math.random()}`,
     pieces: set.pieces,
     extras: set.noExtras ? 0 : extras,
-    decor: 1,
+    decor,
     keepClear,
   });
 }

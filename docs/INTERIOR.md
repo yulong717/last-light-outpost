@@ -11,7 +11,8 @@
 | `src/scenes/InteriorScene.ts` | 流程：平面圖轉場 → 開房間 → 換房間 → 倒下回存檔點 → 逃出 |
 | `src/scenes/interior/floorMap.ts` | 樓層平面圖（去過的房間、相鄰的 `？`、門／樓梯／通風管、上鎖的門畫紅線） |
 | `src/scenes/exploreField/room.ts` | 房間本身：沿用 `ExploreFieldScene` 單軸潛行，加上出入口、躲藏、開燈、電箱、收音機、線索、密碼保險箱、撬鎖 |
-| `src/data/scenery.ts` 的 `lt_*` | 各房間的背景佈置（目前借用現有室內牆與道具，美術另批換） |
+| `src/data/scenery.ts` 的 `lt_*` | 各房間沒有背景圖時借用的室內牆（有圖時 `room.ts drawRoomBg` 蓋過去，不撒隨機擺設） |
+| `public/assets/sprites/…/lt_<房>_<lit|dark>`、`prop_lt_*` | 房間背景（開燈／沒電，跟著燈切換）與互動物件，`tools/art/ai/build_interior02.py` 產生 |
 
 標題畫面按 **L**（或點左下「好運姐篇：彩券行（試玩）」）直接進第一棟。
 
@@ -31,9 +32,14 @@
 
 解法：店面收銀抽屜拿保險絲 → 後場電箱恢復電力（可選，開燈讓霧屍變慢）→ 樓上客廳月曆找到密碼 0817 → 浴室拿後門鑰匙 → 臥室保險箱拿刮刮樂 → 前門被堵，從通風管或樓梯回後場 → 用鑰匙（或撬鎖）從後巷離開。
 
+## 房間美術（室內第 2 批）
+
+- 每間房一張背景圖（牆底對齊 `wallY`、往下多畫 14px 地板），開燈與沒電兩張由 `applyLights` 切換；電箱通電後換成打開、燈亮的那格。
+- 物件用 `prop_lt_*`；`Fixture.mount` 是掛牆高度（開關、月曆、電箱）。房間寬度與物件位置照背景圖重排過（店面 600、後場 590、客廳 600、浴室 520、臥室 600）。
+- 換背景圖時：照 `docs/ai-art/INTERIOR02.md` 重跑腳本，再對一下 `interiors.ts` 的物件 x。
+
 ## 還沒做
 
 - 好運值、刮刮樂、巧合點（CAMPAIGNS §4 第 5 批）、霧往上漲、聽聲辨位。
-- 房間背景與物件的正式美術（2026-12-08 定案 A 畫風，見 ART_MASTER §4.3；提示詞：side-view orthographic wall strip、no perspective、物件同一基線、plain solid magenta background、no people／no text）（探索矩陣原圖與 contact sheet 在專案檔案 `interior-art/`（`art/meta/raw/` 不進版控），定案後另開量產）。
 - 好運姐 128 造型（另一條執行緒），目前用現有主角貼圖。
 - 選單正式入口與解鎖條件、和好運姐篇序章／劇情串接。
