@@ -1,0 +1,42 @@
+# 好運姐 128 造型（第 1 批：造型定案）
+
+## 定案（2026-12-08，使用者選 A1）
+
+![](../../art/lucky/lucky_ref_128.png)
+
+- 約 40 歲夜市彩券行老闆娘：酒紅大波浪長髮、短版豹紋飛行夾克（黑羅紋領口袖口）、黑背心、黑窄管褲＋黑皮帶、白球鞋；金圈耳環、金項鍊、紅唇、自信的笑。
+- 配色：Meta 原圖偏亮偏光滑，後處理降彩度 18%、暗部往藍灰拉，才跟阿凱站在一起不突兀。
+- 尺寸：128×128 影格、腳底第 126 列、身高約 116 素材 px（阿凱 122）。
+- 定案參考圖：`art/lucky/lucky_ref_128.png`（`tools/art/ai/build_lucky_ref.py` 產生）。之後所有動作生成都拿這張當 Picture 1。
+
+## 探索矩陣（Meta AI，2 次生成共 16 款）
+
+素材在專案檔案 `game/lucky-128/`：`lucky_matrix_contact.png`（遊戲大小 ×2，附阿凱對照）、`meta_matrix_A.png`、`meta_matrix_B.png`。
+
+- 生成時把阿凱 128 待機圖放大貼在洋紅底上當附圖（Meta 的 + 上傳），畫風、頭身比會跟著靠近。
+- 矩陣 A 提示詞：16:9、4 欄 × 3 列（Meta 只畫了 2 列）。列＝髮型（長大波浪／高髮髻／短捲鮑伯），欄＝穿搭（短版豹紋夾克＋黑褲白鞋／豹紋毛大衣＋黑短洋裝＋短靴／黑皮衣＋豹紋襯衫＋牛仔褲／豹紋運動外套＋內搭褲＋紅拖鞋＋腰包）。
+- 矩陣 B：同一對話，要求「grittier and more muted, cool blue-grey shadows, worn and dusty」；第 1 列短捲鮑伯 × 4 套，第 2 列 4 種混搭。B 的明暗較像阿凱，但臉偏年輕、偏憂鬱。
+
+## 動作（第 2 步：Meta 逐格，2026-12-08 使用者選）
+
+| 動作 | 檔案（`art/lucky/`） | 格數 | 來源 |
+| --- | --- | --- | --- |
+| 待機 | `lucky_idle.png` | 4 | 受擊圖第 1 格站姿＋程式呼吸（上半身抬 0/1/2/1 px） |
+| 走路 | `lucky_walk.png` | 4 | Meta 4 個關鍵格（接觸／經過 × 左右腳） |
+| 蹲走 | `lucky_crouch_walk.png` | 4 | Meta 4 格 |
+| 受擊 | `lucky_hit.png` | 3 | Meta：被打後仰→恢復→站好 |
+| 倒下 | `lucky_death.png` | 4 | Meta：踉蹌→後倒（第 2 格 Meta 畫反方向，鏡像修正）→坐地→躺平 |
+
+全部 128×128、腳底第 126 列、未接進遊戲（遊戲裡的好運姐仍是 `HeroArt.ts` 程式上色暫代圖）。總覽：專案檔案 `game/lucky-128/lucky_actions_contact.png`、`lucky_walk_preview.gif`。
+
+做法：
+1. 新對話先附 A1 原圖（在頁面疊一層只露出 A1 的全螢幕圖、截圖後用上傳），之後同一對話都說「Same woman, same outfit with white sneakers」。
+2. **每一格分別寫腿、手的位置**（例：「Frame 2 (passing): right foot flat directly under her body, left knee bent and lifted…」），並強調「WHITE SNEAKERS in every frame」；這樣姿勢分得開、鞋子不會亂跳。一次 8 格只寫「walk cycle」就會每格都一樣。
+3. 後處理 `tools/art/ai/lucky/frames.py <資料夾> <名稱> [高度]`：4 塊截圖拼回原圖→去洋紅→每個連通塊一格→同一張圖共用縮放（最高那格＝116，蹲走＝84）→降彩度、暗部偏藍灰→共用 40 色→1 px 外框；水平對齊用頭與上身（上 45%）重心。`compose.py` 排成動作表（倒地格改用外框中心、鏡像修正）。
+
+Meta 每張圖的人物大小不一樣，不能沿用上一張的縮放比例，要用每張裡的站姿格當基準。
+
+## 還沒做
+
+- 躲進／出櫃子、刀背刺、開槍（[`CAMPAIGNS.md`](../CAMPAIGNS.md) §2.8）。開槍要先決定手臂是畫進貼圖還是像阿凱一樣用 WeaponRig 另畫。
+- 接進遊戲：BootScene 預載、`Player` 依 hero 換動畫、`HeroArt` 選角立繪。
