@@ -95,6 +95,7 @@ Meta AI 操作：內建瀏覽器開 meta.ai，新對話→送提示詞→等約 
 | 招牌 5 樣式×3 寬、直招牌、雨遮、招牌圖示 | ✅ | 程式畫 |
 | 圍困救援背景（夜街、公車、便利店剖面） | ✅ | Meta 矩陣左欄畫法，`tools/art/ai/build_siege_bg.py`；車窗、玻璃挖空讓後面的司機與屍群看得到；原圖與傍晚版在 `/mnt/project-files/game/siege-bg/raw/` |
 | 好運姐篇序章夜市攤棚（彩券攤、小吃攤區、夜市口，開燈／停電） | ✅ | A 畫風髒色調（矩陣見專案檔案 `game/lucky-prologue/market_matrix_contact.png`，使用者選格 4、5/7、9）。整張縮到房間寬度、切掉上緣（不鏡射，攤位和燈串會重複），`tools/art/ai/build_market.py`；原圖與對話網址在 `game/lucky-prologue/raw/` |
+| 好運姐篇第二章地下賭場（檳榔攤後間、兌換處、老虎機區、牌桌大廳、老闆辦公室、監控室、後廚，開燈／停電） | ✅ | Meta 矩陣 B「正側視」（矩陣見專案檔案 `game/lucky-casino/casino_matrix_contact.jpg`）；家具、門、樓梯都畫在圖裡。整張縮到牆高、房間寬度跟著圖走，`tools/art/ai/build_casino.py`；原圖與對話網址在 `game/lucky-casino/raw/` |
 | **據點**（建築、內部、升級外觀） | ⏸ | 使用者指示先不做 |
 | 好運姐篇室內（第 2 批：彩券行店面、後場、客廳、臥室、浴室＋互動物件） | ✅ | A 畫風（粗深色外框、髒舊、冷藍月光＋暖黃燈）。每間房一張「開燈」＋同對話 Edit 的「沒電」，`tools/art/ai/build_interior02.py` 縮到牆高、挑素牆段鏡射拉寬到房間寬度；物件 7 種（衣櫃、櫃檯、保險箱、電箱、收音機、月曆、開關，含打開／通電格）。見 [`ai-art/INTERIOR02.md`](ai-art/INTERIOR02.md)，原圖在專案檔案 `interior-art/batch02/raw/` |
 

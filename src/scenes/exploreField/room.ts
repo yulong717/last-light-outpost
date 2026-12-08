@@ -6,6 +6,7 @@ import { propKey } from '../../art/PropArt';
 import { LIGHT } from '../../data/light';
 import { INTERIOR_ITEMS, type Fixture, type InteriorRoom, type Passage } from '../../data/interiors';
 import { drawLuckWreck, updateLuck } from './luck';
+import { applySlotLights, drawSlot, pullSlot, updateSlots } from './slots';
 import { LightField } from '../../explore/LightField';
 import type { InteriorRun } from '../../explore/InteriorRun';
 import { mergeLoot, describeLoot } from '../../explore/Expedition';
@@ -125,6 +126,7 @@ function applyLights(self: ExploreFieldScene): void {
   for (const { f, img } of rt.fixtures) {
     if (f.kind === 'fusebox' && img && img.texture.frameTotal > 2) img.setFrame(run.power ? 1 : 0);
   }
+  applySlotLights(self);
 }
 
 /** 房間的燈：開燈／有電就亮，沒有就照 darkLevel（窗外透光） */
@@ -194,7 +196,9 @@ function drawFixture(self: ExploreFieldScene, f: Fixture): RoomRuntime['fixtures
     if (used && f.kind === 'topple') layDown(img, run.isUsed(`${f.id}@-1`) ? -1 : 1);
   }
   let mark: Phaser.GameObjects.GameObject | undefined;
-  if (f.kind === 'switch' && !img) {
+  if (f.kind === 'slot') {
+    mark = drawSlot(self, f);
+  } else if (f.kind === 'switch' && !img) {
     mark = self.add.rectangle(f.x, y - 40, 6, 9, 0xd8d0b8).setStrokeStyle(1, 0x2a2622).setDepth(4);
   } else if ((f.kind === 'item' || f.kind === 'gun') && !used) {
     // 地上／桌上閃一下的小東西
@@ -252,6 +256,7 @@ function fixtureLabel(self: ExploreFieldScene, f: Fixture): string {
     case 'fusebox':
       return run.power ? '' : f.label + (run.items.has(f.item ?? '') ? '（裝保險絲）' : '（跳電了）');
     case 'radio':
+    case 'slot':
       return self.roomRt?.radio ? '' : f.label;
     case 'note':
       return f.label;
@@ -263,7 +268,7 @@ function fixtureLabel(self: ExploreFieldScene, f: Fixture): string {
 function fixtureIcon(f: Fixture): IconName {
   if (f.kind === 'hide') return 'moon';
   if (f.kind === 'switch' || f.kind === 'fusebox') return 'bolt';
-  if (f.kind === 'radio') return 'sound';
+  if (f.kind === 'radio' || f.kind === 'slot') return 'sound';
   if (f.kind === 'note') return 'scope';
   if (f.kind === 'gun') return 'gun';
   if (f.kind === 'topple') return 'fist';
@@ -388,6 +393,8 @@ function useFixture(self: ExploreFieldScene, f: Fixture): void {
       return pickUpGun(self, f);
     case 'topple':
       return topple(self, f);
+    case 'slot':
+      return pullSlot(self, f);
   }
 }
 
@@ -511,6 +518,7 @@ export function updateRoom(self: ExploreFieldScene, dt: number): boolean {
   if (!rt) return false;
   updateTips(self);
   updateLuck(self);
+  updateSlots(self);
   if (rt.radio) {
     rt.radio.t -= dt;
     if (rt.radio.t <= 0) rt.radio = null;
@@ -655,7 +663,10 @@ function openKeypad(self: ExploreFieldScene, f: Fixture): void {
     run.use(f.id);
     AudioManager.play('stinger_win', { volume: 0.6 });
     if (f.give) run.items.add(f.give);
-    grantLoot(self, f);
+    // 槍櫃只有槍，不另外掉隨機物資（子彈總數要控制）
+    if (f.loot || !f.gun) grantLoot(self, f);
+    // 槍櫃：裡面的槍直接拿起來（第二章地下賭場的 AK-47）
+    if (f.gun) pickUpGun(self, f);
     const it = f.give ? INTERIOR_ITEMS[f.give] : undefined;
     if (it) self.fx.popText(f.x, wallY(self) - 64, `得到 ${it.name}！`, '#f5d76e');
     if (f.give === run.b.goal) {

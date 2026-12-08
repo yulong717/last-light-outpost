@@ -14,7 +14,7 @@
 | `src/data/scenery.ts` 的 `lt_*` | 各房間沒有背景圖時借用的室內牆（有圖時 `room.ts drawRoomBg` 蓋過去，不撒隨機擺設） |
 | `public/assets/sprites/…/lt_<房>_<lit|dark>`、`prop_lt_*` | 房間背景（開燈／沒電，跟著燈切換）與互動物件，`tools/art/ai/build_interior02.py` 產生 |
 
-標題畫面點「開始」後選「好運姐篇」：播序章劇情（`story.ts` 的 `PROLOGUES.lucky`）→ 序章夜市攤棚（`market`）→ 逃出後播「第一章　頭獎」標題（`InteriorBuilding.nextTitle`）→ 彩券行（`lottery`）→「好運姐篇　未完待續」結尾回標題。建築的 `next` 決定逃出後接哪一棟（`InteriorScene.toNext`，身上的槍和子彈照帶）。
+標題畫面點「開始」後選「好運姐篇」：播序章劇情（`story.ts` 的 `PROLOGUES.lucky`）→ 序章夜市攤棚（`market`）→ 逃出後播「第一章　頭獎」標題（`InteriorBuilding.nextTitle`）→ 彩券行（`lottery`）→ 逃出後播「第二章　地下賭場」標題 → 地下賭場（`casino`）→「好運姐篇　未完待續」結尾回標題（下一章名與旁白寫在最後一棟的 `sequel`）。建築的 `next` 決定逃出後接哪一棟（`InteriorScene.toNext`，身上的槍和子彈照帶）。
 
 ## 房間裡能做的事（按 F）
 
@@ -62,6 +62,20 @@
 - **教學提示**（`InteriorRoom.tips`）：主角第一次往右走到 x 就跳一次，記在房間的 used（`_tip<i>`）。
 - **好運巧合**（`InteriorRoom.luck`，`scenes/exploreField/luck.ts`）：往右走過 `at`，或在 `at±range` 內被發現而且霧屍貼到 70px 內就觸發。車燈先照過來 → 停住房間播 3 格漫畫（`ComicScene`，`bringToTop`）→ 回房間，車子從 `from` 那側衝進來，車頭經過的霧屍全撞死，停在 `stopX`（至少在主角前 46px）→ 車子警報響 9 秒（走收音機的引怪，`rt.radio`）。撞爛的車位置記在 `RoomMemory.wrecks`，回來還在；倒下回存檔點會重來一次。好運值還沒做，目前巧合一定觸發。
 - 場景：背景圖 `lt_stall／food／gate_<lit|dark>`（`tools/art/ai/build_market.py`，攤位、彩券亭、牌樓、對面的彩券行都畫在圖裡，所以躲藏點和出口不另外畫道具，出口用 `Passage.bare`）；沒圖時借 `scenery.ts` 的 `mk_*` 街道立面。
+
+## 第二章：地下賭場（`casino`，`src/data/interiorCasino.ts`）
+
+1F 檳榔攤後間（存檔）；B1 籌碼兌換處 — 老虎機區（存檔）— 牌桌大廳 — 老闆辦公室；B2 監控室 — 員工後廚（存檔）。
+老虎機區的員工樓梯下監控室、監控室通風管回牌桌大廳、辦公室的員工樓梯下後廚。平面圖三層以上會壓扁格子，地下樓層標 B1／B2。
+
+接著彩券行的槍和子彈。子彈：兌換抽屜 1 發 .357、槍櫃的 AK-47 附 5 發，整棟最多 6 發。
+
+解法：監控室便條說槍櫃密碼是「三號機上次開的頭獎」→ 老虎機區看三號機（4721）；監控室桌上拿辦公室鑰匙（或撬鎖，難度 3）→ 牌桌大廳進辦公室，躲開窩在沙發邊的巨屍開槍櫃（`safe` 加 `gun`／`rounds`，打開直接拿起 AK）→ 兌換處上樓的樓梯被堵，從辦公室員工樓梯下後廚 → 用油壓剪（監控室）剪斷防火門鐵鍊（或撬鎖）逃出。
+
+- **老虎機**（`slot`，`scenes/exploreField/slots.ts`）：按 F 拉桿，中獎音樂響 8 秒，走收音機的引怪。`trap: true` 的壞機台在有電、房間燈開著時，主角走到 22px 內就自己狂響，房裡霧屍警覺 +0.45（一台只響一次）。關燈連機台一起斷電，陷阱不響但也拉不動。螢幕上疊一塊會閃的色塊（`mount`＝螢幕高度），壞機台閃得又快又亂當預警。
+- **吊燈巧合**（`LuckSpot.kind: 'drop'`）：牌桌大廳的水晶吊燈砸下來，落點（離主角至少 60px）44px 內的霧屍全壓死，砸完的聲音響 4 秒。吊燈沒有貼圖時用程式畫，回到房間時砸爛的吊燈還在地上。漫畫格背景用 `LuckSpot.art`（大廳開燈背景）。
+- **好運值接口**：`luck.ts` 的 `luckChance(run, spot)` 現在固定回傳 1；之後好運值做好只要改這裡。沒觸發的巧合點這一趟就不會再來。
+- 背景：`tools/art/ai/build_casino.py`，Meta AI 矩陣 B（正側視）每間一張開燈＋同對話 Edit 停電；整張縮到牆高（天花板到牆底＝253），房間寬度就照縮完的寬（473～493），不鏡射不裁切。家具、門、樓梯、通風口、防火門都畫在圖裡，互動點只放位置（出入口 `bare`）。原圖與對話網址在專案檔案 `game/lucky-casino/raw/`。
 
 ## 還沒做
 

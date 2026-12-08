@@ -1,5 +1,6 @@
 import type { Loot } from './explore';
 import type { StageZombie } from './prologue';
+import { CASINO, CASINO_ITEMS } from './interiorCasino';
 
 /**
  * 好運姐篇的室內關卡：一棟建築＝一關，拆成好幾個房間（企劃見 docs/CAMPAIGNS.md §2、說明見 docs/INTERIOR.md）。
@@ -57,7 +58,12 @@ export type FixtureKind =
   /** 藏起來的槍：撿到就能開槍，只附極少的子彈（好運姐篇開局空手） */
   | 'gun'
   /** 推倒的機關（貨架、鐵架）：往面向的方向倒，砸死砸昏前面的霧屍，聲音會吵醒別隻 */
-  | 'topple';
+  | 'topple'
+  /**
+   * 老虎機（第二章地下賭場）：按 F 拉桿，中獎音樂響一陣子，把霧屍引過去（跟收音機一樣）。
+   * trap：壞掉的機台，有電而且房間燈開著時，主角一走到前面就自己狂響（噪音陷阱）；關燈連機台一起斷電就不會響。
+   */
+  | 'slot';
 
 /** 房間裡可以按 F 的東西 */
 export interface Fixture {
@@ -82,6 +88,8 @@ export interface Fixture {
   /** gun：哪把槍（src/data/weapons.ts 的 FIREARMS）、裡面剩幾發 */
   gun?: string;
   rounds?: number;
+  /** slot：壞掉的機台，走到前面會自己響 */
+  trap?: boolean;
 }
 
 /**
@@ -90,16 +98,21 @@ export interface Fixture {
  */
 export interface LuckSpot {
   id: string;
-  /** car：車子從 from 那一側竄出來，把路上的霧屍全撞飛，撞進攤位停住（之後車子警報響，把剩下的引過去） */
-  kind: 'car';
+  /**
+   * car：車子從 from 那一側竄出來，把路上的霧屍全撞飛，撞進攤位停住（之後車子警報響，把剩下的引過去）。
+   * drop：天花板的吊燈（prop）砸下來，壓死落點附近的霧屍，落點在 stopX（至少離主角 SAFE_GAP），from 是霧屍那一側。
+   */
+  kind: 'car' | 'drop';
   at: number;
   range?: number;
   /** 車子從哪一側衝進來：1＝右邊 */
   from: 1 | -1;
   /** 車頭最遠停在哪（會依主角位置往後縮，不會撞到主角） */
   stopX: number;
-  /** 哪台車（src/art/PropArt.ts 的 car_*） */
+  /** 哪台車（src/art/PropArt.ts 的 car_*）／哪個吊燈（沒有貼圖就用程式畫） */
   prop: string;
+  /** 漫畫格的背景（貼圖 key）；沒有或還沒載入就用夜市插圖 */
+  art?: string;
   /** 漫畫格的字：竄出來那一格、撞完那一格 */
   lines: [string, string];
 }
@@ -156,6 +169,8 @@ export interface InteriorBuilding {
   next?: string;
   /** 接下一棟之前播的章節開場（src/data/story.ts） */
   nextTitle?: { title: string; lines: string[]; objective?: string };
+  /** 沒有 next 時的「未完待續」：下一章叫什麼、最後一句旁白 */
+  sequel?: { name: string; line: string };
   rooms: InteriorRoom[];
 }
 
@@ -163,6 +178,7 @@ export const INTERIOR_ITEMS: Record<string, InteriorItem> = {
   fuse: { id: 'fuse', name: '保險絲', desc: '後場電箱跳電了，裝上就有電。' },
   backkey: { id: 'backkey', name: '後門鑰匙', desc: '掛著「後巷」的小牌子。' },
   ticket: { id: 'ticket', name: '頭獎刮刮樂', desc: '那張還沒刮的刮刮樂。' },
+  ...CASINO_ITEMS,
 };
 
 /** 彩券行＋樓上住家（好運姐篇第一章「頭獎」的雛形） */
@@ -176,6 +192,16 @@ const LOTTERY: InteriorBuilding = {
   goalText: '到樓上臥室的保險箱拿那張刮刮樂',
   escapeText: '前門被堵了，從後巷離開',
   doneText: '逃出彩券行',
+  next: 'casino',
+  nextTitle: {
+    title: '第二章　地下賭場',
+    lines: [
+      '後巷的霧更濃了。巷口檳榔攤的後門半開著，底下傳來老虎機的音樂。',
+      '夜市的人都知道，那底下有一間不能說的賭場。',
+      '聽說老闆辦公室的槍櫃裡，鎖著一把真正的步槍。',
+    ],
+    objective: '找到老闆辦公室的槍櫃，拿到 AK-47，從後廚的防火巷逃出去',
+  },
   rooms: [
     {
       id: 'shop',
@@ -417,7 +443,7 @@ const MARKET: InteriorBuilding = {
   ],
 };
 
-export const INTERIORS: Record<string, InteriorBuilding> = { market: MARKET, lottery: LOTTERY };
+export const INTERIORS: Record<string, InteriorBuilding> = { market: MARKET, lottery: LOTTERY, casino: CASINO };
 
 export function getRoom(b: InteriorBuilding, id: string): InteriorRoom {
   const r = b.rooms.find((x) => x.id === id);
