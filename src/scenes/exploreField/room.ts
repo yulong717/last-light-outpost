@@ -294,6 +294,8 @@ function pickLock(self: ExploreFieldScene, ps: Passage): void {
       }
     },
   });
+  // Lock 在 main.ts 的場景清單排在 ExploreField 前面，不拉到最上層會被房間畫面整個蓋住（只聽得到聲音）
+  self.scene.bringToTop('Lock');
 }
 
 function leaveVia(self: ExploreFieldScene, ps: Passage): void {
