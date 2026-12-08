@@ -10,6 +10,7 @@ import { ZOMBIE_SHEETS } from '../art/sprites';
 import { createFxTextures } from '../fx/FxTextures';
 import { createPropTextures } from '../art/PropArt';
 import { createHeroTextures } from '../art/HeroArt';
+import { createLuckyAnims, loadLuckySheets } from '../art/LuckyArt';
 import { facModuleFiles } from '../scenery/FacadeModules';
 import { ILLUS_ASSETS } from '../art/illusAssets';
 import { STAGE_ART } from '../data/route';
@@ -111,6 +112,7 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(k, `assets/sprites/akai/${k}.png`, { frameWidth: 64, frameHeight: 64 });
       if (n === 'grip') this.load.json(`${k}_data`, `assets/sprites/akai/${k}.json`);
     }
+    loadLuckySheets(this.load);
     // 新風格物件與路障（art/ai/out/props）：尺寸與格數同 PropArt，載入後程式就不再畫那幾個
     for (const [id, w, h] of NEW_PROPS) this.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
     this.load.spritesheet('barricade', 'assets/sprites/props/barricade.png', { frameWidth: 28, frameHeight: 56 });
@@ -204,6 +206,7 @@ export class BootScene extends Phaser.Scene {
     if (this.textures.get('player').frameTotal > 2) stripArms(this, 'player');
     // 三位主角各自的形象（src/art/HeroArt.ts）
     createHeroTextures(this);
+    createLuckyAnims(this);
     if (this.textures.exists('akai_ai_idle') && this.textures.get('akai_ai_idle').frameTotal > 2) {
       const rates: Record<string, [number, number]> = { akai_ready_idle: [6, -1], akai_ready_walk: [10, -1], akai_walk: [10, -1], akai_run: [14, -1], akai_hit: [12, 0], akai_death: [10, 0] };
       for (const [k] of AKAI_NEW_SHEETS) {

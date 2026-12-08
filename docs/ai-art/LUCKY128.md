@@ -27,7 +27,7 @@
 | 受擊 | `lucky_hit.png` | 3 | Meta：被打後仰→恢復→站好 |
 | 倒下 | `lucky_death.png` | 4 | Meta：踉蹌→後倒（第 2 格 Meta 畫反方向，鏡像修正）→坐地→躺平 |
 
-全部 128×128、腳底第 126 列、未接進遊戲（遊戲裡的好運姐仍是 `HeroArt.ts` 程式上色暫代圖）。總覽：專案檔案 `game/lucky-128/lucky_actions_contact.png`、`lucky_walk_preview.gif`。
+全部 128×128、腳底第 126 列（索引 125，和新風格阿凱同一基準）。總覽：專案檔案 `game/lucky-128/lucky_actions_contact.png`、`lucky_walk_preview.gif`。
 
 做法：
 1. 新對話先附 A1 原圖（在頁面疊一層只露出 A1 的全螢幕圖、截圖後用上傳），之後同一對話都說「Same woman, same outfit with white sneakers」。
@@ -36,7 +36,15 @@
 
 Meta 每張圖的人物大小不一樣，不能沿用上一張的縮放比例，要用每張裡的站姿格當基準。
 
+## 接進遊戲（2026-12-08）
+
+- 匯出：`python tools/art/ai/lucky/export_game.py` → `public/assets/sprites/hires/lucky_*.png`（128，預設）＋`public/assets/sprites/lucky/lucky_*.png`（64 備用，`?hires=0`）。
+- 載入與動畫：`src/art/LuckyArt.ts`（`loadLuckySheets`、`createLuckyAnims`，BootScene 各呼叫一行）；128 版列在 `HiResAssets.ts` 的 `SHEETS`。
+- `Player`：好運姐用 `lucky_idle`／`lucky_walk`／`lucky_crouch_walk`／`lucky_hit`／`lucky_death`，origin 63/64，不疊程式顛簸、傾斜、呼吸、體型縮放。
+  - **蹲走**：潛入中還沒被發現（`ExploreField` 的 `stealth` 模式、`!alerted`）就蹲，開槍或揮刀時站起來；蹲著不動停在蹲走第 2 格。蹲下和受擊時 `holstered`，WeaponRig 不畫手臂與槍。
+  - 站著拿槍時 WeaponRig 照舊畫手臂（袖子色 `LUCKY_RIG_COLORS`）與槍，肩高 41；影格裡下垂的手臂還在，等開槍動作那批再換。
+- 選角卡、劇情登場格：`ensureHeroTexture('lucky')` 改用待機第 1 格裁成的 `hero_lucky_new`；舊的程式上色版只在素材缺的時候退回。
+
 ## 還沒做
 
 - 躲進／出櫃子、刀背刺、開槍（[`CAMPAIGNS.md`](../CAMPAIGNS.md) §2.8）。開槍要先決定手臂是畫進貼圖還是像阿凱一樣用 WeaponRig 另畫。
-- 接進遊戲：BootScene 預載、`Player` 依 hero 換動畫、`HeroArt` 選角立繪。

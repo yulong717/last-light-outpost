@@ -7,6 +7,7 @@ import { stripArms } from './WeaponArt';
 import type { RigColors } from '../entities/WeaponRig';
 import { rotatedWeapon, rotFrame, type GripSheet } from './MeleeGrip';
 import { addHiResCanvas, texK } from '../render/HiResPixels';
+import { ensureLuckyPortrait } from './LuckyArt';
 
 /**
  * 三位主角各自的像素形象（不再共用同一張圖染色）。
@@ -125,7 +126,8 @@ export const HERO_LOOKS: Record<HeroId, HeroLook> = {
       jacket: 11, // 芥末黃，再印豹紋
       pants: 5,
       widen: -1,
-      build: { w: 0.95, h: 0.95 },
+      // 128 動作圖本身已經比阿凱矮一點：不再縮放，像素才不會糊
+      build: { w: 1, h: 1 },
     }),
     extraHair: true,
     decorate: (d) => {
@@ -249,6 +251,10 @@ function ensureAkaiPortrait(scene: Phaser.Scene): string | null {
 export function ensureHeroTexture(scene: Phaser.Scene, id: HeroId): string | null {
   if (id === 'student') {
     const key = ensureAkaiPortrait(scene);
+    if (key) return key;
+  }
+  if (id === 'lucky') {
+    const key = ensureLuckyPortrait(scene);
     if (key) return key;
   }
   return ensurePaintedHero(scene, id);
