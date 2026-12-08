@@ -193,6 +193,19 @@ class GameStateStore {
     this.data = fresh(hero);
   }
 
+  /**
+   * 好運姐篇開局：身上沒有任何槍和近戰武器（空手），子彈歸零。
+   * 槍要在關卡裡撿，彈藥極少（docs/CAMPAIGNS.md §2.5）。
+   */
+  stripWeapons(): void {
+    const a = this.data.armory;
+    a.owned = [];
+    a.primary = null;
+    a.secondary = null;
+    a.melee = 'fists';
+    for (const t of Object.keys(a.ammo) as AmmoType[]) a.ammo[t] = 0;
+  }
+
   get hero() {
     return getHero(this.data.hero);
   }

@@ -50,7 +50,11 @@ export type FixtureKind =
   /** 密碼保險箱：密碼在別的房間 */
   | 'safe'
   /** 抽屜、紙箱：搜一下掉一般物資 */
-  | 'loot';
+  | 'loot'
+  /** 藏起來的槍：撿到就能開槍，只附極少的子彈（好運姐篇開局空手） */
+  | 'gun'
+  /** 推倒的機關（貨架、鐵架）：往面向的方向倒，砸死砸昏前面的霧屍，聲音會吵醒別隻 */
+  | 'topple';
 
 /** 房間裡可以按 F 的東西 */
 export interface Fixture {
@@ -72,6 +76,9 @@ export interface Fixture {
   /** safe／loot 打開得到的東西；safe 也可以給關卡道具 */
   loot?: Loot;
   give?: string;
+  /** gun：哪把槍（src/data/weapons.ts 的 FIREARMS）、裡面剩幾發 */
+  gun?: string;
+  rounds?: number;
 }
 
 export interface InteriorRoom {
@@ -148,7 +155,8 @@ const LOTTERY: InteriorBuilding = {
       fixtures: [
         { id: 'counter', kind: 'hide', x: 190, prop: 'lt_counter', label: '躲到櫃檯下' },
         { id: 'drawer', kind: 'item', x: 240, label: '翻收銀抽屜', item: 'fuse' },
-        { id: 'rack', kind: 'loot', x: 450, prop: 'boxes', label: '搜紙箱', loot: { ammo: { '357': 3 } } },
+        { id: 'shelf', kind: 'topple', x: 300, prop: 'shelf', label: '推倒彩券架' },
+        { id: 'rack', kind: 'loot', x: 450, prop: 'boxes', label: '搜紙箱', loot: { ammo: { '357': 1 } } },
       ],
       passages: [
         { id: 'front', kind: 'exit', x: 34, label: '鐵捲門', blockedAfterGoal: '鐵捲門外擠滿了霧屍', needGoal: true },
@@ -172,7 +180,8 @@ const LOTTERY: InteriorBuilding = {
         { id: 'fusebox', kind: 'fusebox', x: 485, prop: 'lt_fusebox', mount: 30, label: '電箱', item: 'fuse' },
         { id: 'switch', kind: 'switch', x: 430, prop: 'lt_switch', mount: 40, label: '電燈開關' },
         { id: 'locker', kind: 'hide', x: 220, prop: 'locker', label: '躲進鐵櫃' },
-        { id: 'crate', kind: 'loot', x: 330, prop: 'crate', label: '撬開木箱', loot: { supplies: { medkit: 1 } } },
+        { id: 'crate', kind: 'loot', x: 255, prop: 'crate', label: '撬開木箱', loot: { supplies: { medkit: 1 } } },
+        { id: 'rackB', kind: 'topple', x: 320, prop: 'shelf', label: '推倒鐵架' },
       ],
       passages: [
         { id: 'toShop', kind: 'door', x: 30, label: '店面', to: { room: 'shop', via: 'toBack' } },
@@ -200,6 +209,8 @@ const LOTTERY: InteriorBuilding = {
         { id: 'calendar', kind: 'note', x: 300, prop: 'lt_calendar', mount: 46, label: '看月曆', text: '月曆上 8 月 17 日被紅筆圈起來：「阿嬤生日」。旁邊寫著：保險箱別再忘了。' },
         { id: 'radio', kind: 'radio', x: 255, prop: 'lt_radio', label: '打開收音機' },
         { id: 'sofa', kind: 'hide', x: 380, prop: 'sofa', label: '躲到沙發後' },
+        // 關卡中途唯一的槍：只剩 3 發，整棟加起來最多 6 發（紙箱 1、保險箱 2）
+        { id: 'revolver', kind: 'gun', x: 95, label: '翻電視櫃抽屜', gun: 'python', rounds: 3 },
       ],
       passages: [
         { id: 'down', kind: 'stairs', x: 165, label: '下樓', to: { room: 'back', via: 'up' } },
@@ -235,7 +246,7 @@ const LOTTERY: InteriorBuilding = {
       sleepers: [{ x: 330, id: 'basic', facing: 1, patrol: 70 }],
       fixtures: [
         { id: 'wardrobe', kind: 'hide', x: 95, prop: 'lt_wardrobe', label: '躲進衣櫃' },
-        { id: 'safe', kind: 'safe', x: 540, prop: 'lt_safe', label: '保險箱（4 位數密碼）', code: '0817', give: 'ticket', loot: { ammo: { '357': 6 } } },
+        { id: 'safe', kind: 'safe', x: 540, prop: 'lt_safe', label: '保險箱（4 位數密碼）', code: '0817', give: 'ticket', loot: { ammo: { '357': 2 } } },
       ],
       passages: [
         { id: 'toLiving', kind: 'door', x: 30, label: '客廳', to: { room: 'living', via: 'toBed' } },

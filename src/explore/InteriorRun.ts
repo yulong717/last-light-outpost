@@ -1,4 +1,5 @@
 import { INTERIORS, type InteriorBuilding, type InteriorRoom, getRoom } from '../data/interiors';
+import { GameState, type ArmoryData } from '../state/GameState';
 
 /** 一個房間被改變過的狀態（霧屍死活、開過的東西、燈） */
 interface RoomMemory {
@@ -18,6 +19,8 @@ interface Snapshot {
   items: string[];
   power: boolean;
   rooms: Record<string, RoomMemory>;
+  /** 身上的槍與子彈（關卡中途撿的槍、打掉的子彈，倒下要還原） */
+  armory: ArmoryData;
 }
 
 /**
@@ -90,6 +93,7 @@ export class InteriorRun {
       items: [...this.items],
       power: this.power,
       rooms: JSON.parse(JSON.stringify(this.rooms)),
+      armory: JSON.parse(JSON.stringify(GameState.data.armory)),
     };
   }
 
@@ -102,5 +106,6 @@ export class InteriorRun {
     this.items = new Set(s.items);
     this.power = s.power;
     this.rooms = JSON.parse(JSON.stringify(s.rooms));
+    GameState.data.armory = JSON.parse(JSON.stringify(s.armory));
   }
 }

@@ -8,6 +8,8 @@ import { INTERIOR_ITEMS, type Fixture, type InteriorRoom, type Passage } from '.
 import { LightField } from '../../explore/LightField';
 import type { InteriorRun } from '../../explore/InteriorRun';
 import { mergeLoot, describeLoot } from '../../explore/Expedition';
+import { getFirearm, gunSlot, type AmmoType } from '../../data/weapons';
+import { GameState } from '../../state/GameState';
 import { Announcer } from '../../ui/Announcer';
 import type { IconName } from '../../ui/theme';
 import { pixelText } from '../../utils/text';
@@ -56,6 +58,8 @@ const RADIO_SECS = 10;
 const CALM_SECS = 4;
 /** 躲進去時旁邊多近有霧屍就躲不了（被看著躲沒用） */
 const HIDE_BLOCK = 60;
+/** 推倒的貨架：倒下去砸到多遠（比架子高一點）、砸多重 */
+const TOPPLE = { extra: 14, damage: 80, knock: 10, stagger: 2.5, noise: 0.5 };
 
 function wallY(self: ExploreFieldScene): number {
   return self.groundY + 1;
@@ -173,11 +177,13 @@ function drawFixture(self: ExploreFieldScene, f: Fixture): RoomRuntime['fixtures
   if (f.prop && self.textures.exists(propKey(f.prop))) {
     img = self.add.image(f.x, y - (f.mount ?? 0), propKey(f.prop), 0).setOrigin(0.5, 1).setDepth(f.mount ? 3 : 4);
     if (used && (f.kind === 'safe' || f.kind === 'loot') && img.texture.frameTotal > 2) img.setFrame(1);
+    // 推倒過的架子：躺在地上
+    if (used && f.kind === 'topple') layDown(img, run.isUsed(`${f.id}@-1`) ? -1 : 1);
   }
   let mark: Phaser.GameObjects.GameObject | undefined;
   if (f.kind === 'switch' && !img) {
     mark = self.add.rectangle(f.x, y - 40, 6, 9, 0xd8d0b8).setStrokeStyle(1, 0x2a2622).setDepth(4);
-  } else if (f.kind === 'item' && !used) {
+  } else if ((f.kind === 'item' || f.kind === 'gun') && !used) {
     // 地上／桌上閃一下的小東西
     const s = self.add.star(f.x, y - 22, 4, 1.5, 4, 0xfff3a0).setDepth(6);
     self.tweens.add({ targets: s, alpha: 0.2, scale: 0.6, duration: 600, yoyo: true, repeat: -1 });
@@ -246,6 +252,8 @@ function fixtureIcon(f: Fixture): IconName {
   if (f.kind === 'switch' || f.kind === 'fusebox') return 'bolt';
   if (f.kind === 'radio') return 'sound';
   if (f.kind === 'note') return 'scope';
+  if (f.kind === 'gun') return 'gun';
+  if (f.kind === 'topple') return 'fist';
   return 'scrap';
 }
 
@@ -361,14 +369,95 @@ function useFixture(self: ExploreFieldScene, f: Fixture): void {
     }
     case 'safe':
       return openKeypad(self, f);
+    case 'gun':
+      run.use(f.id);
+      rt.fixtures.find((x) => x.f === f)?.mark?.destroy();
+      return pickUpGun(self, f);
+    case 'topple':
+      return topple(self, f);
   }
+}
+
+/** 剩下的子彈總數（彈匣＋備彈）；空手回傳 -1 */
+export function roundsLeft(self: ExploreFieldScene): number {
+  const w = self.weapons;
+  if (!w || w.unarmed) return -1;
+  return w.active.ammo + w.reserve();
+}
+
+/** 撿到藏起來的槍：放進槍位、子彈算進備彈，馬上換成持槍（好運姐篇開局空手） */
+function pickUpGun(self: ExploreFieldScene, f: Fixture): void {
+  const def = getFirearm(f.gun ?? 'python');
+  if (!def) return;
+  const a = GameState.data.armory;
+  if (!a.owned.includes(def.id)) a.owned.push(def.id);
+  a[gunSlot(def)] = def.id;
+  a.ammo[def.ammo] = (a.ammo[def.ammo] ?? 0) + (f.rounds ?? 0);
+  self.weapons.arm(def.id);
+  self.melee.unlockStance();
+  self.rig.setWeapon(def.id);
+  AudioManager.play('reload_in', { semitones: 0, volume: 0.7 });
+  self.fx.popText(f.x, wallY(self) - 40, `得到 ${def.name}`, '#f5d76e');
+  say(self, `${def.name}：裡面只剩 ${roundsLeft(self)} 發。槍聲很大，留給真的躲不掉的時候`, '#f5d76e', 4200);
+}
+
+/** 架子躺下來的樣子：以底邊中點轉 90 度，再往上提半個寬度貼回地面 */
+function layDown(img: Phaser.GameObjects.Image, dir: number): void {
+  img.setAngle(90 * dir).setY(img.y - img.displayWidth / 2);
+}
+
+/** 推倒貨架：往面向的方向倒，砸到的霧屍死或昏，聲音讓其他霧屍警覺 */
+function topple(self: ExploreFieldScene, f: Fixture): void {
+  const { run } = self.room!;
+  const rt = self.roomRt!;
+  const dir = self.player.facing >= 0 ? 1 : -1;
+  run.use(f.id);
+  if (dir < 0) run.use(`${f.id}@-1`);
+  const img = rt.fixtures.find((x) => x.f === f)?.img;
+  const reach = (img?.displayHeight ?? 64) + TOPPLE.extra;
+  const land = () => {
+    AudioManager.play('barricade_hit', { volume: 0.9, semitones: -5 });
+    self.camFeel.addTrauma(0.25);
+    self.fx.dust(f.x + dir * reach * 0.6, wallY(self) - 4, 10);
+    const hit = new Set<object>();
+    for (const z of self.zombies) {
+      if (z.dead) continue;
+      const d = (z.footX - f.x) * dir;
+      if (d < 6 || d > reach) continue;
+      hit.add(z);
+      if (z.takeDamage(TOPPLE.damage, TOPPLE.knock, { dirX: dir, type: 'blunt' })) self.kills++;
+      else z.stagger(TOPPLE.stagger);
+    }
+    // 巨響：沒被砸到的霧屍警覺，被砸到還活著的直接發現你
+    for (const s of self.sleepers) {
+      if (s.z.dead) continue;
+      s.alert = hit.has(s.z) ? 1 : Math.min(0.95, s.alert + TOPPLE.noise);
+    }
+    say(self, hit.size ? '架子砸下去了！' : '架子倒了……什麼都沒砸到，聲音好大', hit.size ? '#9ad17a' : '#ffd24a', 1800);
+  };
+  AudioManager.play('reload_in', { semitones: -9, volume: 0.5 });
+  if (!img) return land();
+  const y0 = img.y;
+  self.tweens.add({
+    targets: img,
+    angle: 90 * dir,
+    y: y0 - img.displayWidth / 2,
+    duration: 360,
+    ease: 'Quad.easeIn',
+    onComplete: land,
+  });
 }
 
 function grantLoot(self: ExploreFieldScene, f: Fixture): void {
   const loot = f.loot ?? self.exp.rollLoot('small');
-  mergeLoot(self.exp.bag, loot);
   AudioManager.play('reload_in', { semitones: 2, volume: 0.4 });
   self.fx.popText(f.x, wallY(self) - 46, describeLoot(loot)[0] ?? '物資', '#f5d76e');
+  // 室內關卡撿到的子彈直接塞進身上（槍的備彈），不是等出去才入庫
+  if (loot.ammo) {
+    const a = GameState.data.armory.ammo;
+    for (const [t, n] of Object.entries(loot.ammo) as [AmmoType, number][]) a[t] = (a[t] ?? 0) + n;
+  }
+  mergeLoot(self.exp.bag, { ...loot, ammo: undefined });
 }
 
 // ── 躲藏 ──

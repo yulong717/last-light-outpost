@@ -10,7 +10,7 @@ import { LIGHT } from '../../data/light';
 import type { ExploreFieldScene } from '../ExploreFieldScene';
 import { fireHints, makeZombie } from './setup';
 import { isHiding, roomBright, roomLures } from './room';
-import { type Sleeper, TAKEDOWN_X, TAKEDOWN_Y, VISION, VISION_DY } from './shared';
+import { KNOCKOUT, type Sleeper, TAKEDOWN_X, TAKEDOWN_Y, VISION, VISION_DY } from './shared';
 
 /** 序章：還沒醒的霧屍在原地晃，主角走近才撲過來 */
 export function dormant(self: ExploreFieldScene, z: Zombie): boolean {
@@ -72,6 +72,15 @@ export function updateSleepers(self: ExploreFieldScene, dt: number): void {
     if (z.dead) {
       s.icon.destroy();
       s.cone.destroy();
+      continue;
+    }
+    // 被空手撞昏：站著不動、看不到人，醒來時有點警覺
+    if (s.out) {
+      s.out = Math.max(0, s.out - dt);
+      z.idle(0);
+      s.cone.clear();
+      s.icon.setPosition(z.footX, z.footY - 64 * z.def.scale!).setText(s.out > 0 ? '昏' : '').setColor('#b8c0c8').setScale(1);
+      if (s.out <= 0) s.alert = KNOCKOUT.wakeAlert;
       continue;
     }
     // 車子警報：附近巡邏的霧屍被吸過去，之後就在車旁邊晃
@@ -142,7 +151,7 @@ export function updateSleepers(self: ExploreFieldScene, dt: number): void {
       return;
     }
     // 背後暗殺
-    const behind = !inCloset && dx * s.dir < 0 && Math.abs(dx) < TAKEDOWN_X && dy < TAKEDOWN_Y;
+    const behind = !inCloset && !s.dazed && dx * s.dir < 0 && Math.abs(dx) < TAKEDOWN_X && dy < TAKEDOWN_Y;
     if (behind && p.alive) best = s;
   }
   self.sleepers = self.sleepers.filter((s) => !s.z.dead);
@@ -164,6 +173,7 @@ export function updateSleepers(self: ExploreFieldScene, dt: number): void {
 export function takedown(self: ExploreFieldScene, s: Sleeper): void {
   const z = s.z;
   self.player.facing = z.footX > self.player.footX ? 1 : -1;
+  if (self.melee.def.id === 'fists') return knockOut(self, s);
   self.player.playStab();
   AudioManager.play('melee_slash', { volume: 0.6 });
   // 安靜的一刀：不會吵醒其他霧屍
@@ -171,6 +181,19 @@ export function takedown(self: ExploreFieldScene, s: Sleeper): void {
   self.fx.blood(z.footX, z.footY - 30, self.player.facing, z.footY, 8, 0.6);
   self.fx.mist(z.footX, z.footY - 30, self.player.facing, 0.35, 0.8);
   self.camFeel.addTrauma(0.1);
+}
+
+/** 空手背後偷襲：殺不死，撞昏幾秒讓你溜過去；每隻只能撞一次 */
+function knockOut(self: ExploreFieldScene, s: Sleeper): void {
+  const z = s.z;
+  s.out = KNOCKOUT.secs;
+  s.dazed = true;
+  s.alert = 0;
+  AudioManager.play('melee_blunt', { volume: 0.45 });
+  z.hitShake(160, 3);
+  self.player.push(self.player.facing * 30);
+  self.camFeel.addTrauma(0.06);
+  self.fx.popText(z.footX, z.footY - 80, `撞昏 ${KNOCKOUT.secs} 秒`, '#c8e6c9');
 }
 
 /** 被發現了：所有霧屍醒來，變成戰鬥 */

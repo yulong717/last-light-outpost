@@ -964,7 +964,42 @@ export function gunSlot(d: FirearmDef): GunSlot {
   return d.cls === 'pistol' || d.cls === 'revolver' ? 'secondary' : 'primary';
 }
 
-const ALL: Record<string, WeaponDef> = Object.fromEntries([...FIREARMS, ...MELEE].map((w) => [w.id, w]));
+/**
+ * 空手（好運姐篇開局沒有任何武器）：不列在 MELEE（不進武器庫、不會掉落），只當 MeleeSystem 的近戰定義。
+ * 一拳幾乎打不死，用來把撲上來的霧屍推開、打出硬直，爭取逃跑或躲藏的時間。
+ */
+export const FISTS: MeleeDef = {
+  kind: 'melee',
+  id: 'fists',
+  name: '空手',
+  desc: '推開撲上來的霧屍：傷害很低，但擊退與硬直夠你轉身逃跑或躲起來',
+  damage: 4,
+  damageType: 'blunt',
+  penetration: 0,
+  reach: 20,
+  arc: 70,
+  maxTargets: 1,
+  windup: 0.07,
+  active: 0.07,
+  recovery: 0.28,
+  stamina: 14,
+  knockback: 22,
+  stagger: 0.6,
+  staggerBonus: 1,
+  comboEvery: 0,
+  comboMul: 1,
+  chainCancel: 1,
+  heft: 0.15,
+  finisherKnock: 0,
+  hitStop: 45,
+  trauma: 0.06,
+  lunge: 24,
+  found: { where: '一開始就有' },
+  trailColor: 0xe8d8c8,
+  swing: 'light',
+};
+
+const ALL: Record<string, WeaponDef> = Object.fromEntries([...FIREARMS, ...MELEE, FISTS].map((w) => [w.id, w]));
 
 export function getWeapon(id: string): WeaponDef | undefined {
   return ALL[id];
