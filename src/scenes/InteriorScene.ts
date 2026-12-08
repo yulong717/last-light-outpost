@@ -120,13 +120,17 @@ export class InteriorScene extends Phaser.Scene {
       pixelText(this, cx, cy - 60, run.b.doneText, 20, '#9ad17a').setOrigin(0.5).setStroke('#000000', 4),
       pixelText(this, cx, cy - 30, `打倒霧屍 ${run.kills} 隻・拿到 ${run.items.size} 樣關鍵道具`, 9, '#d8d8d8').setOrigin(0.5),
     ];
-    // 未完待續：好運姐篇目前只做到第一章（docs/CAMPAIGNS.md §2.6）
-    const tail = [
+    // 未完待續：好運姐篇做到哪一章，最後一棟的 sequel 寫下一章（docs/CAMPAIGNS.md §2.6）
+    const tail: (Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text)[] = [
       this.add.rectangle(cx, cy + 4, 220, 1, 0xd05a8a, 0.6),
       pixelText(this, cx, cy + 26, '好運姐篇　未完待續', 16, '#f5d76e').setOrigin(0.5).setStroke('#000000', 4),
-      pixelText(this, cx, cy + 52, '下一章：地下賭場', 9, '#d05a8a').setOrigin(0.5),
-      pixelText(this, cx, cy + 74, '她背著那張刮刮樂鑽進後巷，夜市的霧還沒散。', 8, '#9aa3ad').setOrigin(0.5),
     ];
+    if (run.b.sequel) {
+      tail.push(
+        pixelText(this, cx, cy + 52, `下一章：${run.b.sequel.name}`, 9, '#d05a8a').setOrigin(0.5),
+        pixelText(this, cx, cy + 74, run.b.sequel.line, 8, '#9aa3ad').setOrigin(0.5),
+      );
+    }
     tail.forEach((t) => t.setAlpha(0));
     this.tweens.add({ targets: tail, alpha: 1, delay: 1200, duration: 900 });
     objs.push(...tail);

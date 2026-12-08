@@ -29,7 +29,7 @@ export function drawFloorMap(scene: Phaser.Scene, run: InteriorRun, note?: strin
 
   objs.push(pixelText(scene, GAME_WIDTH / 2, 30, b.name, 18, '#f5d76e').setOrigin(0.5).setStroke('#000000', 4));
   floors.forEach((f, i) => {
-    objs.push(pixelText(scene, x0 - 24, y0 + i * (CELL_H + GAP_Y) + CELL_H / 2, `${f}F`, 9, '#6a7078').setOrigin(0.5));
+    objs.push(pixelText(scene, x0 - 24, y0 + i * (CELL_H + GAP_Y) + CELL_H / 2, f < 0 ? `B${-f}` : `${f}F`, 9, '#6a7078').setOrigin(0.5));
   });
 
   const g = scene.add.graphics();

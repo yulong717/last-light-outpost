@@ -478,6 +478,57 @@ export const EVENT_SETS: Record<string, SetDressing> = {
     noExtras: true,
   },
 
+  // ── 好運姐篇第二章：地下賭場（src/data/interiorCasino.ts）：有背景圖就蓋過去，這裡只留沒圖時的室內牆 ──
+  cs_kiosk: {
+    setting: 'int',
+    interior: 'store',
+    mood: 'dim',
+    pieces: [],
+    noExtras: true,
+  },
+  cs_cage: {
+    setting: 'int',
+    interior: 'precinct',
+    mood: 'dim',
+    pieces: [],
+    noExtras: true,
+  },
+  cs_slots: {
+    setting: 'int',
+    interior: 'lobby',
+    mood: 'dim',
+    pieces: [],
+    noExtras: true,
+  },
+  cs_hall: {
+    setting: 'int',
+    interior: 'lobby',
+    mood: 'dim',
+    pieces: [],
+    noExtras: true,
+  },
+  cs_office: {
+    setting: 'int',
+    interior: 'house',
+    mood: 'dim',
+    pieces: [],
+    noExtras: true,
+  },
+  cs_cctv: {
+    setting: 'int',
+    interior: 'bunker',
+    mood: 'dim',
+    pieces: [],
+    noExtras: true,
+  },
+  cs_kitchen: {
+    setting: 'int',
+    interior: 'warehouse',
+    mood: 'dim',
+    pieces: [],
+    noExtras: true,
+  },
+
   // ── 好運姐篇序章：夜市攤棚（露天，src/data/interiors.ts 的 market）：攤位是背景圖（room.ts drawRoomBg），這裡只留沒圖時的街道 ──
   mk_stall: {
     setting: 'ext',
