@@ -42,7 +42,7 @@
 
 | 主題 | 文件 |
 |---|---|
-| 整體設計 | `GAME_DESIGN.md`、`PROGRESSION.md` |
+| 整體設計 | `GAME_DESIGN.md`、`PROGRESSION.md`、`CAMPAIGNS.md`（三位主角各自的大關） |
 | 路線與大地圖 | `ROUTE.md` |
 | 探索 | `EXPLORATION.md` |
 | 防守與霧 | `DEFENSE_EVENTS.md`、`DEFENSE_FOG.md`、`SCENERY.md` |
