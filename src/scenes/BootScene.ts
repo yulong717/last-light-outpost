@@ -23,6 +23,9 @@ const NEW_PROPS: [string, number, number][] = [
   ['boxes', 40, 36], ['pallet', 42, 44], ['debris', 36, 12], ['hydrant', 16, 26], ['lamppost', 52, 202],
   ['car_white', 156, 50], ['car_red', 156, 50], ['car_blue', 156, 50], ['car_green', 156, 50], ['car_taxi', 156, 50],
   ['policecar', 156, 50], ['scooter', 62, 38], ['ambulance', 204, 90], ['truck', 238, 104], ['bus', 356, 108],
+  // 好運姐篇室內第 2 批（tools/art/ai/build_interior02.py）：彩券行的互動物件
+  ['lt_wardrobe', 35, 66], ['lt_counter', 47, 40], ['lt_safe', 23, 32], ['lt_fusebox', 21, 29], ['lt_radio', 13, 22],
+  ['lt_calendar', 18, 20], ['lt_switch', 5, 9],
 ];
 /** 新風格街道背景（art/ai/out/batch04/scenery），key = scenery_<name>；SceneryBuilder 有圖就用圖 */
 const SCENERY_IMAGES = ['sky_night', 'far_city', 'mid_street', 'ground_street', ...[1, 2, 3, 4, 5, 6].map((i) => `shopfront_${i}`)];
@@ -34,6 +37,8 @@ const NEW_BARRICADES = ['bins', 'shelves', 'desks', 'tires', 'crates', 'scaffold
 const INTERIOR_IMAGES = [
   ...['store', 'ward', 'precinct', 'house', 'garage', 'bunker', 'warehouse', 'lobby', 'classroom'].map((n) => `int_${n}`),
   ...['tile', 'linoleum', 'wood', 'checker'].map((n) => `floor_${n}`),
+  // 好運姐篇彩券行的房間背景（開燈／沒電），room.ts 有圖就蓋掉借用的室內牆
+  ...['shop', 'back', 'living', 'bath', 'bedroom'].flatMap((r) => [`lt_${r}_lit`, `lt_${r}_dark`]),
 ];
 const SIGN_STYLES = ['box', 'tin', 'faded', 'cracked', 'wood'];
 /** 新風格近戰武器圖 */
