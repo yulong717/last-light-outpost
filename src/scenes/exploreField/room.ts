@@ -1,0 +1,528 @@
+// 好運姐篇的室內房間：出入口、躲藏點、可互動物件、關卡道具、房間燈光（資料在 src/data/interiors.ts）。
+import Phaser from 'phaser';
+import { GAME_HEIGHT, GAME_WIDTH, SINGLE_LANE_Y } from '../../config';
+import { AudioManager } from '../../audio/AudioManager';
+import { propKey, PROPS } from '../../art/PropArt';
+import { LIGHT } from '../../data/light';
+import { INTERIOR_ITEMS, type Fixture, type InteriorRoom, type Passage } from '../../data/interiors';
+import { LightField } from '../../explore/LightField';
+import type { InteriorRun } from '../../explore/InteriorRun';
+import { mergeLoot, describeLoot } from '../../explore/Expedition';
+import { Announcer } from '../../ui/Announcer';
+import type { IconName } from '../../ui/theme';
+import { pixelText } from '../../utils/text';
+import type { ExploreFieldScene } from '../ExploreFieldScene';
+import { placeZombie } from './setup';
+import { finish, splitCameras } from './update';
+
+/** InteriorScene 傳進來的房間 */
+export interface RoomCtx {
+  run: InteriorRun;
+  room: InteriorRoom;
+}
+
+/** 頭上浮出來的「按 F」動作（取代 PropSystem 的互動） */
+export interface RoomAct {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  label: string;
+  icon: IconName;
+  run: () => void;
+}
+
+/** 房間在場景上的東西 */
+export interface RoomRuntime {
+  /** sleepers 的索引 → 霧屍（離開時記住死活和位置） */
+  zombies: { i: number; z: import('../../entities/Zombie').Zombie }[];
+  fixtures: { f: Fixture; img?: Phaser.GameObjects.Image; mark?: Phaser.GameObjects.GameObject }[];
+  passages: { p: Passage; img?: Phaser.GameObjects.GameObject }[];
+  /** 正在響的收音機（剩幾秒） */
+  radio: { x: number; t: number } | null;
+  /** 躲在哪個躲藏點 */
+  hiding: Fixture | null;
+  /** 躲著時被追：再過幾秒霧屍放棄 */
+  calm: number;
+  keypad?: Phaser.GameObjects.Container;
+}
+
+const NEAR = 26;
+/** 收音機響幾秒 */
+const RADIO_SECS = 10;
+/** 被追時躲進去，霧屍多久放棄 */
+const CALM_SECS = 4;
+/** 躲進去時旁邊多近有霧屍就躲不了（被看著躲沒用） */
+const HIDE_BLOCK = 60;
+
+function wallY(self: ExploreFieldScene): number {
+  return self.groundY + 1;
+}
+
+export function setupRoom(self: ExploreFieldScene): void {
+  const { run, room } = self.room!;
+  self.player.speedMul = 0.75;
+  const rt: RoomRuntime = { zombies: [], fixtures: [], passages: [], radio: null, hiding: null, calm: 0 };
+  self.roomRt = rt;
+  const mem = run.mem();
+  const y = SINGLE_LANE_Y;
+  room.sleepers.forEach((s, i) => {
+    if (mem.dead.includes(i)) return;
+    const x = mem.lured?.[i] ?? s.x;
+    const z = placeZombie(self, s.id, x, y);
+    const dir = s.facing ?? 1;
+    z.setFlipX(dir < 0);
+    const range = mem.lured?.[i] !== undefined ? 24 : s.patrol ?? 0;
+    const icon = pixelText(self, x, y - 70, '', 10, '#ffd24a').setOrigin(0.5).setDepth(70).setStroke('#000000', 3);
+    const cone = self.add.graphics().setDepth(8);
+    self.sleepers.push({ z, minX: x - range, maxX: x + range, dir, pause: range ? self.rng.float(0.5, 2) : self.rng.float(2.5, 4), alert: 0, icon, cone });
+    rt.zombies.push({ i, z });
+  });
+  for (const p of room.passages) rt.passages.push({ p, img: drawPassage(self, p) });
+  for (const f of room.fixtures) rt.fixtures.push(drawFixture(self, f));
+  self.light = roomLight(self);
+  self.props.setLights(run.lit());
+  // 房名漆在牆上
+  pixelText(self, 30, self.groundY - 17, room.name, 10, '#d8d0b8').setOrigin(0, 0.5).setDepth(-50).setAlpha(0.5);
+  if (room.enterText && !run.isUsed('_enter')) {
+    run.use('_enter');
+    Announcer.of(self).show([{ text: room.enterText, size: 8, color: '#e8e0c8' }], { key: 'room', hold: 4500 });
+  }
+}
+
+/** 房間的燈：開燈／有電就亮，沒有就照 darkLevel（窗外透光） */
+function roomLight(self: ExploreFieldScene): LightField {
+  const { run, room } = self.room!;
+  return new LightField(self, {
+    indoor: true,
+    worldW: self.worldW,
+    sun: 1,
+    props: self.props,
+    shadows: () => self.shadows,
+    player: self.player,
+    battery: { get: () => self.exp.flashlight, set: (v) => (self.exp.flashlight = v) },
+    ambient: () => (run.lit() ? LIGHT.roomLit : room.darkLevel ?? LIGHT.indoorDeep),
+  });
+}
+
+/** 有電而且燈開著：整間都算強光（霧屍慢，但你也被看得很清楚） */
+export function roomBright(self: ExploreFieldScene): boolean {
+  return !!self.room && self.room.run.lit();
+}
+
+// ── 畫出入口與物件 ──
+
+function drawPassage(self: ExploreFieldScene, p: Passage): Phaser.GameObjects.GameObject | undefined {
+  const y = wallY(self);
+  let img: Phaser.GameObjects.GameObject | undefined;
+  if (p.kind === 'door' || p.kind === 'exit') {
+    img = self.add.image(p.x, y, propKey(p.kind === 'exit' && p.id === 'front' ? 'shutter' : 'door'), 0).setOrigin(0.5, 1).setDepth(5);
+  } else if (p.kind === 'stairs') {
+    // 樓梯口：一個暗暗的開口＋幾階台階
+    const g = self.add.graphics().setDepth(5);
+    g.fillStyle(0x07080a, 1).fillRect(p.x - 20, y - 58, 40, 58);
+    g.fillStyle(0x2a2622, 1);
+    for (let i = 0; i < 5; i++) g.fillRect(p.x - 18 + i * 4, y - 10 - i * 10, 36 - i * 4, 3);
+    img = g;
+  } else if (p.kind === 'vent') {
+    const g = self.add.graphics().setDepth(5);
+    const top = y - 64;
+    g.fillStyle(0x1a1c1f, 1).fillRect(p.x - 14, top, 28, 18);
+    g.fillStyle(0x5a5e64, 1);
+    for (let i = 0; i < 4; i++) g.fillRect(p.x - 12, top + 2 + i * 4, 24, 2);
+    img = g;
+  }
+  const color = p.kind === 'exit' ? '#9ad17a' : '#c8d0d8';
+  pixelText(self, p.x, y - (p.kind === 'vent' ? 76 : 66), p.label, 7, color).setOrigin(0.5).setDepth(70).setStroke('#000000', 3);
+  return img;
+}
+
+function drawFixture(self: ExploreFieldScene, f: Fixture): RoomRuntime['fixtures'][number] {
+  const { run } = self.room!;
+  const y = wallY(self);
+  const used = run.isUsed(f.id);
+  let img: Phaser.GameObjects.Image | undefined;
+  if (f.prop && PROPS[f.prop]) {
+    img = self.add.image(f.x, y, propKey(f.prop), 0).setOrigin(0.5, 1).setDepth(4);
+    if (used && (f.kind === 'safe' || f.kind === 'loot') && img.texture.frameTotal > 2) img.setFrame(1);
+  }
+  let mark: Phaser.GameObjects.GameObject | undefined;
+  if (f.kind === 'switch') {
+    mark = self.add.rectangle(f.x, y - 40, 6, 9, 0xd8d0b8).setStrokeStyle(1, 0x2a2622).setDepth(4);
+  } else if (f.kind === 'item' && !used) {
+    // 地上／桌上閃一下的小東西
+    const s = self.add.star(f.x, y - 22, 4, 1.5, 4, 0xfff3a0).setDepth(6);
+    self.tweens.add({ targets: s, alpha: 0.2, scale: 0.6, duration: 600, yoyo: true, repeat: -1 });
+    mark = s;
+  }
+  return { f, img, mark };
+}
+
+// ── 互動 ──
+
+export function nearestRoomAct(self: ExploreFieldScene): RoomAct | null {
+  const rt = self.roomRt;
+  if (!rt || !self.room) return null;
+  const p = self.player;
+  const y = wallY(self);
+  if (rt.hiding) {
+    const f = rt.hiding;
+    return { x: f.x, y, w: 40, h: 50, label: '出來', icon: 'moon', run: () => unhide(self) };
+  }
+  let best: RoomAct | null = null;
+  let bestD = NEAR;
+  const consider = (x: number, act: Omit<RoomAct, 'x' | 'y'>) => {
+    const d = Math.abs(p.footX - x);
+    if (d < bestD) {
+      bestD = d;
+      best = { x, y, ...act };
+    }
+  };
+  for (const { p: ps } of rt.passages) consider(ps.x, { w: 34, h: 58, label: passageLabel(self, ps), icon: 'base', run: () => usePassage(self, ps) });
+  for (const { f } of rt.fixtures) {
+    const label = fixtureLabel(self, f);
+    if (!label) continue;
+    consider(f.x, { w: 36, h: 44, label, icon: fixtureIcon(f), run: () => useFixture(self, f) });
+  }
+  return best;
+}
+
+function passageLabel(self: ExploreFieldScene, ps: Passage): string {
+  const { run } = self.room!;
+  if (ps.blockedAfterGoal && run.hasGoal) return `${ps.label}（被堵住了）`;
+  if (ps.lock && !run.isUsed(ps.id)) return `${ps.label}（鎖著）`;
+  return ps.kind === 'stairs' ? ps.label : ps.kind === 'vent' ? `爬進${ps.label}` : `往${ps.label}`;
+}
+
+function fixtureLabel(self: ExploreFieldScene, f: Fixture): string {
+  const { run } = self.room!;
+  const used = run.isUsed(f.id);
+  switch (f.kind) {
+    case 'hide':
+      return f.label;
+    case 'switch':
+      return run.lit() ? '關燈' : '開燈';
+    case 'fusebox':
+      return run.power ? '' : f.label + (run.items.has(f.item ?? '') ? '（裝保險絲）' : '（跳電了）');
+    case 'radio':
+      return self.roomRt?.radio ? '' : f.label;
+    case 'note':
+      return f.label;
+    default:
+      return used ? '' : f.label;
+  }
+}
+
+function fixtureIcon(f: Fixture): IconName {
+  if (f.kind === 'hide') return 'moon';
+  if (f.kind === 'switch' || f.kind === 'fusebox') return 'bolt';
+  if (f.kind === 'radio') return 'sound';
+  if (f.kind === 'note') return 'scope';
+  return 'scrap';
+}
+
+function say(self: ExploreFieldScene, text: string, color = '#fff3c4', hold = 2600): void {
+  Announcer.of(self).show([{ text, size: 9, color }], { key: 'room-act', panel: 'box', hold });
+}
+
+function usePassage(self: ExploreFieldScene, ps: Passage): void {
+  const { run } = self.room!;
+  if (ps.blockedAfterGoal && run.hasGoal) {
+    AudioManager.play('barricade_hit', { volume: 0.4 });
+    return say(self, ps.blockedAfterGoal, '#ff8a80');
+  }
+  if (ps.lock && !run.isUsed(ps.id)) {
+    if (ps.lock.item && run.items.has(ps.lock.item)) {
+      run.use(ps.id);
+      AudioManager.play('reload_in', { semitones: 4, volume: 0.6 });
+      say(self, `用${INTERIOR_ITEMS[ps.lock.item]?.name ?? '鑰匙'}打開了`, '#9ad17a');
+    } else if (ps.lock.pick) {
+      return pickLock(self, ps);
+    } else {
+      return say(self, ps.lock.text, '#ffd24a');
+    }
+  }
+  if (ps.needGoal && !run.hasGoal) return say(self, `還不能走：${run.b.goalText}`, '#ffd24a');
+  leaveVia(self, ps);
+}
+
+/** 沒有鑰匙：撬鎖（開鎖小遊戲），失敗會吵醒房間裡的霧屍 */
+function pickLock(self: ExploreFieldScene, ps: Passage): void {
+  const lock = ps.lock!;
+  say(self, `${lock.text}・試著撬開？`, '#ffd24a', 1200);
+  self.scene.pause();
+  self.scene.launch('Lock', {
+    spec: { model: 'door', tier: lock.pick!, prompt: `撬開「${ps.label}」的門鎖` },
+    zone: self.room!.run.b.zone,
+    ease: 1,
+    onDone: (ok: boolean) => {
+      self.scene.resume();
+      if (ok) {
+        self.room!.run.use(ps.id);
+        say(self, '撬開了', '#9ad17a');
+      } else {
+        say(self, '撥片斷了……聲音太大！', '#ff8a80');
+        for (const s of self.sleepers) s.alert = Math.min(1, s.alert + 0.6);
+      }
+    },
+  });
+}
+
+function leaveVia(self: ExploreFieldScene, ps: Passage): void {
+  AudioManager.play(ps.kind === 'vent' ? 'barricade_hit' : 'reload_in', { semitones: -4, volume: 0.4 });
+  finish(self, ps.kind === 'exit' ? 'exit' : 'door', ps.id);
+}
+
+function useFixture(self: ExploreFieldScene, f: Fixture): void {
+  const { run } = self.room!;
+  const rt = self.roomRt!;
+  switch (f.kind) {
+    case 'hide':
+      return hide(self, f);
+    case 'switch': {
+      if (!run.power) {
+        AudioManager.play('reload_in', { semitones: -6, volume: 0.3 });
+        return say(self, '按了沒反應：沒有電', '#90caf9');
+      }
+      run.mem().lightOn = !run.lit();
+      AudioManager.play('reload_in', { semitones: 9, volume: 0.4 });
+      self.light?.refresh();
+      self.props.setLights(run.lit());
+      return say(self, run.lit() ? '燈亮了：霧屍變慢，但你也很顯眼' : '關燈了：暗處好躲，霧屍更兇', '#ffe9a0');
+    }
+    case 'fusebox': {
+      if (!f.item || !run.items.has(f.item)) return say(self, '電箱跳電了，保險絲燒掉。找一個新的保險絲。', '#ffd24a');
+      run.power = true;
+      run.use(f.id);
+      AudioManager.play('reload_in', { semitones: -12, volume: 0.8 });
+      self.camFeel.addTrauma(0.12);
+      self.light?.refresh();
+      self.props.setLights(run.lit());
+      // 機器一啟動的聲音：房間裡的霧屍警覺一下
+      for (const s of self.sleepers) s.alert = Math.min(0.9, s.alert + 0.45);
+      return say(self, '恢復電力！有燈的房間都亮了（機器聲吵到東西了）', '#9ad17a');
+    }
+    case 'radio': {
+      rt.radio = { x: f.x, t: RADIO_SECS };
+      AudioManager.play('reload_in', { semitones: 14, volume: 0.5 });
+      self.fx.popText(f.x, wallY(self) - 50, '♪ 沙沙……', '#90caf9');
+      return say(self, '收音機響了：霧屍會被聲音吸過去', '#90caf9');
+    }
+    case 'note':
+      AudioManager.ui('confirm');
+      return say(self, f.text ?? '', '#fff3c4', 7000);
+    case 'item': {
+      run.use(f.id);
+      if (f.item) run.items.add(f.item);
+      const it = f.item ? INTERIOR_ITEMS[f.item] : undefined;
+      AudioManager.ui('confirm');
+      rt.fixtures.find((x) => x.f === f)?.mark?.destroy();
+      self.fx.popText(f.x, wallY(self) - 40, `得到 ${it?.name ?? '道具'}`, '#f5d76e');
+      if (it) say(self, `${it.name}：${it.desc}`);
+      return;
+    }
+    case 'loot': {
+      run.use(f.id);
+      grantLoot(self, f);
+      // 打開過的樣子（有第二格的道具）
+      const img = rt.fixtures.find((x) => x.f === f)?.img;
+      if (img && img.texture.frameTotal > 2) img.setFrame(1);
+      return;
+    }
+    case 'safe':
+      return openKeypad(self, f);
+  }
+}
+
+function grantLoot(self: ExploreFieldScene, f: Fixture): void {
+  const loot = f.loot ?? self.exp.rollLoot('small');
+  mergeLoot(self.exp.bag, loot);
+  AudioManager.play('reload_in', { semitones: 2, volume: 0.4 });
+  self.fx.popText(f.x, wallY(self) - 46, describeLoot(loot)[0] ?? '物資', '#f5d76e');
+}
+
+// ── 躲藏 ──
+
+function hide(self: ExploreFieldScene, f: Fixture): void {
+  const rt = self.roomRt!;
+  const p = self.player;
+  if (self.alerted && self.zombies.some((z) => !z.dead && Math.abs(z.footX - p.footX) < HIDE_BLOCK)) {
+    return say(self, '牠就在旁邊盯著你，躲不了！', '#ff8a80', 1400);
+  }
+  rt.hiding = f;
+  rt.calm = CALM_SECS;
+  p.footX = f.x;
+  p.sprite.setAlpha(0.22);
+  self.rig.setVisible(false);
+  AudioManager.play('reload_in', { semitones: -2, volume: 0.35 });
+  say(self, self.alerted ? '躲起來了……別出聲，等牠們走開' : '躲起來了：霧屍看不到你', '#9ad17a', 1800);
+}
+
+export function unhide(self: ExploreFieldScene): void {
+  const rt = self.roomRt;
+  if (!rt?.hiding) return;
+  rt.hiding = null;
+  self.player.sprite.setAlpha(1);
+  self.rig.setVisible(true);
+  AudioManager.play('reload_in', { semitones: -2, volume: 0.35 });
+}
+
+export function isHiding(self: ExploreFieldScene): boolean {
+  return !!self.roomRt?.hiding;
+}
+
+/**
+ * 每格：收音機倒數、躲著時被追的霧屍慢慢放棄（變回巡邏）。
+ * 回傳 true＝這格霧屍不要追主角（主角躲著）。
+ */
+export function updateRoom(self: ExploreFieldScene, dt: number): boolean {
+  const rt = self.roomRt;
+  if (!rt) return false;
+  if (rt.radio) {
+    rt.radio.t -= dt;
+    if (rt.radio.t <= 0) rt.radio = null;
+  }
+  if (!rt.hiding || !self.alerted) return false;
+  rt.calm -= dt;
+  if (rt.calm <= 0) calmDown(self);
+  return true;
+}
+
+/** 收音機正在響的位置（潛行的霧屍被吸過去，和車子警報一樣） */
+export function roomLures(self: ExploreFieldScene): { x: number; y: number }[] {
+  const r = self.roomRt?.radio;
+  return r ? [{ x: r.x, y: SINGLE_LANE_Y }] : [];
+}
+
+/** 霧屍找不到人：回到巡邏（在現在的位置附近晃） */
+function calmDown(self: ExploreFieldScene): void {
+  self.alerted = false;
+  self.player.speedMul = 0.75;
+  for (const z of self.zombies) {
+    if (z.dead) continue;
+    const icon = pixelText(self, z.footX, z.footY - 70, '', 10, '#ffd24a').setOrigin(0.5).setDepth(70).setStroke('#000000', 3);
+    const cone = self.add.graphics().setDepth(8);
+    const dir = self.rng.chance(0.5) ? 1 : -1;
+    self.sleepers.push({ z, minX: z.footX - 50, maxX: z.footX + 50, dir, pause: self.rng.float(0.5, 1.5), alert: 0.3, icon, cone });
+  }
+  self.goalText.setText(self.room!.run.hasGoal ? self.room!.run.b.escapeText : self.room!.run.b.goalText).setColor('#d8d0b8');
+  say(self, '牠們找不到你，散開了', '#9ad17a', 1800);
+}
+
+/** 離開房間前：記住哪些霧屍死了、活著的站在哪 */
+export function saveRoom(self: ExploreFieldScene): void {
+  const rt = self.roomRt;
+  if (!rt || !self.room) return;
+  const mem = self.room.run.mem();
+  mem.lured = {};
+  for (const { i, z } of rt.zombies) {
+    if (z.dead) {
+      if (!mem.dead.includes(i)) mem.dead.push(i);
+    } else if (Math.abs(z.footX - self.room.room.sleepers[i].x) > 30) mem.lured[i] = Math.round(z.footX);
+  }
+  self.room.run.hp = Math.max(0, self.player.hp);
+  self.room.run.kills += self.kills;
+}
+
+// ── 密碼保險箱 ──
+
+function openKeypad(self: ExploreFieldScene, f: Fixture): void {
+  const rt = self.roomRt!;
+  if (rt.keypad) return;
+  const code = f.code ?? '0000';
+  const digits = [0, 0, 0, 0];
+  let sel = 0;
+  const cx = GAME_WIDTH / 2;
+  const cy = GAME_HEIGHT / 2;
+  const objs: Phaser.GameObjects.GameObject[] = [];
+  objs.push(self.add.rectangle(cx, cy, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setInteractive());
+  objs.push(self.add.rectangle(cx, cy, 240, 150, 0x1c1a1e).setStrokeStyle(2, 0x6a6058));
+  objs.push(pixelText(self, cx, cy - 56, '保險箱：轉到正確的 4 位數', 9, '#f5d76e').setOrigin(0.5));
+  const cells = digits.map((_, i) => {
+    const x = cx - 66 + i * 44;
+    const box = self.add.rectangle(x, cy - 6, 34, 40, 0x0c0b0d).setStrokeStyle(2, 0x6a6058);
+    const t = pixelText(self, x, cy - 6, '0', 18, '#e8e0c8').setOrigin(0.5);
+    const up = pixelText(self, x, cy - 36, '▲', 9, '#9aa3ad').setOrigin(0.5).setInteractive({ useHandCursor: true });
+    const dn = pixelText(self, x, cy + 24, '▼', 9, '#9aa3ad').setOrigin(0.5).setInteractive({ useHandCursor: true });
+    up.on('pointerdown', () => turn(i, 1));
+    dn.on('pointerdown', () => turn(i, -1));
+    box.setInteractive().on('pointerdown', () => {
+      sel = i;
+      refresh();
+    });
+    objs.push(box, t, up, dn);
+    return { box, t };
+  });
+  const help = self.sys.game.device.input.touch ? '點 ▲▼ 轉動' : '←→ 選位　↑↓ 轉動　Enter 開　Esc 離開';
+  objs.push(pixelText(self, cx, cy + 46, help, 7, '#9aa3ad').setOrigin(0.5));
+  const okBtn = pixelText(self, cx - 40, cy + 62, '[ 打開 ]', 9, '#9ad17a').setOrigin(0.5).setInteractive({ useHandCursor: true });
+  const noBtn = pixelText(self, cx + 40, cy + 62, '[ 離開 ]', 9, '#ff8a80').setOrigin(0.5).setInteractive({ useHandCursor: true });
+  okBtn.on('pointerdown', () => tryOpen());
+  noBtn.on('pointerdown', () => close());
+  objs.push(okBtn, noBtn);
+  const pad = self.add.container(0, 0, objs).setScrollFactor(0).setDepth(300);
+  rt.keypad = pad;
+  // 單軸模式 HUD 用另一個鏡頭畫（主迴圈暫停中，這裡自己分一次）
+  splitCameras(self);
+  function refresh(): void {
+    cells.forEach((c, i) => {
+      c.t.setText(String(digits[i]));
+      c.box.setStrokeStyle(2, i === sel ? 0xf5d76e : 0x6a6058);
+    });
+  }
+  function turn(i: number, d: number): void {
+    sel = i;
+    digits[i] = (digits[i] + d + 10) % 10;
+    AudioManager.play('reload_in', { semitones: 16, volume: 0.2 });
+    refresh();
+  }
+  const kb = self.input.keyboard;
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowLeft') sel = (sel + 3) % 4;
+    else if (e.key === 'ArrowRight') sel = (sel + 1) % 4;
+    else if (e.key === 'ArrowUp') return turn(sel, 1);
+    else if (e.key === 'ArrowDown') return turn(sel, -1);
+    else if (/^[0-9]$/.test(e.key)) {
+      digits[sel] = Number(e.key);
+      sel = Math.min(3, sel + 1);
+    } else if (e.key === 'Enter') return tryOpen();
+    else if (e.key === 'Escape') return close();
+    refresh();
+  };
+  kb?.on('keydown', onKey);
+  self.paused = true;
+  refresh();
+  function close(): void {
+    kb?.off('keydown', onKey);
+    pad.destroy();
+    rt.keypad = undefined;
+    self.time.delayedCall(50, () => (self.paused = false));
+  }
+  function tryOpen(): void {
+    if (digits.join('') !== code) {
+      AudioManager.play('reload_in', { semitones: -8, volume: 0.5 });
+      self.cameras.main.shake(80, 0.002);
+      cells.forEach((c) => c.box.setStrokeStyle(2, 0xff6b6b));
+      return;
+    }
+    close();
+    const { run } = self.room!;
+    run.use(f.id);
+    AudioManager.play('stinger_win', { volume: 0.6 });
+    if (f.give) run.items.add(f.give);
+    grantLoot(self, f);
+    const it = f.give ? INTERIOR_ITEMS[f.give] : undefined;
+    if (it) self.fx.popText(f.x, wallY(self) - 64, `得到 ${it.name}！`, '#f5d76e');
+    if (f.give === run.b.goal) {
+      self.goalText.setText(run.b.escapeText).setColor('#ffd24a');
+      say(self, `拿到${it?.name ?? '大獎'}了！${run.b.escapeText}`, '#f5d76e', 4000);
+    }
+  }
+}
+
+/** 單軸鏡頭拉近時，房間名和道具欄由 HUD 鏡頭畫；這裡回傳道具欄文字 */
+export function itemsLine(self: ExploreFieldScene): string {
+  const run = self.room?.run;
+  if (!run || run.items.size === 0) return '';
+  return '道具：' + [...run.items].map((id) => INTERIOR_ITEMS[id]?.name ?? id).join('、');
+}

@@ -27,6 +27,8 @@ export const LIGHT = {
   /** 室內：入口（左）到最深處（右）的自然光 */
   indoorEntrance: 0.7,
   indoorDeep: 0.15,
+  /** 好運姐篇的房間開燈時的亮度（整間算強光） */
+  roomLit: 0.8,
   /** 室內斷電後，自然光以外的亮度再乘上這個值 */
   powerOffMul: 0.6,
   /** 日光燈下的最低亮度 */

@@ -18,6 +18,7 @@ import { SiegeScene } from './scenes/SiegeScene';
 import { ExploreFieldScene } from './scenes/ExploreFieldScene';
 import { ComicScene } from './scenes/ComicScene';
 import { HeroSelectScene } from './scenes/HeroSelectScene';
+import { InteriorScene } from './scenes/InteriorScene';
 import { GameState } from './state/GameState';
 import { AudioManager } from './audio/AudioManager';
 import { HiResPlugin, RENDER_SCALE, syncCanvasSmoothing } from './render/RenderScale';
@@ -46,7 +47,7 @@ const game = new Phaser.Game({
   plugins: {
     scene: [{ key: 'HiResPlugin', plugin: HiResPlugin, mapping: 'hiRes' }],
   },
-  scene: [BootScene, MenuScene, DefenseScene, UIScene, BuildUIScene, ArmoryScene, GameOverScene, BestiaryScene, ExploreMapScene, ExpeditionScene, QteScene, LockScene, WiringScene, SiegeScene, ExploreFieldScene, ComicScene, HeroSelectScene, PrologueScene],
+  scene: [BootScene, MenuScene, DefenseScene, UIScene, BuildUIScene, ArmoryScene, GameOverScene, BestiaryScene, ExploreMapScene, ExpeditionScene, QteScene, LockScene, WiringScene, SiegeScene, ExploreFieldScene, ComicScene, HeroSelectScene, PrologueScene, InteriorScene],
 });
 
 syncCanvasSmoothing(game);

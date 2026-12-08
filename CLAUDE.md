@@ -16,7 +16,7 @@
 |---|---|
 | `src/main.ts` | 遊戲設定與所有場景註冊 |
 | `src/config.ts` | 畫面尺寸等全域常數 |
-| `src/scenes/` | 各畫面：`DefenseScene` 夜晚防守（細節在 `scenes/defense/`：`flow` 流程、`field` 戰場、`update` 每格更新與結算、`view` 畫面回饋）、`UIScene` 戰鬥 HUD、`BuildUIScene` 白天布置、`ExploreMapScene` 大地圖、`ExploreFieldScene` 探索關卡（細節在 `scenes/exploreField/`：`setup` 布置、`stealth` 潛行、`hud`、`update` 每格更新與結算）、`ExpeditionScene` 搜刮、`SiegeScene` 圍困救援、`Qte/Lock/WiringScene` 探索小遊戲、`ComicScene` 漫畫演出、`Prologue/HeroSelect/Menu/Armory/Bestiary/GameOver` |
+| `src/scenes/` | 各畫面：`DefenseScene` 夜晚防守（細節在 `scenes/defense/`：`flow` 流程、`field` 戰場、`update` 每格更新與結算、`view` 畫面回饋）、`UIScene` 戰鬥 HUD、`BuildUIScene` 白天布置、`ExploreMapScene` 大地圖、`ExploreFieldScene` 探索關卡（細節在 `scenes/exploreField/`：`setup` 布置、`stealth` 潛行、`hud`、`update` 每格更新與結算）、`InteriorScene` 好運姐篇室內關卡（房間地圖，房間本身在 `exploreField/room.ts`）、`ExpeditionScene` 搜刮、`SiegeScene` 圍困救援、`Qte/Lock/WiringScene` 探索小遊戲、`ComicScene` 漫畫演出、`Prologue/HeroSelect/Menu/Armory/Bestiary/GameOver` |
 | `src/entities/` | `Player`、`Zombie`（行為在 `zombieAI`、受傷與身體狀態在 `zombieBody`、參數在 `zombieTuning`）、`Companion`、`Barricade`、`Building`、`WeaponRig`（手持武器骨架） |
 | `src/systems/` | 戰鬥與流程系統：`MeleeSystem`、`WeaponSystem`、`WaveSpawner`、`ZombieFactory`、`CompanionSystem`、`Tutorial`、`GameEvents`（事件匯流排）… |
 | `src/data/` | 純資料表：武器、霧屍、波次、路線 `route`、探索事件 `explore`、劇情、隊員生成 `crew*` |
@@ -44,7 +44,7 @@
 |---|---|
 | 整體設計 | `GAME_DESIGN.md`、`PROGRESSION.md`、`CAMPAIGNS.md`（三位主角各自的大關） |
 | 路線與大地圖 | `ROUTE.md` |
-| 探索 | `EXPLORATION.md` |
+| 探索 | `EXPLORATION.md`、`INTERIOR.md`（好運姐篇室內關卡） |
 | 防守與霧 | `DEFENSE_EVENTS.md`、`DEFENSE_FOG.md`、`SCENERY.md` |
 | 霧屍 | `ZOMBIES.md` |
 | 武器與近戰手感 | `WEAPONS.md`、`HIT_FEEL.md` |

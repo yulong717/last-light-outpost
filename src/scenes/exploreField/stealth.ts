@@ -9,6 +9,7 @@ import { PROP_TUNING } from '../../data/scenery';
 import { LIGHT } from '../../data/light';
 import type { ExploreFieldScene } from '../ExploreFieldScene';
 import { fireHints, makeZombie } from './setup';
+import { isHiding, roomBright, roomLures } from './room';
 import { type Sleeper, TAKEDOWN_X, TAKEDOWN_Y, VISION, VISION_DY } from './shared';
 
 /** 序章：還沒醒的霧屍在原地晃，主角走近才撲過來 */
@@ -58,12 +59,13 @@ export function inShadow(self: ExploreFieldScene, x: number, y: number): boolean
 export function updateSleepers(self: ExploreFieldScene, dt: number): void {
   const p = self.player;
   const range = VISION * self.exp.stealthMul();
-  const hidden = inShadow(self, p.footX, p.footY) || self.props.isHidden(p.footX, p.footY);
-  const lit = !hidden && (self.props.isLit(p.footX, p.footY) || !!self.light?.flashOn);
+  const inCloset = isHiding(self);
+  const hidden = inCloset || inShadow(self, p.footX, p.footY) || self.props.isHidden(p.footX, p.footY);
+  const lit = !hidden && ((self.room ? roomBright(self) : self.props.isLit(p.footX, p.footY)) || !!self.light?.flashOn);
   const dark = self.props.powerOff ? PROP_TUNING.stealthDark : 1;
-  self.hiddenHint.setVisible(p.alive && (hidden || lit)).setText(hidden ? '隱蔽中' : '燈光下！').setColor(hidden ? '#9ad17a' : '#ffd24a');
+  self.hiddenHint.setVisible(p.alive && (hidden || lit)).setText(inCloset ? '躲藏中' : hidden ? '隱蔽中' : '燈光下！').setColor(hidden ? '#9ad17a' : '#ffd24a');
   self.hiddenHint.setPosition(p.footX, p.footY - 62);
-  const alarms = self.props.alarms();
+  const alarms = [...self.props.alarms(), ...roomLures(self)];
   let best: Sleeper | null = null;
   for (const s of self.sleepers) {
     const z = s.z;
@@ -122,8 +124,9 @@ export function updateSleepers(self: ExploreFieldScene, dt: number): void {
     if (p.alive && ahead && Math.abs(dx) < zr && dy < VISION_DY) {
       rate = (0.5 + (1 - Math.abs(dx) / zr) * 1.8) * light;
       if (hidden) rate *= 0.3;
+      if (inCloset) rate = 0;
       if (p.moveFactor > 0.7) rate *= 1.3;
-    } else if (Math.hypot(dx, dy * 1.6) < 26 && p.moveFactor > 0.3) {
+    } else if (!inCloset && Math.hypot(dx, dy * 1.6) < 26 && p.moveFactor > 0.3) {
       // 貼太近、腳步太大聲也會被聽到
       rate = 0.7;
     }
@@ -139,7 +142,7 @@ export function updateSleepers(self: ExploreFieldScene, dt: number): void {
       return;
     }
     // 背後暗殺
-    const behind = dx * s.dir < 0 && Math.abs(dx) < TAKEDOWN_X && dy < TAKEDOWN_Y;
+    const behind = !inCloset && dx * s.dir < 0 && Math.abs(dx) < TAKEDOWN_X && dy < TAKEDOWN_Y;
     if (behind && p.alive) best = s;
   }
   self.sleepers = self.sleepers.filter((s) => !s.z.dead);
@@ -186,6 +189,6 @@ export function raiseAlarm(self: ExploreFieldScene, by?: Zombie): void {
   }
   AudioManager.play('wave_horn', { volume: 0.6 });
   self.exp.addNoise(15);
-  self.goalText.setText(self.stage ? '被發現了！衝到樓梯口' : '被發現了！殺光牠們，或衝到出口').setColor('#ff8a80');
+  self.goalText.setText(self.room ? '被發現了！打倒牠們，或找地方躲起來' : self.stage ? '被發現了！衝到樓梯口' : '被發現了！殺光牠們，或衝到出口').setColor('#ff8a80');
   fireHints(self, (w) => w === 'alert');
 }

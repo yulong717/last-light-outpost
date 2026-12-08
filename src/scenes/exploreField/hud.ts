@@ -16,6 +16,7 @@ import { Announcer } from '../../ui/Announcer';
 import { ensureUiTextures, iconKey, type IconName } from '../../ui/theme';
 import { LightField } from '../../explore/LightField';
 import { LIGHT } from '../../data/light';
+import { itemsLine } from './room';
 import type { ExploreFieldScene } from '../ExploreFieldScene';
 import { shellKey } from './shared';
 
@@ -27,7 +28,7 @@ export function buildHud(self: ExploreFieldScene): void {
   };
   // 不鋪頂端黑條：生命是主角腳下的光、噪音是主角身上的聲波圈（src/ui/HeroStatus.ts），
   // 上方只留一行標題（序章是樓層）與一條細細的路程線
-  const title = self.stage
+  const title = self.stage || self.room
     ? self.spec.title
     : self.spec.mode === 'stealth' ? `潛入：${self.spec.title}` : self.spec.meleeOnly ? `${self.spec.title}（禁止開槍）` : self.spec.title;
   self.goalText = fix(pixelText(self, GAME_WIDTH / 2, 6, title, 8, '#ffd24a').setOrigin(0.5, 0).setStroke('#000000', 3));
@@ -43,7 +44,11 @@ export function buildHud(self: ExploreFieldScene): void {
   // 彈藥改到準星旁邊（src/ui/AimReadout.ts）
   self.aim = new AimReadout(self);
   self.status = new HeroStatus(self, self.player.sprite);
-  const help = self.stage
+  const help = self.room
+    ? touch
+      ? '靠近東西點頭上的圖示互動'
+      : 'A／D 移動・F 互動（開門、躲藏、開燈）・背後按 E 暗殺・L 手電筒・H 醫療包'
+    : self.stage
     ? touch
       ? ''
       : self.spec.mode === 'stealth'
@@ -110,6 +115,22 @@ export function buildInteractButton(self: ExploreFieldScene): void {
 export function refreshInteractButton(self: ExploreFieldScene): void {
   const it = self.interaction;
   const btn = self.interactBtn;
+  const ra = self.roomAct;
+  if (ra) {
+    // 室內房間的動作（開門、躲藏、開燈…）
+    if (!btn.visible) {
+      btn.setVisible(true).setScale(0.4);
+      self.tweens.add({ targets: btn, scale: 1, duration: 140, ease: 'Back.Out' });
+      self.interactZone.setInteractive();
+    }
+    self.interactIcon.setTexture(iconKey(ra.icon));
+    self.interactLabel.setText(self.input2.state.touch ? ra.label : `F ${ra.label}`);
+    const bob = Math.round(Math.sin(self.time.now / 220) * 1.5);
+    btn.setPosition(ra.x, ra.y - ra.h - 14 + bob);
+    self.interactZone.setPosition(ra.x, ra.y).setSize(ra.w, ra.h);
+    (self.interactZone.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setTo(0, 0, ra.w, ra.h);
+    return;
+  }
   if (!it) {
     if (btn.visible) {
       btn.setVisible(false);
@@ -161,7 +182,8 @@ export function refreshHud(self: ExploreFieldScene): void {
   const hh = self.heroSys?.hud();
   if (hh?.sprinting) parts.unshift('衝刺中');
   if (hh?.skill) parts.push(`${hh.skill} ${hh.skillReady ? '就緒' : '…'}`);
-  self.infoText.setText(parts.join('　'));
+  const items = itemsLine(self);
+  self.infoText.setText(parts.join('　') + (items ? `\n${items}` : ''));
 }
 
 /**

@@ -59,11 +59,14 @@ import {
 } from './exploreField/shared';
 import { raiseAlarm, setupStealth } from './exploreField/stealth';
 import { context, splitCameras, update } from './exploreField/update';
+import { type RoomAct, type RoomCtx, type RoomRuntime, setupRoom } from './exploreField/room';
 
 export interface FieldResult {
-  /** clean：潛入全程沒被發現；win：達成目標；failed：保護目標陣亡；down：主角倒下 */
-  result: 'clean' | 'win' | 'failed' | 'down';
+  /** clean：潛入全程沒被發現；win：達成目標；failed：保護目標陣亡；down：主角倒下；door／exit：室內房間走出入口 */
+  result: 'clean' | 'win' | 'failed' | 'down' | 'door' | 'exit';
   kills: number;
+  /** door／exit：走的是哪個出入口（src/data/interiors.ts 的 Passage.id） */
+  via?: string;
 }
 
 export interface ExploreFieldData {
@@ -73,6 +76,8 @@ export interface ExploreFieldData {
   onDone: (r: FieldResult) => void;
   /** 序章的一層樓：擺好位置的霧屍、陰影、教學提示（src/data/prologue.ts） */
   stage?: PrologueStage;
+  /** 好運姐篇的室內房間（src/data/interiors.ts，流程由 InteriorScene 串） */
+  room?: RoomCtx;
 }
 
 /**
@@ -86,6 +91,13 @@ export class ExploreFieldScene extends Phaser.Scene {
   spec!: FieldSpec;
   eventId?: string;
   stage?: PrologueStage;
+  /** 室內房間：出入口、躲藏點、可互動物件（見 exploreField/room.ts） */
+  room?: RoomCtx;
+  roomRt?: RoomRuntime;
+  /** 靠近房間物件時的「按 F」動作（優先於 PropSystem 的互動） */
+  roomAct: RoomAct | null = null;
+  /** 開著密碼鍵盤等覆蓋畫面：主迴圈暫停 */
+  paused = false;
   /** 序章：已經醒來的霧屍（走近 wakeRange 才醒，醒了就不會再站著） */
   awake = new Set<Zombie>();
   hintsShown = new Set<StageHint>();
@@ -160,7 +172,11 @@ export class ExploreFieldScene extends Phaser.Scene {
   init(data: ExploreFieldData): void {
     this.spec = data.spec;
     this.stage = data.stage;
-    this.eventId = data.stage?.set ?? data.eventId;
+    this.room = data.room;
+    this.roomRt = undefined;
+    this.roomAct = null;
+    this.paused = false;
+    this.eventId = data.room?.room.set ?? data.stage?.set ?? data.eventId;
     this.onDone = data.onDone;
   }
 
@@ -181,7 +197,7 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.awake = new Set();
     this.hintsShown = new Set();
     // 場景物件每次重開都是新的，舊的提示框已經被銷毀
-    this.worldW = this.stage?.worldW ?? (this.spec.walk ? WALK.worldW : FIELD_W);
+    this.worldW = this.room?.room.worldW ?? this.stage?.worldW ?? (this.spec.walk ? WALK.worldW : FIELD_W);
     this.exitX = this.worldW - 34;
     this.single = this.spec.axis === 'single' || !!this.spec.walk;
     this.groundY = GROUND_Y + (this.single ? SINGLE_DEPTH_SHIFT : 0);
@@ -196,9 +212,9 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.camFeel = CameraFeel.attach(this);
     createAtmosphere(this, { groundY: LANE_TOP + 14 });
 
-    this.player = new Player(this, this.stage?.startX ?? 60, this.single ? SINGLE_LANE_Y : (LANE_TOP + LANE_BOTTOM) / 2, GameState.hero.maxHp);
+    this.player = new Player(this, this.room?.run.x ?? this.stage?.startX ?? 60, this.single ? SINGLE_LANE_Y : (LANE_TOP + LANE_BOTTOM) / 2, GameState.hero.maxHp);
     // 序章每一層都從滿血開始（樓梯間喘口氣）
-    this.player.hp = this.stage ? this.player.maxHp : Math.max(1, exp.hp);
+    this.player.hp = this.room ? Math.max(1, this.room.run.hp || this.player.maxHp) : this.stage ? this.player.maxHp : Math.max(1, exp.hp);
     this.fx.attachShadow(this.player.sprite, 22);
     this.rig = new WeaponRig(this, this.player.rigColors ?? heroRigColors(GameState.data.hero ?? 'soldier'));
     this.rig.setWeapon(carriedGuns(GameState.data.armory)[0] ?? 'm1911');
@@ -254,10 +270,11 @@ export class ExploreFieldScene extends Phaser.Scene {
       stealth: () => !this.alerted,
       onWindowLight: (o) => this.light?.openWindow(o, this.zombies),
     }, this.scenery);
-    this.light = this.stage ? undefined : makeLight(this);
+    this.light = this.stage || this.room ? undefined : makeLight(this);
     const zone = exp.zone;
     prewarmLooks(this, Object.keys(zone.zombies));
-    if (this.stage) setupStage(this, this.stage);
+    if (this.room) setupRoom(this);
+    else if (this.stage) setupStage(this, this.stage);
     else {
       const count = exp.zombieCount(this.spec);
       if (this.spec.mode === 'stealth') setupStealth(this, count);
@@ -291,7 +308,9 @@ export class ExploreFieldScene extends Phaser.Scene {
   // ── 輔助用品 ──
 
   interact(): void {
-    if (this.ended || !this.interaction) return;
+    if (this.ended || this.paused) return;
+    if (this.roomAct) return this.roomAct.run();
+    if (!this.interaction) return;
     this.props.interact(this.interaction);
   }
 

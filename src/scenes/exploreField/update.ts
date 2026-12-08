@@ -15,17 +15,28 @@ import { refreshHud, refreshInteractButton, shotFeedback, updateRig } from './hu
 import { spawnEdge, updateHints } from './setup';
 import type { Follower } from './shared';
 import { dormant, raiseAlarm, updateSleepers } from './stealth';
+import { isHiding, nearestRoomAct, saveRoom, updateRoom } from './room';
 
 export function update(self: ExploreFieldScene, _t: number, deltaMs: number): void {
   if (self.ended) {
     self.crosshair?.release();
     return;
   }
+  // 密碼鍵盤之類的覆蓋畫面開著：整個場景停住
+  if (self.paused) return;
   const dt = Math.min(deltaMs / 1000, 0.05) * self.fx.timeScale;
   const realDt = Math.min(deltaMs / 1000, 0.05);
   self.elapsed += dt;
   const inp = self.input2.update();
   const p = self.player;
+  // 躲在櫃子裡：不能動、不能打（按 F 出來）
+  const hiding = isHiding(self);
+  if (hiding) {
+    inp.moveX = 0;
+    inp.moveY = 0;
+    inp.firePressed = inp.fireHeld = inp.meleePressed = inp.meleeHeld = false;
+  }
+  const holdOff = updateRoom(self, dt);
   // 觸控：移動和面向分開（攻擊中鎖住面向，可以倒退打）；自動瞄準開著時改寫瞄準點
   const aimRes = self.touchAim.update(realDt, inp, p, self.zombies, {
     stance: self.melee.stance,
@@ -130,14 +141,16 @@ export function update(self: ExploreFieldScene, _t: number, deltaMs: number): vo
     self.props.collide(p);
     for (const z of self.zombies) if (!z.dead && z.spec.body !== 'crow') self.props.collide(z);
   }
-  self.interaction = p.alive ? self.props.nearestInteraction() : null;
+  self.roomAct = p.alive && self.room ? nearestRoomAct(self) : null;
+  self.interaction = p.alive && !self.roomAct && !hiding ? self.props.nearestInteraction() : null;
   refreshInteractButton(self);
 
   if (self.alerted) {
     const ctx = context(self);
     for (const z of self.zombies) {
       // 沿街前進：前方遠處的霧屍先站著晃，走近了才醒
-      if ((self.spec.walk && z.footX - p.footX > WALK.wakeRange) || dormant(self, z)) z.idle(dt);
+      // 主角躲起來了：霧屍停在原地東張西望，找不到就散開（room.ts 的 calmDown）
+      if (holdOff || (self.spec.walk && z.footX - p.footX > WALK.wakeRange) || dormant(self, z)) z.idle(dt);
       else z.update(dt, ctx);
     }
     if (self.toSpawn > 0) {
@@ -302,6 +315,8 @@ export function hurtFollower(self: ExploreFieldScene, f: Follower, d: number): v
 export function checkEnd(self: ExploreFieldScene): void {
   const p = self.player;
   if (!p.alive) return finish(self, 'down');
+  // 室內房間：只有走出入口（按 F）才離開
+  if (self.room) return;
   const s = self.spec;
   if (self.survivor && self.survivor.hp <= 0) return finish(self, 'failed');
   if (s.goal === 'reach' && p.footX >= self.exitX - 10) return finish(self, self.alerted ? 'win' : 'clean');
@@ -313,9 +328,25 @@ export function checkEnd(self: ExploreFieldScene): void {
   if ((s.goal === 'survive' || s.goal === 'protect') && self.elapsed >= (s.seconds ?? 25)) return finish(self, 'win');
 }
 
-export function finish(self: ExploreFieldScene, result: FieldResult['result']): void {
+export function finish(self: ExploreFieldScene, result: FieldResult['result'], via?: string): void {
   if (self.ended) return;
   self.ended = true;
+  if (self.room) {
+    saveRoom(self);
+    // 換房間：不跳大字，直接淡出
+    if (result === 'door' || result === 'exit') {
+      self.weapons.unloadAll();
+      self.uiCam?.fadeOut(200, 0, 0, 0);
+      self.cameras.main.fadeOut(200, 0, 0, 0);
+      self.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        const cb = self.onDone;
+        const kills = self.kills;
+        self.scene.stop();
+        cb({ result, kills, via });
+      });
+      return;
+    }
+  }
   self.exp.hp = Math.max(0, self.player.hp);
   self.exp.kills += self.kills;
   self.weapons.unloadAll();
@@ -323,7 +354,7 @@ export function finish(self: ExploreFieldScene, result: FieldResult['result']): 
     ? `抵達${self.spec.exitLabel ?? '下一站'}`
     : self.stage && result !== 'down' && result !== 'failed'
       ? result === 'clean' && self.spec.mode === 'stealth' ? '神不知鬼不覺' : self.stage.doneText
-      : { clean: '神不知鬼不覺', win: '任務完成', failed: '倖存者沒能撐住……', down: '你倒下了' }[result];
+      : { clean: '神不知鬼不覺', win: '任務完成', failed: '倖存者沒能撐住……', down: '你倒下了', door: '', exit: '' }[result];
   const ok = result === 'clean' || result === 'win';
   const t = pixelText(self, GAME_WIDTH / 2, 140, msg, 16, ok ? '#9ad17a' : '#ff6b6b').setOrigin(0.5).setScrollFactor(0).setDepth(250).setStroke('#000000', 4);
   t.setScale(0.6);
