@@ -34,6 +34,6 @@
 ## 還沒做
 
 - 好運值、刮刮樂、巧合點（CAMPAIGNS §4 第 5 批）、霧往上漲、聽聲辨位。
-- 房間背景與物件的正式美術（探索矩陣原圖與 contact sheet 在專案檔案 `interior-art/`（`art/meta/raw/` 不進版控），定案後另開量產）。
+- 房間背景與物件的正式美術（2026-12-08 定案 A 畫風，見 ART_MASTER §4.3；提示詞：side-view orthographic wall strip、no perspective、物件同一基線、plain solid magenta background、no people／no text）（探索矩陣原圖與 contact sheet 在專案檔案 `interior-art/`（`art/meta/raw/` 不進版控），定案後另開量產）。
 - 好運姐 128 造型（另一條執行緒），目前用現有主角貼圖。
 - 選單正式入口與解鎖條件、和好運姐篇序章／劇情串接。
