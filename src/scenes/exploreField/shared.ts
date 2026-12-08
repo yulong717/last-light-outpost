@@ -39,7 +39,14 @@ export interface Sleeper {
   alert: number;
   icon: Phaser.GameObjects.Text;
   cone: Phaser.GameObjects.Graphics;
+  /** 空手從背後撞昏：還要昏幾秒（昏著看不到人） */
+  out?: number;
+  /** 撞昏過一次：醒來後有防備，不能再撞 */
+  dazed?: boolean;
 }
+
+/** 空手撞昏：昏幾秒、醒來時的警覺 */
+export const KNOCKOUT = { secs: 7, wakeAlert: 0.35 };
 
 export interface Follower {
   m: CrewMember;

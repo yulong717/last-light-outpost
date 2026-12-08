@@ -16,7 +16,7 @@ import { Announcer } from '../../ui/Announcer';
 import { ensureUiTextures, iconKey, type IconName } from '../../ui/theme';
 import { LightField } from '../../explore/LightField';
 import { LIGHT } from '../../data/light';
-import { itemsLine } from './room';
+import { itemsLine, roundsLeft } from './room';
 import type { ExploreFieldScene } from '../ExploreFieldScene';
 import { shellKey } from './shared';
 
@@ -72,7 +72,8 @@ export function buildHud(self: ExploreFieldScene): void {
   self.tweens.add({ targets: helpText, alpha: 0, delay: 8000, duration: 800 });
   buildInteractButton(self);
   self.hiddenHint = pixelText(self, 0, 0, '', 7, '#9ad17a').setOrigin(0.5).setDepth(70).setStroke('#000000', 3).setVisible(false);
-  self.takedownHint = pixelText(self, 0, 0, touch ? '近戰：暗殺' : 'E 暗殺', 8, '#c8e6c9').setOrigin(0.5).setDepth(70).setStroke('#000000', 3).setVisible(false);
+  const kill = self.melee.def.id === 'fists' ? '撞昏' : '暗殺';
+  self.takedownHint = pixelText(self, 0, 0, touch ? `近戰：${kill}` : `E ${kill}`, 8, '#c8e6c9').setOrigin(0.5).setDepth(70).setStroke('#000000', 3).setVisible(false);
   self.tweens.add({ targets: self.takedownHint, alpha: 0.5, duration: 400, yoyo: true, repeat: -1 });
 
   if (touch) {
@@ -172,9 +173,14 @@ export function touchButton(self: ExploreFieldScene, x: number, y: number, label
 export function refreshHud(self: ExploreFieldScene): void {
   const p = self.player;
   if (self.walkDot) self.walkDot.x = GAME_WIDTH / 2 - 90 + 180 * Phaser.Math.Clamp((p.footX - 60) / (self.exitX - 70), 0, 1);
-  self.stanceLabel?.setText(self.melee.stance ? '持槍' : '持刀');
+  self.stanceLabel?.setText(self.melee.stance ? '持槍' : self.melee.def.id === 'fists' ? '空手' : '持刀');
   const s = GameState.data.supplies;
   const parts = [`醫療 ${s.medkit}`];
+  // 室內關卡：子彈極少，剩幾發一直寫在上面（空手時寫空手）
+  if (self.room) {
+    const left = roundsLeft(self);
+    parts.unshift(left < 0 ? '空手' : `${self.weapons.active.def.name} 剩 ${left} 發`);
+  }
   const lf = self.light;
   if (lf && (lf.indoor || lf.flashOn)) parts.push(`手電筒 ${Math.ceil(lf.battery)}s${lf.flashOn ? '・開' : ''}`);
   if (self.spec.seconds && self.spec.mode === 'fight') parts.unshift(`剩 ${Math.max(0, Math.ceil(self.spec.seconds - self.elapsed))} 秒`);

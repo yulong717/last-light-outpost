@@ -184,6 +184,12 @@ export class MeleeSystem {
     GameEvents.of(this.scene).emit('player:weapon-switch', { weaponId: this.def.id });
   }
 
+  /** 撿到槍之後解除鎖定，直接換成持槍 */
+  unlockStance(): void {
+    this.stanceLocked = false;
+    this.setStance(false);
+  }
+
   /** 禁止開槍的關卡：一直拿著近戰武器 */
   lockStance(): void {
     this.stance = true;

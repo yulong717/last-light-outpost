@@ -68,7 +68,7 @@ const KILL_STOP = { ms: 30, cooldown: 220 };
  * - 彈道：距離衰減、穿透幾隻與每穿一隻的衰減、穿甲（碰到護甲太硬就停）
  */
 export class WeaponSystem {
-  readonly weapons: WeaponRuntime[];
+  weapons: WeaponRuntime[];
   current = 0;
   private cooldown = 0;
   private buffer = 0;
@@ -102,7 +102,24 @@ export class WeaponSystem {
   }
 
   /** 身上沒有任何槍 */
-  readonly unarmed: boolean;
+  unarmed: boolean;
+
+  /** 關卡中途撿到一把槍（好運姐篇室內關卡）：空手時換掉佔位，從備彈裝進彈匣，並拿在手上 */
+  arm(id: string): void {
+    const def = getFirearm(id);
+    if (!def) return;
+    if (this.unarmed) {
+      this.unarmed = false;
+      this.weapons = [];
+    }
+    let i = this.weapons.findIndex((w) => w.def.id === id);
+    if (i < 0) {
+      this.weapons.push({ def, ammo: this.take(def, def.magazine) });
+      i = this.weapons.length - 1;
+    }
+    this.current = i;
+    this.rl = null;
+  }
 
   get active(): WeaponRuntime {
     return this.weapons[this.current];

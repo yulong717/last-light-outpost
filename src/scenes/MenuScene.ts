@@ -94,6 +94,8 @@ export class MenuScene extends Phaser.Scene {
   /** 好運姐篇：單人、不走路線圖，直接從第一章彩券行開始（src/data/interiors.ts，docs/CAMPAIGNS.md §2） */
   private newLuckyGame(): void {
     GameState.reset('lucky');
+    // 開局空手：不配槍也沒有刀，槍在關卡裡撿（docs/CAMPAIGNS.md §2.5）
+    GameState.stripWeapons();
     this.cameras.main.fadeOut(400, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Interior', { building: 'lottery' }));
   }

@@ -183,8 +183,8 @@ export class Player {
     // 新風格：有這把武器握法的空手握姿影格，就用它，武器由 WeaponRig 疊在手上
     this.gripUse = null;
     this.gripReady = null;
-    // 好運姐：刀的每個階段都用背刺表的格（手和刀畫在影格裡）
-    this.luckyMelee = this.luckyLook && mp ? luckyMeleeFrame(mp.phase, mp.k) : null;
+    // 好運姐：刀的每個階段都用背刺表的格（手和刀畫在影格裡）；空手不用（影格裡有刀）
+    this.luckyMelee = this.luckyLook && mp && mp.weapon !== 'fists' ? luckyMeleeFrame(mp.phase, mp.k) : null;
     if (this.luckyMelee !== null) return true;
     // 受擊影格：身體自己畫手，WeaponRig 這段時間不畫手和武器
     if (this.hitT > 0 && this.newLook) return true;
