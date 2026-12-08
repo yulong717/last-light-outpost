@@ -207,6 +207,18 @@ export class WeaponRig {
     this.melee = p;
   }
 
+  /** 角色影格自己畫了手和槍（好運姐持槍格）：這裡不畫手臂與槍，槍口、火光改用影格量好的位置 */
+  framed: { x: number; y: number } | null = null;
+
+  /** 剛開槍（後座還沒退完）：持槍影格換成手臂上揚那格 */
+  get kicking(): boolean {
+    return this.kick > 0.6;
+  }
+
+  get reloading(): boolean {
+    return !!this.reload;
+  }
+
   /** 角色影格自己畫了手與武器（AI 揮擊影格）時，WeaponRig 整個不畫 */
   bodyDrawsArms = false;
 
@@ -265,6 +277,18 @@ export class WeaponRig {
     const s2x = pose.footX + SHOULDER_FRONT * bk * flip * s;
     const s2y = pose.footY - (lift - 1) * s - pose.bob;
 
+    if (this.framed && !this.melee) {
+      this.meleeImg?.setVisible(false);
+      this.gripImg?.setVisible(false);
+      this.parts.forEach((p) => p.setVisible(false));
+      this.held.setVisible(false);
+      const fa = flip < 0 ? Math.PI : 0;
+      const { x, y } = this.framed;
+      this.cache = { muzzleX: x, muzzleY: y, ejectX: x - 14 * flip * s, ejectY: y, angle: fa, floorY: pose.footY };
+      if (this.flashLeft > 0 && this.visible) this.flashImg.setVisible(true).setPosition(x, y).setRotation(fa).setScale(s).setDepth(pose.depth + 0.008);
+      else this.flashImg.setVisible(false);
+      return;
+    }
     if (this.bodyDrawsArms && this.melee && this.grip) {
       this.parts.forEach((p) => p.setVisible(false));
       this.held.setVisible(false);

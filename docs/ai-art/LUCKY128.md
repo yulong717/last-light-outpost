@@ -42,9 +42,26 @@ Meta 每張圖的人物大小不一樣，不能沿用上一張的縮放比例，
 - 載入與動畫：`src/art/LuckyArt.ts`（`loadLuckySheets`、`createLuckyAnims`，BootScene 各呼叫一行）；128 版列在 `HiResAssets.ts` 的 `SHEETS`。
 - `Player`：好運姐用 `lucky_idle`／`lucky_walk`／`lucky_crouch_walk`／`lucky_hit`／`lucky_death`，origin 63/64，不疊程式顛簸、傾斜、呼吸、體型縮放。
   - **蹲走**：潛入中還沒被發現（`ExploreField` 的 `stealth` 模式、`!alerted`）就蹲，開槍或揮刀時站起來；蹲著不動停在蹲走第 2 格。蹲下和受擊時 `holstered`，WeaponRig 不畫手臂與槍。
-  - 站著拿槍時 WeaponRig 照舊畫手臂（袖子色 `LUCKY_RIG_COLORS`）與槍，肩高 41；影格裡下垂的手臂還在，等開槍動作那批再換。
 - 選角卡、劇情登場格：`ensureHeroTexture('lucky')` 改用待機第 1 格裁成的 `hero_lucky_new`；舊的程式上色版只在素材缺的時候退回。
+
+## 第 3 步：躲櫃、刀背刺、開槍（2026-12-08）
+
+| 動作 | 檔案（`art/lucky/`） | 格數 | 內容 |
+| --- | --- | --- | --- |
+| 躲進櫃子 | `lucky_hide.png` | 4 | 伸手開門→抬腳跨進去（轉背面）→彎身鑽進去→縮成一團；走出來倒著播 |
+| 刀背刺 | `lucky_stab.png` | 4 | 壓低靠近→高舉（反手握刀）→弓步刺下→收刀站好 |
+| 開槍 | `lucky_gun.png` | 4 | 瞄準→後座上揚→換彈 ×2（槍口朝上、左手塞子彈） |
+| 持槍走 | `lucky_gun_walk.png` | 4 | 手臂伸直不動，只有腿走（接觸／經過 × 左右腳） |
+
+- 出圖：同一個 Meta 對話（上一批的走路對話）接著寫「Same woman, same outfit with WHITE SNEAKERS…」，每格寫手腳位置，3 次生成。原圖在專案檔案 `lucky-128/meta_hide.jpg`、`meta_stab.jpg`、`meta_gun.jpg`，總覽 `lucky_actions2_contact.png`、遊戲內 `lucky_actions2_ingame.png`。
+- 取圖：在頁面 fetch 原圖、去洋紅後疊一層全螢幕圖，用 Chrome 擴充的截圖（scale 1、save_to_disk）存回容器，人物約 650 px 高，縮到 116 綽綽有餘。
+- 後處理：`tools/art/ai/lucky/frames_full.py <資料夾> <基準格>`（一張完整截圖，不用 4 塊拼；縮放以「站姿格＝116」為準，舉刀、舉手的格可以比較高；同一張兩列大小不同時每列各給基準，例如 `0,4@113`）→ `compose_actions.py <工作資料夾>` 排成動作表，並量槍口位置寫 `art/lucky/lucky_gun.json` → `export_game.py` 匯出。
+- 遊戲（`Player` + `LuckyArt`）：
+  - **持槍**：站著、手上有槍時一律用持槍格（站著＝瞄準格、走路＝持槍走、剛開槍停後座格 0.12 秒、換彈兩格輪流）。`Player.syncGun(rig, armed)` 每格把 WeaponRig 的後座／換彈狀態交給影格，並設 `rig.framed`＝影格槍口（`LUCKY_MUZZLE`）：WeaponRig 不畫手臂和槍，子彈、火光從影格槍口出來。原本影格裡多出來的垂手、程式畫的手臂和槍都沒了。
+  - **刀**：近戰每個階段都用刀背刺的格（起手 0→1、出手 2、收招 2→3；備戰站著＝第 4 格、備戰走路＝一般走路），WeaponRig 不畫刀。潛行暗殺（`takedown`）播一輪刀背刺。
+  - **躲櫃**：`room.ts` 的躲藏改呼叫 `player.setHidden()`：好運姐播鑽進去的 4 格，播完停在縮起來那格、變淡；出來倒著播。其他主角只變淡。`holstered` 包含躲著，WeaponRig 不會再被每格的 `setVisible` 叫出來。
 
 ## 還沒做
 
-- 躲進／出櫃子、刀背刺、開槍（[`CAMPAIGNS.md`](../CAMPAIGNS.md) §2.8）。開槍要先決定手臂是畫進貼圖還是像阿凱一樣用 WeaponRig 另畫。
+- 換彈格是 Meta 畫的「槍口朝上＋塞子彈」，轉輪沒有真的甩出來；之後要更細可以單獨重出換彈 4 格。
+- 蹲著拿槍、躲在櫃子裡往外看（偷看）沒有專屬格。

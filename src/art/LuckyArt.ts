@@ -6,18 +6,85 @@ import { addHiResCanvas, texK } from '../render/HiResPixels';
  * 好運姐 128 動作（2026-12-08 定案 A1，見 docs/ai-art/LUCKY128.md）。
  * 原圖在 art/lucky/，tools/art/ai/lucky/export_game.py 匯出成 hires/（128）與 lucky/（64 備用）。
  * 影格 128×128（64 邏輯格）、腳底第 125 列，和新風格阿凱同一個基準：Player 一樣用 origin 63/64。
- * 手臂畫在影格裡；拿槍時 WeaponRig 照舊另畫手臂與槍（開槍動作是下一批）。
+ * 手臂、左輪、刀都畫在影格裡：站著拿槍時用 lucky_gun／lucky_gun_walk，WeaponRig 不畫手臂與槍，
+ * 只借用影格量好的槍口位置（LUCKY_MUZZLE）發射子彈、放火光。
  */
-export const LUCKY_SHEETS = ['lucky_idle', 'lucky_walk', 'lucky_crouch_walk', 'lucky_hit', 'lucky_death'] as const;
+export const LUCKY_SHEETS = [
+  'lucky_idle',
+  'lucky_walk',
+  'lucky_crouch_walk',
+  'lucky_hit',
+  'lucky_death',
+  'lucky_hide',
+  'lucky_stab',
+  'lucky_gun',
+  'lucky_gun_walk',
+] as const;
+export type LuckySheet = (typeof LUCKY_SHEETS)[number];
 
 /** 動畫：[每秒格數, repeat] */
-const RATES: Record<(typeof LUCKY_SHEETS)[number], [number, number]> = {
+const RATES: Record<LuckySheet, [number, number]> = {
   lucky_idle: [4, -1],
   lucky_walk: [7, -1],
   lucky_crouch_walk: [6, -1],
   lucky_hit: [12, 0],
   lucky_death: [8, 0],
+  lucky_hide: [10, 0],
+  lucky_stab: [12, 0],
+  lucky_gun: [4, 0],
+  lucky_gun_walk: [7, -1],
 };
+
+/**
+ * 槍口在 128 影格裡的位置（tools/art/ai/lucky/compose_actions.py 量的，原始資料 art/lucky/lucky_gun.json）。
+ * lucky_gun：瞄準、後座、換彈 ×2（換彈時不會開槍，沿用瞄準格）；lucky_gun_walk：4 格手臂都一樣高。
+ */
+const LUCKY_MUZZLE: Partial<Record<LuckySheet, [number, number][]>> = {
+  lucky_gun: [[126, 35], [118, 11], [126, 35], [126, 35]],
+  lucky_gun_walk: [[126, 39], [126, 39], [126, 39], [126, 39]],
+};
+
+/** 正在播的單次動作（躲進／出櫃子、背刺）：frames 依序播完就結束（躲著時 Player 自己停在縮起來那格） */
+export interface LuckyAct {
+  key: LuckySheet;
+  frames: number[];
+  fps: number;
+  t: number;
+}
+
+/** 躲進櫃子（開門→跨進去→鑽進去→縮起來）；出來就倒著播 */
+export const luckyHideAct = (out: boolean): LuckyAct => ({ key: 'lucky_hide', frames: out ? [3, 2, 1, 0] : [0, 1, 2, 3], fps: 10, t: 0 });
+/** 背刺（暗殺）：壓低→高舉→刺下→收刀 */
+export const luckyStabAct = (): LuckyAct => ({ key: 'lucky_stab', frames: [0, 1, 2, 2, 3], fps: 12, t: 0 });
+
+export function luckyActFrame(a: LuckyAct): number {
+  return a.frames[Math.min(a.frames.length - 1, Math.floor(a.t * a.fps))];
+}
+
+export function luckyActDone(a: LuckyAct): boolean {
+  return a.t >= a.frames.length / a.fps;
+}
+
+/** 近戰（刀）用背刺那組格：ready＝收刀站著（-1＝走路中，播一般走路），起手 0→1、出手 2、收招 2→3 */
+export function luckyMeleeFrame(phase: string, k: number): number {
+  if (phase === 'ready') return -1;
+  if (phase === 'windup') return k < 0.5 ? 0 : 1;
+  if (phase === 'active') return 2;
+  return k < 0.5 ? 2 : 3;
+}
+
+/** 目前這張持槍影格的槍口世界座標（不是持槍格就回 null） */
+export function luckyMuzzle(s: Phaser.GameObjects.Sprite, facing: number): { x: number; y: number } | null {
+  const tab = LUCKY_MUZZLE[s.texture.key as LuckySheet];
+  if (!tab) return null;
+  const idx = Number(s.frame.name);
+  const m = tab[Number.isFinite(idx) ? Math.min(tab.length - 1, Math.max(0, idx)) : 0];
+  const fx = facing < 0 ? 127 - m[0] : m[0];
+  return {
+    x: s.x + ((fx + 0.5) / 128 - s.originX) * s.displayWidth,
+    y: s.y + ((m[1] + 0.5) / 128 - s.originY) * s.displayHeight,
+  };
+}
 
 /** BootScene.preload()：64 備用版（HIRES 開著時同 key 的 128 版已先排進去，這裡會被略過） */
 export function loadLuckySheets(load: Phaser.Loader.LoaderPlugin): void {

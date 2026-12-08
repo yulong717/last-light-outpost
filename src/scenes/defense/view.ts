@@ -51,7 +51,8 @@ export function updateRig(self: DefenseScene, dt: number, aimX: number, aimY: nu
   }
   // 沒有槍（阿凱開局）就不畫槍，近戰武器照樣畫
   const armed = self.weapons ? !self.weapons.unarmed : carriedGuns(GameState.data.armory).length > 0;
-  self.rig.setVisible(p.alive && armed);
+  self.rig.setVisible(p.alive && armed && !p.holstered);
+  p.syncGun(self.rig, armed);
   self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, depth: p.sprite.depth, shoulder: p.shoulderLift });
 }
 
