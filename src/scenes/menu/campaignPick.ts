@@ -1,0 +1,148 @@
+import Phaser from 'phaser';
+import { GAME_HEIGHT, GAME_WIDTH } from '../../config';
+import { AudioManager } from '../../audio/AudioManager';
+import { ensureHeroTexture, heroBuild } from '../../art/HeroArt';
+import { HEROES, type HeroId } from '../../data/heroes';
+import { pixelText } from '../../utils/text';
+
+/** 開新遊戲時選哪一篇（docs/CAMPAIGNS.md）：阿凱篇＝主線、好運姐篇＝同一夜在夜市的獨立大關 */
+export type CampaignId = 'akai' | 'lucky';
+
+interface CampaignCard {
+  id: CampaignId;
+  hero: HeroId;
+  name: string;
+  sub: string;
+  desc: string;
+  note: string;
+}
+
+const CARDS: CampaignCard[] = [
+  {
+    id: 'akai',
+    hero: 'student',
+    name: '阿凱篇',
+    sub: '主線・學校',
+    desc: '霧爆發那天，阿凱被困在學校。逃出去，找人、找據點，白天布置，晚上守住它。',
+    note: '探索・防守・隊員',
+  },
+  {
+    id: 'lucky',
+    hero: 'lucky',
+    name: '好運姐篇',
+    sub: '同一夜・夜市',
+    desc: '同一晚，彩券行的老闆娘獨自在夜市裡。斷電的店裡躲藏、背刺、找鑰匙，從後巷逃出去。',
+    note: '單人潛行・室內關卡（目前開放第一章）',
+  },
+];
+
+const CARD_W = 220;
+const CARD_H = 250;
+const GAP = 24;
+
+/**
+ * 標題畫面上的「選擇篇章」面板。←→／A D／1 2 選，空白鍵／Enter 或再點一次卡片開始，Esc 或「返回」關掉。
+ * onPick／onCancel 只會呼叫其中一個、一次。
+ */
+export function openCampaignPick(scene: Phaser.Scene, onPick: (id: CampaignId) => void, onCancel: () => void): void {
+  const objs: Phaser.GameObjects.GameObject[] = [];
+  const add = <T extends Phaser.GameObjects.GameObject>(o: T): T => {
+    objs.push(o);
+    return o;
+  };
+  let pick: CampaignId = 'akai';
+  let done = false;
+
+  // 整片遮罩吃掉點擊，避免點到標題畫面本身
+  add(scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070a, 0.92).setOrigin(0).setDepth(200).setInteractive());
+  add(pixelText(scene, GAME_WIDTH / 2, 34, '選擇篇章', 14, '#f5d76e').setOrigin(0.5).setDepth(201));
+
+  const x0 = (GAME_WIDTH - (CARD_W * 2 + GAP)) / 2;
+  const y0 = 58;
+  const frames = new Map<CampaignId, Phaser.GameObjects.Rectangle>();
+  CARDS.forEach((c, i) => {
+    const x = x0 + i * (CARD_W + GAP);
+    const h = HEROES[c.hero];
+    const color = '#' + h.color.toString(16).padStart(6, '0');
+    const bg = add(scene.add.rectangle(x, y0, CARD_W, CARD_H, 0x13161d, 0.96).setOrigin(0).setDepth(201));
+    bg.setInteractive({ useHandCursor: true }).on('pointerdown', () => (pick === c.id ? start() : select(c.id)));
+    frames.set(c.id, bg);
+    add(scene.add.rectangle(x, y0, CARD_W, 3, h.color).setOrigin(0).setDepth(202));
+    // 主角立繪站在主色小聚光燈裡
+    const g = add(scene.add.graphics().setDepth(202));
+    g.fillStyle(h.color, 0.18).fillEllipse(x + CARD_W / 2, y0 + 118, 90, 14);
+    g.fillStyle(h.color, 0.07).fillRect(x + CARD_W / 2 - 50, y0 + 14, 100, 104);
+    const key = ensureHeroTexture(scene, c.hero);
+    if (key) {
+      const b = heroBuild(c.hero);
+      add(scene.add.image(x + CARD_W / 2, y0 + 119, key, 0).setOrigin(0.5, 1).setScale(b.w * 1.5, b.h * 1.5).setDepth(203));
+    }
+    add(pixelText(scene, x + CARD_W / 2, y0 + 132, c.name, 14, '#ffffff').setOrigin(0.5, 0).setDepth(203));
+    add(pixelText(scene, x + CARD_W / 2, y0 + 152, `${h.name}・${c.sub}`, 8, color).setOrigin(0.5, 0).setDepth(203));
+    add(
+      pixelText(scene, x + 14, y0 + 172, c.desc, 8, '#c8c8c8')
+        .setWordWrapWidth(CARD_W - 28, true)
+        .setLineSpacing(3)
+        .setDepth(203),
+    );
+    add(pixelText(scene, x + CARD_W / 2, y0 + CARD_H - 12, c.note, 7, '#9ad17a').setOrigin(0.5, 1).setDepth(203));
+  });
+
+  const hint = scene.sys.game.device.input.touch ? '點卡片選擇，再點一次開始' : '←→ 選擇　空白鍵／Enter 開始　Esc 返回';
+  add(pixelText(scene, GAME_WIDTH / 2, y0 + CARD_H + 16, hint, 8, '#9aa3ad').setOrigin(0.5).setDepth(201));
+  const back = add(pixelText(scene, 16, 26, '◀ 返回', 10, '#9aa3ad').setOrigin(0, 0.5).setDepth(201));
+  back.setInteractive(new Phaser.Geom.Rectangle(-8, -8, back.width + 16, back.height + 16), Phaser.Geom.Rectangle.Contains);
+  back.on('pointerdown', () => cancel());
+
+  const refresh = () => {
+    for (const [id, r] of frames) {
+      const on = id === pick;
+      r.setStrokeStyle(on ? 2 : 1, on ? 0xf5d76e : 0xffffff, on ? 1 : 0.15);
+      r.setFillStyle(on ? 0x1c2230 : 0x13161d, 0.96);
+    }
+  };
+  const select = (id: CampaignId) => {
+    if (done || pick === id) return;
+    AudioManager.ui('tap');
+    pick = id;
+    refresh();
+  };
+  const move = () => select(pick === 'akai' ? 'lucky' : 'akai');
+
+  const kb = scene.input.keyboard;
+  const keys: [string, () => void][] = [
+    ['keydown-LEFT', move],
+    ['keydown-RIGHT', move],
+    ['keydown-A', move],
+    ['keydown-D', move],
+    ['keydown-ONE', () => select('akai')],
+    ['keydown-TWO', () => select('lucky')],
+    ['keydown-SPACE', () => start()],
+    ['keydown-ENTER', () => start()],
+    ['keydown-ESC', () => cancel()],
+  ];
+  // 開面板的那一下空白鍵不要直接觸發開始
+  scene.time.delayedCall(0, () => {
+    if (!done) for (const [ev, fn] of keys) kb?.on(ev, fn);
+  });
+
+  const close = () => {
+    done = true;
+    for (const [ev, fn] of keys) kb?.off(ev, fn);
+    objs.forEach((o) => o.destroy());
+  };
+  function start(): void {
+    if (done) return;
+    AudioManager.ui('confirm');
+    const id = pick;
+    close();
+    onPick(id);
+  }
+  function cancel(): void {
+    if (done) return;
+    AudioManager.ui('tap');
+    close();
+    onCancel();
+  }
+  refresh();
+}
