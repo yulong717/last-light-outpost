@@ -158,7 +158,9 @@ function drawPassage(self: ExploreFieldScene, p: Passage): Phaser.GameObjects.Ga
     pixelText(self, p.x, y - 52, `${dir} ${p.label}`, 7, '#c8d0d8').setOrigin(0.5).setDepth(70).setStroke('#000000', 3);
     return undefined;
   }
-  if (p.kind === 'door' || p.kind === 'exit') {
+  if (p.bare) {
+    // 背景圖已經畫了門：不另外畫
+  } else if (p.kind === 'door' || p.kind === 'exit') {
     img = self.add.image(p.x, y, propKey(p.kind === 'exit' && p.id === 'front' ? 'shutter' : 'door'), 0).setOrigin(0.5, 1).setDepth(5);
   } else if (p.kind === 'stairs') {
     // 樓梯口：一個暗暗的開口＋幾階台階

@@ -478,37 +478,23 @@ export const EVENT_SETS: Record<string, SetDressing> = {
     noExtras: true,
   },
 
-  // ── 好運姐篇序章：夜市攤棚（露天，src/data/interiors.ts 的 market）。正式背景圖做好後由 room.ts drawRoomBg 蓋過去 ──
+  // ── 好運姐篇序章：夜市攤棚（露天，src/data/interiors.ts 的 market）：攤位是背景圖（room.ts drawRoomBg），這裡只留沒圖時的街道 ──
   mk_stall: {
     setting: 'ext',
     facade: 'street',
-    pieces: [
-      { prop: 'tent', x: 0.18, lane: 'back', kind: null },
-      { prop: 'tent', x: 0.62, lane: 'back', kind: null, flip: true },
-      { prop: 'crate', x: 0.78, lane: 'back', kind: null },
-    ],
+    pieces: [],
     noExtras: true,
   },
   mk_food: {
     setting: 'ext',
     facade: 'street',
-    pieces: [
-      { prop: 'tent', x: 0.12, lane: 'back', kind: null },
-      { prop: 'barrel', x: 0.36, lane: 'back', kind: null },
-      { prop: 'tent', x: 0.55, lane: 'back', kind: null, flip: true },
-      { prop: 'debris', x: 0.68, lane: 'mid', kind: null },
-    ],
+    pieces: [],
     noExtras: true,
   },
   mk_gate: {
     setting: 'ext',
     facade: 'street',
-    pieces: [
-      { prop: 'tent', x: 0.1, lane: 'back', kind: null },
-      { prop: 'lamppost', x: 0.45, lane: 'back', kind: null },
-      { prop: 'debris', x: 0.3, lane: 'mid', kind: null },
-      { prop: 'cone', x: 0.85, lane: 'mid', kind: null },
-    ],
+    pieces: [],
     noExtras: true,
   },
 

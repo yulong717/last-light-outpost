@@ -33,6 +33,8 @@ export interface Passage {
   blockedAfterGoal?: string;
   /** exit：要先拿到大獎才能走 */
   needGoal?: boolean;
+  /** 背景圖上已經畫了門（不另外畫門的道具） */
+  bare?: boolean;
 }
 
 export type FixtureKind =
@@ -331,9 +333,10 @@ const MARKET: InteriorBuilding = {
       sleepers: [{ x: 400, id: 'basic', facing: -1, patrol: 70 }],
       fixtures: [
         { id: 'switch', kind: 'switch', x: 110, mount: 40, label: '攤子的燈' },
-        { id: 'booth', kind: 'hide', x: 190, prop: 'counter', label: '躲到彩券攤下' },
-        { id: 'cashbox', kind: 'loot', x: 230, prop: 'boxes', label: '收錢箱', loot: { supplies: { medkit: 1 } } },
-        { id: 'stools', kind: 'hide', x: 330, prop: 'tarp', label: '躲到帆布後' },
+        // 彩券亭、攤桌都畫在背景圖裡（tools/art/ai/build_market.py），這裡只放互動點
+        { id: 'booth', kind: 'hide', x: 175, label: '躲到彩券亭後' },
+        { id: 'cashbox', kind: 'loot', x: 225, prop: 'boxes', label: '收錢箱', loot: { supplies: { medkit: 1 } } },
+        { id: 'stools', kind: 'hide', x: 330, label: '躲到攤桌下' },
       ],
       passages: [{ id: 'east', kind: 'path', x: 535, label: '夜市裡面', to: { room: 'food', via: 'west' } }],
       tips: [
@@ -359,8 +362,8 @@ const MARKET: InteriorBuilding = {
         { x: 480, id: 'basic', facing: -1, patrol: 0 },
       ],
       fixtures: [
-        { id: 'radio', kind: 'radio', x: 110, prop: 'lt_radio', label: '攤販的收音機' },
-        { id: 'cart', kind: 'hide', x: 160, prop: 'counter', label: '躲到蚵仔煎車後' },
+        { id: 'cart', kind: 'hide', x: 70, label: '躲到蚵仔煎車後' },
+        { id: 'radio', kind: 'radio', x: 140, prop: 'lt_radio', label: '攤販的收音機' },
         { id: 'rack', kind: 'topple', x: 420, prop: 'shelf', label: '推倒攤架' },
         { id: 'stock', kind: 'loot', x: 330, prop: 'crate', label: '翻攤位底下', loot: { supplies: { medkit: 1 } } },
       ],
@@ -389,10 +392,10 @@ const MARKET: InteriorBuilding = {
         { x: 450, id: 'basic', facing: -1, patrol: 0 },
         { x: 495, id: 'runner', facing: -1, patrol: 15 },
       ],
-      fixtures: [{ id: 'trash', kind: 'hide', x: 150, prop: 'trashbags', label: '躲到垃圾堆後' }],
+      fixtures: [{ id: 'stand', kind: 'hide', x: 95, label: '躲到空攤子後' }],
       passages: [
         { id: 'west', kind: 'path', x: 25, label: '小吃攤區', to: { room: 'food', via: 'east' } },
-        { id: 'shop', kind: 'exit', x: 595, label: '彩券行' },
+        { id: 'shop', kind: 'exit', x: 550, label: '彩券行', bare: true },
       ],
       luck: [
         {

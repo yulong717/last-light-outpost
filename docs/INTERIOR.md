@@ -61,7 +61,7 @@
 
 - **教學提示**（`InteriorRoom.tips`）：主角第一次往右走到 x 就跳一次，記在房間的 used（`_tip<i>`）。
 - **好運巧合**（`InteriorRoom.luck`，`scenes/exploreField/luck.ts`）：往右走過 `at`，或在 `at±range` 內被發現而且霧屍貼到 70px 內就觸發。車燈先照過來 → 停住房間播 3 格漫畫（`ComicScene`，`bringToTop`）→ 回房間，車子從 `from` 那側衝進來，車頭經過的霧屍全撞死，停在 `stopX`（至少在主角前 46px）→ 車子警報響 9 秒（走收音機的引怪，`rt.radio`）。撞爛的車位置記在 `RoomMemory.wrecks`，回來還在；倒下回存檔點會重來一次。好運值還沒做，目前巧合一定觸發。
-- 場景：還沒有背景圖時借 `scenery.ts` 的 `mk_*`（街道立面＋帳篷）；正式背景見下方。
+- 場景：背景圖 `lt_stall／food／gate_<lit|dark>`（`tools/art/ai/build_market.py`，攤位、彩券亭、牌樓、對面的彩券行都畫在圖裡，所以躲藏點和出口不另外畫道具，出口用 `Passage.bare`）；沒圖時借 `scenery.ts` 的 `mk_*` 街道立面。
 
 ## 還沒做
 
