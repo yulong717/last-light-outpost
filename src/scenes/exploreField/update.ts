@@ -69,6 +69,8 @@ export function update(self: ExploreFieldScene, _t: number, deltaMs: number): vo
   // 潛行時腳步放輕；衝刺變快、被抓住變超慢
   const heroMul = self.heroSys.update(dt, inp.moveX !== 0 || inp.moveY !== 0);
   p.speedMul = (self.alerted ? self.melee.moveMul(self.weapons.active.def.moveMul) : 0.75) * heroMul;
+  // 潛入中還沒被發現就蹲低走（好運姐有蹲走影格）；開槍、揮刀時站起來
+  p.crouch = self.spec.mode === 'stealth' && !self.alerted && !inp.fireHeld && !self.melee.pose;
   p.update(dt, inp.moveX, inp.moveY, self.melee.aimX(p, aimRes.faceX), { minX: 20, maxX: self.worldW - 16 });
 
   // 手上的武器先擺好姿勢，子彈從真正的槍口射出

@@ -6,6 +6,7 @@ import { GameEvents } from '../systems/GameEvents';
 import { GameState } from '../state/GameState';
 import { heroBodyTexture, heroBuild } from '../art/HeroArt';
 import { isArmless } from '../art/WeaponArt';
+import { LUCKY_RIG_COLORS, hasLuckyArt } from '../art/LuckyArt';
 import type { RigColors } from './WeaponRig';
 import { GRIP_OF, gripKey, gripSheet, type GripAnchor, type GripSheet } from '../art/MeleeGrip';
 
@@ -84,6 +85,10 @@ export class Player {
   private readonly gripHero: string | null;
   /** 新風格阿凱（art/ai/out/akai_new）：備戰、受擊、倒地都有自己的影格 */
   private readonly newLook: boolean;
+  /** 好運姐 128 動作（src/art/LuckyArt.ts）：待機、走、蹲走、受擊、倒下都有影格，手臂畫在圖裡 */
+  private readonly luckyLook: boolean;
+  /** 蹲低潛行（場景每格設定：潛入中還沒被發現）。有蹲走影格的主角才看得出來 */
+  crouch = false;
   /** 身體圖來自新風格隊員底圖（本來就沒手臂、6.5 頭身） */
   private readonly armlessBody: boolean;
   /** 近戰備戰（沒在揮）：播哪一張備戰影格，武器照握把資料疊上 */
@@ -94,12 +99,24 @@ export class Player {
 
   /** 新風格阿凱的手臂顏色：捲起的白襯衫袖子＋前臂膚色（取自 akai_walk 的調色盤） */
   get rigColors(): RigColors | undefined {
+    if (this.luckyLook) return LUCKY_RIG_COLORS;
     return this.newLook ? { sleeve: 0xb8baad, sleeveHi: 0xe2e4db, skin: 0xd69e82 } : undefined;
   }
 
   /** 前肩離腳底多高（WeaponRig 從這裡畫手臂）：新風格阿凱比舊圖高 */
   get shoulderLift(): number {
+    if (this.luckyLook) return 41;
     return this.newLook || this.armlessBody ? 44 : 35;
+  }
+
+  /** 武器收起來（好運姐蹲低潛行、被打後仰時手臂畫在影格裡，WeaponRig 不畫） */
+  get holstered(): boolean {
+    return this.luckyLook && (this.crouch || this.hitT > 0);
+  }
+
+  /** 姿勢全由影格表現（不疊程式顛簸、傾斜、呼吸） */
+  private get framed(): boolean {
+    return this.aiAnim || this.luckyLook;
   }
 
   setMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
@@ -194,14 +211,16 @@ export class Player {
     this.aiAnim = hero === 'student' && scene.anims.exists('akai_ai_walk');
     this.gripHero = hero === 'student' ? 'akai' : null;
     this.newLook = this.aiAnim && scene.anims.exists('akai_ready_idle') && scene.anims.exists('akai_hit');
-    const heroBody = this.aiAnim ? 'akai_ai_idle' : heroBodyTexture(scene, hero);
-    this.armlessBody = !this.aiAnim && heroBody !== null && isArmless(heroBody);
-    this.build = heroBody && !this.aiAnim ? heroBuild(hero) : { w: 1, h: 1 };
+    this.luckyLook = hero === 'lucky' && hasLuckyArt(scene);
+    const heroBody = this.aiAnim ? 'akai_ai_idle' : this.luckyLook ? 'lucky_idle' : heroBodyTexture(scene, hero);
+    this.armlessBody = !this.framed && heroBody !== null && isArmless(heroBody);
+    this.build = heroBody && !this.framed ? heroBuild(hero) : { w: 1, h: 1 };
     const body = heroBody !== null || scene.textures.exists('player_body');
     this.sprite = scene.add.sprite(x, this.footY, heroBody ?? (body ? 'player_body' : 'player'), 0);
     // 影格腳底在 64 格中的第 63 列（AI 影格在第 61 列）
-    this.sprite.setOrigin(0.5, this.aiAnim ? 63 / 64 : body || scene.anims.exists('player_shoot') ? 63 / 64 : 1);
+    this.sprite.setOrigin(0.5, this.framed ? 63 / 64 : body || scene.anims.exists('player_shoot') ? 63 / 64 : 1);
     if (this.aiAnim) this.sprite.play('akai_ai_idle');
+    else if (this.luckyLook) this.sprite.play('lucky_idle');
     this.sync();
   }
 
@@ -230,7 +249,7 @@ export class Player {
   /** 走路上下顛簸（像素），WeaponRig 跟著身體動 */
   get bob(): number {
     // AI 影格：依當格頭頂高度（idle 頭頂在第 6 列）讓手臂跟著身體起伏
-    if (this.aiAnim) return 0;
+    if (this.framed) return 0;
     return this.walkPhase > 0 ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
   }
 
@@ -386,6 +405,9 @@ export class Player {
         this.gripReady = null;
         this.grip = null;
         this.sprite.setOrigin(0.5, 63 / 64).setAngle(0).play('akai_death');
+      } else if (this.luckyLook) {
+        this.hitT = 0;
+        this.sprite.setOrigin(0.5, 63 / 64).setAngle(0).play('lucky_death');
       } else this.scene.tweens.add({ targets: this.sprite, angle: -90 * this.facing, alpha: 0.4, duration: 400 });
       GameEvents.of(this.scene).emit('player:death', { x: this.footX, y: this.footY });
     }
@@ -408,6 +430,8 @@ export class Player {
       const t = Player.HIT_TIME - this.hitT;
       s.anims.stop();
       s.setTexture('akai_hit', t < 0.07 ? 0 : t < 0.22 ? 1 : 2);
+    } else if (this.luckyLook) {
+      this.syncLucky(s);
     } else if (this.gripUse) {
       s.anims.stop();
       s.setTexture(this.gripUse.key, this.gripUse.frame);
@@ -429,15 +453,15 @@ export class Player {
     else if (this.aiAnim) s.setOrigin(0.5, s.height > 64 ? (s.height - 2) / s.height : 63 / 64);
     if (!this.gripReady) s.anims.timeScale = 1;
     // AI 影格本身有上下起伏，不再疊加程式顛簸
-    const bob = this.walkPhase > 0 && !this.aiAnim ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
+    const bob = this.walkPhase > 0 && !this.framed ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
     s.x = this.footX - this.recoil * this.facing;
     s.y = this.footY - bob;
     s.setFlipX(this.facing < 0);
     s.setDepth(depthForY(this.footY));
     // 有 AI 動作影格時，姿勢全由影格表現，不再轉動整張貼圖（揮棒時整張圖歪掉很廉價）
-    s.angle = this.aiAnim ? 0 : this.lean + this.swingLean * this.facing;
+    s.angle = this.framed ? 0 : this.lean + this.swingLean * this.facing;
     // 待機呼吸（走路時停掉）＋ 受擊／轉身擠壓
-    const breathe = this.walkPhase > 0 ? 0 : Math.sin(this.breath * (Math.PI / 0.9)) * 0.015 + 0.015;
+    const breathe = this.walkPhase > 0 || this.luckyLook ? 0 : Math.sin(this.breath * (Math.PI / 0.9)) * 0.015 + 0.015;
     s.setScale(this.build.w * (1 + 0.16 * this.squashAmt), this.build.h * (1 + breathe - 0.12 * this.squashAmt));
     this.grip = null;
     let gd: { data: GripSheet; frame: number } | null = this.gripUse;
@@ -460,5 +484,23 @@ export class Player {
     }
     // 無敵時間內閃爍（每 60ms 換一次）
     s.setAlpha(this.hurtCooldown > 0 && Math.floor(this.hurtCooldown * 1000 / 60) % 2 === 0 ? 0.35 : 1);
+  }
+
+  /** 好運姐：受擊（後仰→恢復→站好）、蹲走／蹲著不動、走路、待機 */
+  private syncLucky(s: Phaser.GameObjects.Sprite): void {
+    if (this.hitT > 0) {
+      const t = Player.HIT_TIME - this.hitT;
+      s.anims.stop();
+      s.setTexture('lucky_hit', t < 0.1 ? 0 : t < 0.22 ? 1 : 2);
+      return;
+    }
+    if (this.crouch && this.walkPhase === 0) {
+      // 蹲著不動：停在蹲走第 2 格（兩腳著地、身體最低）
+      s.anims.stop();
+      s.setTexture('lucky_crouch_walk', 1);
+      return;
+    }
+    const want = this.crouch ? 'lucky_crouch_walk' : this.walkPhase > 0 ? 'lucky_walk' : 'lucky_idle';
+    if (s.anims.currentAnim?.key !== want || !s.anims.isPlaying) s.play(want);
   }
 }

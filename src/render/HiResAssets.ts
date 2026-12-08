@@ -57,6 +57,12 @@ const SHEETS: [string, number, number, boolean][] = [
   ['akai_run', 64, 64, false],
   ['akai_hit', 64, 64, false],
   ['akai_death', 64, 64, false],
+  // 好運姐 128 動作（src/art/LuckyArt.ts）
+  ['lucky_idle', 64, 64, false],
+  ['lucky_walk', 64, 64, false],
+  ['lucky_crouch_walk', 64, 64, false],
+  ['lucky_hit', 64, 64, false],
+  ['lucky_death', 64, 64, false],
   // 拿槍用的無手臂身體
   ['akai_ai_idle', 64, 64, false],
   ['akai_ai_walk', 64, 64, false],
