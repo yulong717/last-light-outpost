@@ -31,7 +31,7 @@ import { SINGLE_DEPTH_SHIFT } from './shared';
 /** 場景：依區域與事件擺出對應的環境（停車場有車、倉庫有貨架、公車頂有倖存者…） */
 export function drawBackdrop(self: ExploreFieldScene): void {
   const keep: [number, number][] = [[0, 110]];
-  if (self.spec.goal === 'reach') keep.push([self.exitX - 50, self.worldW]);
+  if (self.spec.goal === 'reach' && !self.room) keep.push([self.exitX - 50, self.worldW]);
   const before = self.children.list.length;
   self.scenery = fieldScenery(self, self.exp.zone.id, self.eventId, self.worldW, keep, self.spec.walk ? WALK.extras : 4, self.room ? 0 : 1);
   if (self.single) {
@@ -40,8 +40,9 @@ export function drawBackdrop(self: ExploreFieldScene): void {
     drawForeground(self);
   }
   if (self.spec.walk) drawWalkSign(self);
-  // 出口（潛入目標）：一扇亮著綠光的門
-  else if (self.spec.goal === 'reach') {
+  // 出口（潛入目標）：一扇亮著綠光的門。室內關卡（self.room）的出入口由房間自己畫（room.ts drawPassage），
+  // 這裡再畫就會在房間最右邊多一扇走不出去的假出口
+  else if (self.spec.goal === 'reach' && !self.room) {
     const y = self.groundY + 1;
     // 頂樓的樓梯間小屋本身就有門
     if (self.stage?.id !== 'roof') self.add.image(self.exitX, y, propKey('door'), 1).setOrigin(0.5, 1).setDepth(5);
