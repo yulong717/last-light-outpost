@@ -33,7 +33,7 @@ export function drawBackdrop(self: ExploreFieldScene): void {
   const keep: [number, number][] = [[0, 110]];
   if (self.spec.goal === 'reach') keep.push([self.exitX - 50, self.worldW]);
   const before = self.children.list.length;
-  self.scenery = fieldScenery(self, self.exp.zone.id, self.eventId, self.worldW, keep, self.spec.walk ? WALK.extras : 4);
+  self.scenery = fieldScenery(self, self.exp.zone.id, self.eventId, self.worldW, keep, self.spec.walk ? WALK.extras : 4, self.room ? 0 : 1);
   if (self.single) {
     compressDepth(self, before);
     clearLane(self);
