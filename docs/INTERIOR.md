@@ -14,7 +14,7 @@
 | `src/data/scenery.ts` 的 `lt_*` | 各房間沒有背景圖時借用的室內牆（有圖時 `room.ts drawRoomBg` 蓋過去，不撒隨機擺設） |
 | `public/assets/sprites/…/lt_<房>_<lit|dark>`、`prop_lt_*` | 房間背景（開燈／沒電，跟著燈切換）與互動物件，`tools/art/ai/build_interior02.py` 產生 |
 
-標題畫面按 **L**（或點左下「好運姐篇：彩券行（試玩）」）直接進第一棟。
+標題畫面點「開始」後選「好運姐篇」，直接從第一棟彩券行開始（`src/scenes/menu/campaignPick.ts`）。逃出後接「好運姐篇　未完待續」結尾再回標題，之後的章節做好再改接下一棟。
 
 ## 房間裡能做的事（按 F）
 

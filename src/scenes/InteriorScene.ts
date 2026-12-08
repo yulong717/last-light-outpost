@@ -95,7 +95,7 @@ export class InteriorScene extends Phaser.Scene {
     this.showMap();
   }
 
-  /** 逃出建築：先把搜到的東西收進倉庫，回選單（之後接好運姐篇的下一章） */
+  /** 逃出建築：先把搜到的東西收進倉庫，接「未完待續」結尾，回標題（之後接好運姐篇的下一章） */
   private escaped(): void {
     const run = this.run;
     const exp = Expedition.current;
@@ -104,17 +104,38 @@ export class InteriorScene extends Phaser.Scene {
     Expedition.current = null;
     InteriorRun.current = null;
     AudioManager.play('stinger_win');
-    const t1 = pixelText(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 - 20, run.b.doneText, 20, '#9ad17a').setOrigin(0.5).setStroke('#000000', 4);
-    const t2 = pixelText(this, GAME_WIDTH / 2, GAME_HEIGHT / 2 + 14, `打倒霧屍 ${run.kills} 隻・拿到 ${run.items.size} 樣關鍵道具`, 9, '#d8d8d8').setOrigin(0.5);
-    const t3 = pixelText(this, GAME_WIDTH / 2, GAME_HEIGHT - 30, '點一下回到標題', 8, '#6a7078').setOrigin(0.5);
+    const cx = GAME_WIDTH / 2;
+    const cy = GAME_HEIGHT / 2;
+    const objs: Phaser.GameObjects.GameObject[] = [
+      pixelText(this, cx, cy - 60, run.b.doneText, 20, '#9ad17a').setOrigin(0.5).setStroke('#000000', 4),
+      pixelText(this, cx, cy - 30, `打倒霧屍 ${run.kills} 隻・拿到 ${run.items.size} 樣關鍵道具`, 9, '#d8d8d8').setOrigin(0.5),
+    ];
+    // 未完待續：好運姐篇目前只做到第一章（docs/CAMPAIGNS.md §2.6）
+    const tail = [
+      this.add.rectangle(cx, cy + 4, 220, 1, 0xd05a8a, 0.6),
+      pixelText(this, cx, cy + 26, '好運姐篇　未完待續', 16, '#f5d76e').setOrigin(0.5).setStroke('#000000', 4),
+      pixelText(this, cx, cy + 52, '下一章：地下賭場', 9, '#d05a8a').setOrigin(0.5),
+      pixelText(this, cx, cy + 74, '她背著那張刮刮樂鑽進後巷，夜市的霧還沒散。', 8, '#9aa3ad').setOrigin(0.5),
+    ];
+    tail.forEach((t) => t.setAlpha(0));
+    this.tweens.add({ targets: tail, alpha: 1, delay: 1200, duration: 900 });
+    objs.push(...tail);
+    const hint = pixelText(this, cx, GAME_HEIGHT - 30, '點一下回到標題', 8, '#6a7078').setOrigin(0.5).setAlpha(0);
+    this.tweens.add({ targets: hint, alpha: 1, delay: 2200, duration: 400 });
+    objs.push(hint);
     let gone = false;
     const leave = () => {
       if (gone) return;
       gone = true;
-      [t1, t2, t3].forEach((t) => t.destroy());
-      this.scene.start('Menu');
+      this.cameras.main.fadeOut(400, 0, 0, 0);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        objs.forEach((t) => t.destroy());
+        this.scene.start('Menu');
+      });
     };
-    this.time.delayedCall(600, () => this.input.once('pointerdown', leave));
-    this.input.keyboard?.once('keydown-SPACE', leave);
+    this.time.delayedCall(2200, () => {
+      this.input.once('pointerdown', leave);
+      this.input.keyboard?.once('keydown-SPACE', leave);
+    });
   }
 }

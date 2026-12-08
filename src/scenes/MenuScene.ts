@@ -9,6 +9,7 @@ import { ensureMenuBackdrop } from '../art/IllustrationArt';
 import { ensureHeroTexture, heroBuild } from '../art/HeroArt';
 import { HERO_ORDER } from '../data/heroes';
 import { ILLUS_ASSETS } from '../art/illusAssets';
+import { openCampaignPick } from './menu/campaignPick';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -48,43 +49,53 @@ export class MenuScene extends Phaser.Scene {
       : '滑鼠瞄準、左鍵射擊　R 換彈　1／2 或 Q 換槍　F 夥伴固守／跟隨　M 靜音';
     pixelText(this, cx, 154, hint, 8, '#c8c8c8').setOrigin(0.5);
 
-    const start = pixelText(this, cx + 20, GAME_HEIGHT - 15, touch ? '點擊開始：白天布置據點，晚上守住它' : '點擊或按空白鍵開始：白天布置據點，晚上守住它', 10, '#ffffff').setOrigin(0.5);
+    const start = pixelText(this, cx, GAME_HEIGHT - 15, touch ? '點擊開始' : '點擊或按空白鍵開始', 10, '#ffffff').setOrigin(0.5);
     this.tweens.add({ targets: start, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
 
     AudioManager.setMood('menu');
     this.buildVolumeControls();
 
+    // 點開始先選篇章（阿凱篇／好運姐篇），面板關掉可以再開
     let started = false;
+    let picking = false;
     const go = () => {
-      if (started) return;
-      started = true;
+      if (started || picking) return;
+      picking = true;
       AudioManager.ui('confirm');
-      start.destroy();
-      this.newGame();
+      start.setVisible(false);
+      openCampaignPick(
+        this,
+        (id) => {
+          started = true;
+          if (id === 'lucky') this.newLuckyGame();
+          else this.newGame();
+        },
+        () => {
+          picking = false;
+          start.setVisible(true);
+        },
+      );
     };
     // 點到音量按鈕時不要開始遊戲
     this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length === 0) go();
     });
-    this.input.keyboard?.once('keydown-SPACE', go);
+    this.input.keyboard?.on('keydown-SPACE', go);
+    this.input.keyboard?.on('keydown-ENTER', go);
     // 霧屍圖鑑：看各職業的外觀、能力，點擊測試護甲
     pixelText(this, 16, GAME_HEIGHT - 16, 'B　霧屍圖鑑', 8, '#9aa3ad').setOrigin(0, 1);
-    this.input.keyboard?.once('keydown-B', () => {
-      if (started) return;
+    this.input.keyboard?.on('keydown-B', () => {
+      if (started || picking) return;
       started = true;
       this.scene.start('Bestiary');
     });
-    // 好運姐篇（第二大關）的室內關卡雛形：彩券行（src/data/interiors.ts）
-    const lucky = pixelText(this, 16, GAME_HEIGHT - 30, 'L　好運姐篇：彩券行（試玩）', 8, '#d05a8a').setOrigin(0, 1);
-    const playLucky = () => {
-      if (started) return;
-      started = true;
-      GameState.reset('lucky');
-      this.cameras.main.fadeOut(300, 0, 0, 0);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Interior', { building: 'lottery' }));
-    };
-    lucky.setInteractive({ useHandCursor: true }).on('pointerdown', playLucky);
-    this.input.keyboard?.once('keydown-L', playLucky);
+  }
+
+  /** 好運姐篇：單人、不走路線圖，直接從第一章彩券行開始（src/data/interiors.ts，docs/CAMPAIGNS.md §2） */
+  private newLuckyGame(): void {
+    GameState.reset('lucky');
+    this.cameras.main.fadeOut(400, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Interior', { building: 'lottery' }));
   }
 
   /**
