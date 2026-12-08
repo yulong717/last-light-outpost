@@ -17,9 +17,26 @@
 - 矩陣 A 提示詞：16:9、4 欄 × 3 列（Meta 只畫了 2 列）。列＝髮型（長大波浪／高髮髻／短捲鮑伯），欄＝穿搭（短版豹紋夾克＋黑褲白鞋／豹紋毛大衣＋黑短洋裝＋短靴／黑皮衣＋豹紋襯衫＋牛仔褲／豹紋運動外套＋內搭褲＋紅拖鞋＋腰包）。
 - 矩陣 B：同一對話，要求「grittier and more muted, cool blue-grey shadows, worn and dusty」；第 1 列短捲鮑伯 × 4 套，第 2 列 4 種混搭。B 的明暗較像阿凱，但臉偏年輕、偏憂鬱。
 
-## 動作（下一批）
+## 動作（第 2 步：Meta 逐格，2026-12-08 使用者選）
 
-需要：待機、走、蹲走、躲進／出櫃子、刀背刺、開槍、受傷、倒下（[`CAMPAIGNS.md`](../CAMPAIGNS.md) §2.8）。
+| 動作 | 檔案（`art/lucky/`） | 格數 | 來源 |
+| --- | --- | --- | --- |
+| 待機 | `lucky_idle.png` | 4 | 受擊圖第 1 格站姿＋程式呼吸（上半身抬 0/1/2/1 px） |
+| 走路 | `lucky_walk.png` | 4 | Meta 4 個關鍵格（接觸／經過 × 左右腳） |
+| 蹲走 | `lucky_crouch_walk.png` | 4 | Meta 4 格 |
+| 受擊 | `lucky_hit.png` | 3 | Meta：被打後仰→恢復→站好 |
+| 倒下 | `lucky_death.png` | 4 | Meta：踉蹌→後倒（第 2 格 Meta 畫反方向，鏡像修正）→坐地→躺平 |
 
-- 試過 Meta 直接出 8 格走路表（同一對話「Use exactly the woman from the FIRST image, row 1 column 1 … one single row of 8 frames of a walk cycle」）：一次給 2 排 16 格，但**每格步幅幾乎一樣、鞋子在白球鞋和短靴之間亂跳、褲色不一**，不能當動畫用（預覽 `game/lucky-128/meta_walk_try1_preview.png`）。
-- 建議照阿凱的做法：MiniMax H3（ComfyUI）以 `lucky_ref_128.png` 當參考，姿勢類用靜態圖、連續動作用影片取格（[`AI_ART_PIPELINE.md`](../AI_ART_PIPELINE.md)、`build_akai_new.py`），要在使用者電腦上跑。
+全部 128×128、腳底第 126 列、未接進遊戲（遊戲裡的好運姐仍是 `HeroArt.ts` 程式上色暫代圖）。總覽：專案檔案 `game/lucky-128/lucky_actions_contact.png`、`lucky_walk_preview.gif`。
+
+做法：
+1. 新對話先附 A1 原圖（在頁面疊一層只露出 A1 的全螢幕圖、截圖後用上傳），之後同一對話都說「Same woman, same outfit with white sneakers」。
+2. **每一格分別寫腿、手的位置**（例：「Frame 2 (passing): right foot flat directly under her body, left knee bent and lifted…」），並強調「WHITE SNEAKERS in every frame」；這樣姿勢分得開、鞋子不會亂跳。一次 8 格只寫「walk cycle」就會每格都一樣。
+3. 後處理 `tools/art/ai/lucky/frames.py <資料夾> <名稱> [高度]`：4 塊截圖拼回原圖→去洋紅→每個連通塊一格→同一張圖共用縮放（最高那格＝116，蹲走＝84）→降彩度、暗部偏藍灰→共用 40 色→1 px 外框；水平對齊用頭與上身（上 45%）重心。`compose.py` 排成動作表（倒地格改用外框中心、鏡像修正）。
+
+Meta 每張圖的人物大小不一樣，不能沿用上一張的縮放比例，要用每張裡的站姿格當基準。
+
+## 還沒做
+
+- 躲進／出櫃子、刀背刺、開槍（[`CAMPAIGNS.md`](../CAMPAIGNS.md) §2.8）。開槍要先決定手臂是畫進貼圖還是像阿凱一樣用 WeaponRig 另畫。
+- 接進遊戲：BootScene 預載、`Player` 依 hero 換動畫、`HeroArt` 選角立繪。
