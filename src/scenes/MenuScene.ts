@@ -74,6 +74,17 @@ export class MenuScene extends Phaser.Scene {
       started = true;
       this.scene.start('Bestiary');
     });
+    // 好運姐篇（第二大關）的室內關卡雛形：彩券行（src/data/interiors.ts）
+    const lucky = pixelText(this, 16, GAME_HEIGHT - 30, 'L　好運姐篇：彩券行（試玩）', 8, '#d05a8a').setOrigin(0, 1);
+    const playLucky = () => {
+      if (started) return;
+      started = true;
+      GameState.reset('lucky');
+      this.cameras.main.fadeOut(300, 0, 0, 0);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Interior', { building: 'lottery' }));
+    };
+    lucky.setInteractive({ useHandCursor: true }).on('pointerdown', playLucky);
+    this.input.keyboard?.once('keydown-L', playLucky);
   }
 
   /**

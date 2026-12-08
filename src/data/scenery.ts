@@ -441,6 +441,53 @@ export const EVENT_SETS: Record<string, SetDressing> = {
     noExtras: true,
   },
 
+  // ── 好運姐篇：彩券行＋樓上住家（src/data/interiors.ts；出入口、躲藏點由 interiors 畫，這裡只放裝飾） ──
+  lt_shop: {
+    setting: 'int',
+    interior: 'store',
+    mood: 'dim',
+    pieces: [
+      { prop: 'shelf_low', x: 0.48, lane: 'back', kind: null },
+      { prop: 'plant', x: 0.15, lane: 'wall', kind: null },
+      { prop: 'tv', x: 0.68, lane: 'wall', kind: null },
+    ],
+    noExtras: true,
+  },
+  lt_back: {
+    setting: 'int',
+    interior: 'warehouse',
+    mood: 'dim',
+    pieces: [
+      { prop: 'boxes', x: 0.5, lane: 'back', kind: null },
+      { prop: 'pallet', x: 0.76, lane: 'back', kind: null },
+    ],
+    noExtras: true,
+  },
+  lt_living: {
+    setting: 'int',
+    interior: 'house',
+    mood: 'dark',
+    pieces: [
+      { prop: 'tv', x: 0.62, lane: 'wall', kind: null },
+      { prop: 'shrine', x: 0.86, lane: 'wall', kind: null },
+    ],
+    noExtras: true,
+  },
+  lt_bath: {
+    setting: 'int',
+    interior: 'ward',
+    mood: 'dark',
+    pieces: [],
+    noExtras: true,
+  },
+  lt_bedroom: {
+    setting: 'int',
+    interior: 'house',
+    mood: 'dark',
+    pieces: [{ prop: 'bed', x: 0.55, lane: 'back', kind: null }],
+    noExtras: true,
+  },
+
   // ── 會進戰鬥／潛入的事件 ──
   sleepers: {
     setting: 'int',

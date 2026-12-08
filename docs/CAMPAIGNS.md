@@ -97,7 +97,7 @@
 
 - `src/data/story.ts` 的 `OPENINGS.lucky`、`PROLOGUES.lucky` 改寫成這一篇的序章與第一章。
 - 夜市探索區（`explore.ts` 的 `nightmarket`）的搜刮點（地下賭場、神明廳、鞭炮攤、彩券行）拿來當章節地點，阿凱篇照常可以來搜。
-- 新增：`data/interiors.ts`（每棟建築的房間、門、躲藏點、可互動物件、謎題、巧合點）、`scenes/InteriorScene`（房間地圖與切換，細節放 `scenes/interior/`）。
+- **已做骨架（見 [INTERIOR.md](INTERIOR.md)）**：`data/interiors.ts`（每棟建築的房間、門、躲藏點、可互動物件、謎題、巧合點）、`scenes/InteriorScene`（房間地圖與切換，細節放 `scenes/interior/`）。
 - 選單：新增「第二大關」入口（跟阿凱篇同時發生，解鎖條件之後再定，例如一開始就能選或打完阿凱序章後開放）。
 
 ### 2.8 美術需求（另開美術執行緒，先出探索矩陣）

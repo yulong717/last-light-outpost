@@ -546,6 +546,17 @@ export class PropSystem {
     }
   }
 
+  /** 室內房間的燈（好運姐篇：沒電或關燈＝全部熄、開燈＝沒打破的都亮） */
+  setLights(on: boolean): void {
+    this.powerOff = !on;
+    for (const l of this.props) {
+      if (l.kind !== 'light' || l.broken) continue;
+      l.img.setFrame(on ? 0 : 1);
+      for (const g of l.glow ?? []) (g as Phaser.GameObjects.Image).setVisible(on);
+    }
+    this.refreshDark();
+  }
+
   private cutPower(o: PropObj): void {
     this.powerOff = true;
     o.img.setFrame(1);

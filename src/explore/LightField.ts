@@ -18,6 +18,8 @@ export interface LightFieldOpts {
   player: Player;
   /** 手電筒剩餘電池（秒），由探索這一趟保存 */
   battery: { get: () => number; set: (v: number) => void };
+  /** 室內房間自己決定自然光（好運姐篇：開燈／沒電）；沒填就照入口亮、越深越暗 */
+  ambient?: (x: number) => number;
 }
 
 /**
@@ -63,6 +65,7 @@ export class LightField {
   private ambient(x: number): number {
     const o = this.o;
     if (!o.indoor) return o.sun;
+    if (o.ambient) return o.ambient(x);
     const t = Phaser.Math.Clamp(x / o.worldW, 0, 1);
     return Phaser.Math.Linear(LIGHT.indoorEntrance, LIGHT.indoorDeep, t);
   }
@@ -146,15 +149,23 @@ export class LightField {
     for (const z of zombies) if (!z.dead && Math.abs(z.footX - p.x) < half) this.flinch(z);
   }
 
-  /** 室內越深越暗：一層世界座標的漸層（窗前留亮） */
+  /** 自然光變了（開關燈、恢復電力）：重畫壓暗層 */
+  refresh(): void {
+    this.redrawShade();
+  }
+
+  /** 室內越深越暗：一層世界座標的漸層（窗前留亮）；房間自訂自然光時照亮度壓暗 */
   private redrawShade(): void {
     const g = this.shade;
     if (!g) return;
     g.clear();
     const W = this.o.worldW;
+    const amb = this.o.ambient;
     for (let x = 0; x < W; x += 8) {
       const t = Phaser.Math.Clamp(x / W, 0, 1);
-      let a = LIGHT.deepShade * Math.pow(t, 1.2);
+      let a = amb
+        ? LIGHT.deepShade * 1.4 * Phaser.Math.Clamp((LIGHT.roomLit - amb(x)) / (LIGHT.roomLit - LIGHT.indoorDeep), 0, 1.2)
+        : LIGHT.deepShade * Math.pow(t, 1.2);
       for (const w of this.windows) if (Math.abs(x + 4 - w.x) < w.half + 10) a *= 0.25;
       if (a > 0.01) g.fillStyle(0x05070c, a).fillRect(x, 0, 8, GAME_HEIGHT);
     }
