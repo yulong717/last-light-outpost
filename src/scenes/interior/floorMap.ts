@@ -18,10 +18,14 @@ export function drawFloorMap(scene: Phaser.Scene, run: InteriorRun, note?: strin
   const cols = Math.max(...b.rooms.map((r) => r.col)) + 1;
   const w = cols * CELL_W + (cols - 1) * GAP_X;
   const x0 = (GAME_WIDTH - w) / 2 + 20;
-  const y0 = 92;
+  // 三層以上（地下賭場 1F／B1／B2）把格子壓扁一點，底下的目標與道具欄才放得下
+  const tall = floors.length >= 3;
+  const cellH = tall ? 38 : CELL_H;
+  const gapY = tall ? 18 : GAP_Y;
+  const y0 = tall ? 74 : 92;
   const pos = (r: InteriorRoom) => ({
     x: x0 + r.col * (CELL_W + GAP_X),
-    y: y0 + floors.indexOf(r.floor) * (CELL_H + GAP_Y),
+    y: y0 + floors.indexOf(r.floor) * (cellH + gapY),
   });
   // 看得到的房間：去過的＋和去過的房間相連的
   const known = new Set(run.seen);
@@ -29,7 +33,7 @@ export function drawFloorMap(scene: Phaser.Scene, run: InteriorRun, note?: strin
 
   objs.push(pixelText(scene, GAME_WIDTH / 2, 30, b.name, 18, '#f5d76e').setOrigin(0.5).setStroke('#000000', 4));
   floors.forEach((f, i) => {
-    objs.push(pixelText(scene, x0 - 24, y0 + i * (CELL_H + GAP_Y) + CELL_H / 2, f < 0 ? `B${-f}` : `${f}F`, 9, '#6a7078').setOrigin(0.5));
+    objs.push(pixelText(scene, x0 - 24, y0 + i * (cellH + gapY) + cellH / 2, f < 0 ? `B${-f}` : `${f}F`, 9, '#6a7078').setOrigin(0.5));
   });
 
   const g = scene.add.graphics();
@@ -46,9 +50,9 @@ export function drawFloorMap(scene: Phaser.Scene, run: InteriorRun, note?: strin
       const a = pos(r);
       const t = pos(getRoom(b, p.to.room));
       const ax = a.x + CELL_W / 2;
-      const ay = a.y + CELL_H / 2;
+      const ay = a.y + cellH / 2;
       const tx = t.x + CELL_W / 2;
-      const ty = t.y + CELL_H / 2;
+      const ty = t.y + cellH / 2;
       const locked = p.lock && !run.isUsed(p.id, r.id);
       const color = p.kind === 'vent' ? 0x6a7078 : locked ? 0xb04040 : 0x9a8a70;
       g.lineStyle(p.kind === 'stairs' ? 4 : 3, color, 1);
@@ -65,16 +69,16 @@ export function drawFloorMap(scene: Phaser.Scene, run: InteriorRun, note?: strin
     const here = r.id === run.room;
     const seen = run.seen.has(r.id);
     if (!known.has(r.id)) {
-      g.lineStyle(1, 0x2a2e34, 1).strokeRect(x, y, CELL_W, CELL_H);
+      g.lineStyle(1, 0x2a2e34, 1).strokeRect(x, y, CELL_W, cellH);
       continue;
     }
-    g.fillStyle(here ? 0x3a3020 : seen ? 0x1e2024 : 0x121418, 1).fillRect(x, y, CELL_W, CELL_H);
-    g.lineStyle(2, here ? 0xf5d76e : seen ? 0x6a6058 : 0x3a3e44, 1).strokeRect(x, y, CELL_W, CELL_H);
-    objs.push(pixelText(scene, x + CELL_W / 2, y + CELL_H / 2 - (seen ? 5 : 0), seen ? r.name : '？', 8, here ? '#f5d76e' : seen ? '#c8c0b0' : '#4a4e54').setOrigin(0.5));
+    g.fillStyle(here ? 0x3a3020 : seen ? 0x1e2024 : 0x121418, 1).fillRect(x, y, CELL_W, cellH);
+    g.lineStyle(2, here ? 0xf5d76e : seen ? 0x6a6058 : 0x3a3e44, 1).strokeRect(x, y, CELL_W, cellH);
+    objs.push(pixelText(scene, x + CELL_W / 2, y + cellH / 2 - (seen ? 5 : 0), seen ? r.name : '？', 8, here ? '#f5d76e' : seen ? '#c8c0b0' : '#4a4e54').setOrigin(0.5));
     if (seen) {
       const left = r.sleepers.length - run.mem(r.id).dead.length;
       const tag = left > 0 ? `霧屍 ${left}` : '安全';
-      objs.push(pixelText(scene, x + CELL_W / 2, y + CELL_H / 2 + 9, tag, 7, left > 0 ? '#ff8a80' : '#9ad17a').setOrigin(0.5));
+      objs.push(pixelText(scene, x + CELL_W / 2, y + cellH / 2 + 9, tag, 7, left > 0 ? '#ff8a80' : '#9ad17a').setOrigin(0.5));
     }
     if (r.checkpoint && seen) objs.push(pixelText(scene, x + CELL_W - 4, y + 3, '存', 7, '#90caf9').setOrigin(1, 0));
     if (here) {
@@ -83,7 +87,7 @@ export function drawFloorMap(scene: Phaser.Scene, run: InteriorRun, note?: strin
       objs.push(dot);
     }
   }
-  const bottom = y0 + floors.length * (CELL_H + GAP_Y) + 6;
+  const bottom = y0 + floors.length * (cellH + gapY) + 6;
   const goal = run.hasGoal ? b.escapeText : b.goalText;
   objs.push(pixelText(scene, GAME_WIDTH / 2, bottom, `目標：${goal}`, 9, '#ffd24a').setOrigin(0.5));
   const items = [...run.items].map((id) => INTERIOR_ITEMS[id]?.name ?? id);
