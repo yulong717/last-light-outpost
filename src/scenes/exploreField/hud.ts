@@ -259,6 +259,7 @@ export function updateRig(self: ExploreFieldScene, dt: number, aimX: number, aim
   if (p.facing > 0) a = Phaser.Math.Clamp(a, -lim, lim);
   else a = Math.PI + Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(a - Math.PI), -lim, lim);
   self.rig.setVisible(p.alive && !self.weapons?.unarmed && !p.holstered);
+  p.syncGun(self.rig, !self.weapons?.unarmed);
   self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, depth: p.sprite.depth, shoulder: p.shoulderLift });
 }
 

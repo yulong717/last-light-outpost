@@ -164,6 +164,7 @@ export function updateSleepers(self: ExploreFieldScene, dt: number): void {
 export function takedown(self: ExploreFieldScene, s: Sleeper): void {
   const z = s.z;
   self.player.facing = z.footX > self.player.footX ? 1 : -1;
+  self.player.playStab();
   AudioManager.play('melee_slash', { volume: 0.6 });
   // 安靜的一刀：不會吵醒其他霧屍
   if (z.takeDamage(99999, 0, { dirX: self.player.facing, type: 'slash' })) self.kills++;

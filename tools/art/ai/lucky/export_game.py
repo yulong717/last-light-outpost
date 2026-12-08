@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[4]
 SRC = REPO / "art/lucky"
 HI = REPO / "public/assets/sprites/hires"
 LO = REPO / "public/assets/sprites/lucky"
-NAMES = ["idle", "walk", "crouch_walk", "hit", "death"]
+NAMES = ["idle", "walk", "crouch_walk", "hit", "death", "hide", "stab", "gun", "gun_walk"]
 
 LO.mkdir(parents=True, exist_ok=True)
 for n in NAMES:

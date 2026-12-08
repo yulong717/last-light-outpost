@@ -6,8 +6,18 @@ import { GameEvents } from '../systems/GameEvents';
 import { GameState } from '../state/GameState';
 import { heroBodyTexture, heroBuild } from '../art/HeroArt';
 import { isArmless } from '../art/WeaponArt';
-import { LUCKY_RIG_COLORS, hasLuckyArt } from '../art/LuckyArt';
-import type { RigColors } from './WeaponRig';
+import {
+  LUCKY_RIG_COLORS,
+  hasLuckyArt,
+  luckyActDone,
+  luckyActFrame,
+  luckyHideAct,
+  luckyMeleeFrame,
+  luckyMuzzle,
+  luckyStabAct,
+  type LuckyAct,
+} from '../art/LuckyArt';
+import type { RigColors, WeaponRig } from './WeaponRig';
 import { GRIP_OF, gripKey, gripSheet, type GripAnchor, type GripSheet } from '../art/MeleeGrip';
 
 export interface PlayerBounds {
@@ -95,6 +105,18 @@ export class Player {
   private gripReady: 'akai_ready_idle' | 'akai_ready_walk' | null = null;
   /** 受擊影格剩下的秒數 */
   private hitT = 0;
+  /** 躲在櫃子裡（房間的躲藏點）：身體變淡、WeaponRig 不畫 */
+  hidden = false;
+  /** 好運姐：正在播的單次動作（躲進／出櫃子、背刺） */
+  private act: LuckyAct | null = null;
+  /** 好運姐近戰（刀）這一格用背刺表第幾格；-1＝備戰走路；null＝沒在近戰 */
+  private luckyMelee: number | null = null;
+  /** 好運姐持槍：手上有槍（場景每格經 syncGun 設定）、剛開槍、正在換彈 */
+  private gunOut = false;
+  /** 後座那格還要停多久（WeaponRig 的後座退得很快，至少停 0.12 秒才看得到） */
+  private gunKickT = 0;
+  private gunReloading = false;
+  private gunT = 0;
   private static readonly HIT_TIME = 0.3;
 
   /** 新風格阿凱的手臂顏色：捲起的白襯衫袖子＋前臂膚色（取自 akai_walk 的調色盤） */
@@ -111,7 +133,38 @@ export class Player {
 
   /** 武器收起來（好運姐蹲低潛行、被打後仰時手臂畫在影格裡，WeaponRig 不畫） */
   get holstered(): boolean {
-    return this.luckyLook && (this.crouch || this.hitT > 0);
+    return this.hidden || (this.luckyLook && (this.crouch || this.hitT > 0 || !!this.act));
+  }
+
+  /** 好運姐站著拿槍：手臂和左輪畫在影格裡（lucky_gun／lucky_gun_walk） */
+  private get gunFramed(): boolean {
+    return this.luckyLook && this.alive && this.gunOut && !this.crouch && this.hitT <= 0 && !this.act && this.luckyMelee === null && !this.hidden;
+  }
+
+  /**
+   * 場景每格在 rig.update 之前呼叫：把槍的狀態（剛開槍、換彈）交給身體影格，
+   * 好運姐的持槍格自己畫了手和槍，就叫 WeaponRig 不畫，只用影格的槍口位置。
+   */
+  syncGun(rig: WeaponRig, armed: boolean): void {
+    this.gunOut = armed;
+    if (rig.kicking) this.gunKickT = 0.12;
+    this.gunReloading = rig.reloading;
+    rig.framed = this.gunFramed ? luckyMuzzle(this.sprite, this.facing) : null;
+  }
+
+  /** 躲進／走出櫃子（好運姐有動作影格；其他主角只是變淡） */
+  setHidden(on: boolean): void {
+    if (on === this.hidden) return;
+    this.hidden = on;
+    if (this.luckyLook) this.act = luckyHideAct(!on);
+    this.sync();
+  }
+
+  /** 背刺（潛行暗殺）：好運姐播刀背刺一輪 */
+  playStab(): void {
+    if (!this.luckyLook || !this.alive) return;
+    this.act = luckyStabAct();
+    this.sync();
   }
 
   /** 姿勢全由影格表現（不疊程式顛簸、傾斜、呼吸） */
@@ -130,6 +183,9 @@ export class Player {
     // 新風格：有這把武器握法的空手握姿影格，就用它，武器由 WeaponRig 疊在手上
     this.gripUse = null;
     this.gripReady = null;
+    // 好運姐：刀的每個階段都用背刺表的格（手和刀畫在影格裡）
+    this.luckyMelee = this.luckyLook && mp ? luckyMeleeFrame(mp.phase, mp.k) : null;
+    if (this.luckyMelee !== null) return true;
     // 受擊影格：身體自己畫手，WeaponRig 這段時間不畫手和武器
     if (this.hitT > 0 && this.newLook) return true;
     if (mp && mp.phase === 'ready' && this.newLook) {
@@ -256,6 +312,12 @@ export class Player {
   update(dt: number, moveX: number, moveY: number, aimX: number, bounds: PlayerBounds): void {
     this.hurtCooldown = Math.max(0, this.hurtCooldown - dt);
     this.hitT = Math.max(0, this.hitT - dt);
+    this.gunT += dt;
+    this.gunKickT = Math.max(0, this.gunKickT - dt);
+    if (this.act) {
+      this.act.t += dt;
+      if (luckyActDone(this.act)) this.act = null;
+    }
     this.recoil = Math.max(0, this.recoil - dt * 40);
     this.squashAmt = Math.max(0, this.squashAmt - dt * 9);
     if (!this.alive) return;
@@ -483,15 +545,32 @@ export class Player {
       };
     }
     // 無敵時間內閃爍（每 60ms 換一次）
-    s.setAlpha(this.hurtCooldown > 0 && Math.floor(this.hurtCooldown * 1000 / 60) % 2 === 0 ? 0.35 : 1);
+    // 躲在櫃子裡：鑽進去的動作播完才變淡
+    if (this.hidden && !this.act) s.setAlpha(0.22);
+    else s.setAlpha(this.hurtCooldown > 0 && Math.floor(this.hurtCooldown * 1000 / 60) % 2 === 0 ? 0.35 : 1);
   }
 
-  /** 好運姐：受擊（後仰→恢復→站好）、蹲走／蹲著不動、走路、待機 */
+  /** 好運姐：受擊、躲櫃／背刺、刀、蹲走／蹲著不動、持槍（瞄準／後座／換彈／持槍走）、走路、待機 */
   private syncLucky(s: Phaser.GameObjects.Sprite): void {
+    const still = (key: string, frame: number) => {
+      s.anims.stop();
+      s.setTexture(key, frame);
+    };
     if (this.hitT > 0) {
       const t = Player.HIT_TIME - this.hitT;
-      s.anims.stop();
-      s.setTexture('lucky_hit', t < 0.1 ? 0 : t < 0.22 ? 1 : 2);
+      return still('lucky_hit', t < 0.1 ? 0 : t < 0.22 ? 1 : 2);
+    }
+    if (this.act) return still(this.act.key, luckyActFrame(this.act));
+    if (this.hidden) return still('lucky_hide', 3);
+    // 刀：揮的時候用背刺表；備戰站著＝收刀站好那格，備戰走路就照一般走路
+    if (this.luckyMelee !== null && this.luckyMelee >= 0) return still('lucky_stab', this.luckyMelee);
+    if (this.luckyMelee !== null && this.walkPhase === 0) return still('lucky_stab', 3);
+    if (this.gunFramed) {
+      // 換彈：槍口朝上、左手塞子彈兩格輪流；剛開槍：手臂往上彈
+      if (this.gunReloading) return still('lucky_gun', 2 + (Math.floor(this.gunT * 4) % 2));
+      if (this.gunKickT > 0) return still('lucky_gun', 1);
+      if (this.walkPhase === 0) return still('lucky_gun', 0);
+      if (s.anims.currentAnim?.key !== 'lucky_gun_walk' || !s.anims.isPlaying) s.play('lucky_gun_walk');
       return;
     }
     if (this.crouch && this.walkPhase === 0) {

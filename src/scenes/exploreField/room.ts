@@ -352,7 +352,7 @@ function hide(self: ExploreFieldScene, f: Fixture): void {
   rt.hiding = f;
   rt.calm = CALM_SECS;
   p.footX = f.x;
-  p.sprite.setAlpha(0.22);
+  p.setHidden(true);
   self.rig.setVisible(false);
   AudioManager.play('reload_in', { semitones: -2, volume: 0.35 });
   say(self, self.alerted ? '躲起來了……別出聲，等牠們走開' : '躲起來了：霧屍看不到你', '#9ad17a', 1800);
@@ -362,8 +362,7 @@ export function unhide(self: ExploreFieldScene): void {
   const rt = self.roomRt;
   if (!rt?.hiding) return;
   rt.hiding = null;
-  self.player.sprite.setAlpha(1);
-  self.rig.setVisible(true);
+  self.player.setHidden(false);
   AudioManager.play('reload_in', { semitones: -2, volume: 0.35 });
 }
 

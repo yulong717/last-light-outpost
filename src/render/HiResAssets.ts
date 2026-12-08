@@ -63,6 +63,10 @@ const SHEETS: [string, number, number, boolean][] = [
   ['lucky_crouch_walk', 64, 64, false],
   ['lucky_hit', 64, 64, false],
   ['lucky_death', 64, 64, false],
+  ['lucky_hide', 64, 64, false],
+  ['lucky_stab', 64, 64, false],
+  ['lucky_gun', 64, 64, false],
+  ['lucky_gun_walk', 64, 64, false],
   // 拿槍用的無手臂身體
   ['akai_ai_idle', 64, 64, false],
   ['akai_ai_walk', 64, 64, false],
