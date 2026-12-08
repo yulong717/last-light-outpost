@@ -21,8 +21,9 @@ function wallY(self: ExploreFieldScene): number {
 
 /** 機台螢幕：亮著的機台會閃，壞掉的閃得特別亂（給玩家看的預警） */
 export function drawSlot(self: ExploreFieldScene, f: Fixture): Phaser.GameObjects.Rectangle {
-  const y = wallY(self) - 34;
-  const scr = self.add.rectangle(f.x, y, 14, 8, f.trap ? 0xff6ad5 : 0x6ae0ff, 0.85).setDepth(3).setStrokeStyle(1, 0x1a1418);
+  // mount＝背景圖裡機台螢幕離地的高度
+  const y = wallY(self) - (f.mount ?? 34);
+  const scr = self.add.rectangle(f.x, y, 26, 14, f.trap ? 0xff6ad5 : 0x6ae0ff, 0.6).setDepth(3).setBlendMode(Phaser.BlendModes.ADD);
   scr.setData('slot', f);
   self.tweens.add({
     targets: scr,
@@ -78,5 +79,5 @@ function jackpot(self: ExploreFieldScene, f: Fixture): void {
   for (let i = 0; i < 6; i++) {
     self.time.delayedCall(i * 140, () => AudioManager.play('reload_in', { semitones: 18 + (i % 3) * 4, volume: 0.55 }));
   }
-  self.fx.popText(f.x, wallY(self) - 56, '叮叮叮——頭獎！', '#ff6ad5');
+  self.fx.popText(f.x, wallY(self) - (f.mount ?? 34) - 22, '叮叮叮——頭獎！', '#ff6ad5');
 }

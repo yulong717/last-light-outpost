@@ -41,6 +41,8 @@ const INTERIOR_IMAGES = [
   ...['shop', 'back', 'living', 'bath', 'bedroom'].flatMap((r) => [`lt_${r}_lit`, `lt_${r}_dark`]),
   // 好運姐篇序章夜市攤棚（tools/art/ai/build_market.py）
   ...['stall', 'food', 'gate'].flatMap((r) => [`lt_${r}_lit`, `lt_${r}_dark`]),
+  // 好運姐篇第二章地下賭場（tools/art/ai/build_casino.py）
+  ...['kiosk', 'cage', 'slots', 'hall', 'office', 'cctv', 'kitchen'].flatMap((r) => [`lt_${r}_lit`, `lt_${r}_dark`]),
 ];
 const SIGN_STYLES = ['box', 'tin', 'faded', 'cracked', 'wood'];
 /** 新風格近戰武器圖 */
