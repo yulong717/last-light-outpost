@@ -59,6 +59,8 @@ export interface Fixture {
   x: number;
   /** 畫哪個道具（src/art/PropArt.ts 的 PROPS）；沒填就畫小圖示 */
   prop?: string;
+  /** 掛在牆上：離地幾 px（開關、月曆、電箱） */
+  mount?: number;
   /** 靠近時的提示字 */
   label: string;
   /** item：撿到哪個道具；fusebox：要哪個道具 */

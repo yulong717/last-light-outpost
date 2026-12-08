@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, SINGLE_LANE_Y } from '../../config';
 import { AudioManager } from '../../audio/AudioManager';
-import { propKey, PROPS } from '../../art/PropArt';
+import { propKey } from '../../art/PropArt';
 import { LIGHT } from '../../data/light';
 import { INTERIOR_ITEMS, type Fixture, type InteriorRoom, type Passage } from '../../data/interiors';
 import { LightField } from '../../explore/LightField';
@@ -45,6 +45,8 @@ export interface RoomRuntime {
   /** 躲著時被追：再過幾秒霧屍放棄 */
   calm: number;
   keypad?: Phaser.GameObjects.Container;
+  /** 房間背景（好運姐篇室內第 2 批）：開燈／沒電兩張，跟著燈切換 */
+  bg?: { lit: Phaser.GameObjects.Image; dark: Phaser.GameObjects.Image };
 }
 
 const NEAR = 26;
@@ -80,13 +82,39 @@ export function setupRoom(self: ExploreFieldScene): void {
   });
   for (const p of room.passages) rt.passages.push({ p, img: drawPassage(self, p) });
   for (const f of room.fixtures) rt.fixtures.push(drawFixture(self, f));
+  rt.bg = drawRoomBg(self, room);
   self.light = roomLight(self);
-  self.props.setLights(run.lit());
+  applyLights(self);
   // 房名漆在牆上
   pixelText(self, 30, self.groundY - 17, room.name, 10, '#d8d0b8').setOrigin(0, 0.5).setDepth(-50).setAlpha(0.5);
   if (room.enterText && !run.isUsed('_enter')) {
     run.use('_enter');
     Announcer.of(self).show([{ text: room.enterText, size: 8, color: '#e8e0c8' }], { key: 'room', hold: 4500 });
+  }
+}
+
+/** 房間背景圖：牆底對齊 wallY，蓋住借用的室內牆與地板上緣（tools/art/ai/build_interior02.py） */
+function drawRoomBg(self: ExploreFieldScene, room: InteriorRoom): RoomRuntime['bg'] {
+  const lit = `scenery_lt_${room.id}_lit`;
+  const dark = `scenery_lt_${room.id}_dark`;
+  if (!self.textures.exists(lit) || !self.textures.exists(dark)) return undefined;
+  const mk = (k: string) => self.add.image(0, wallY(self) + ROOM_BG_FLOOR, k).setOrigin(0, 1).setDepth(-58);
+  return { lit: mk(lit), dark: mk(dark) };
+}
+
+/** 背景圖牆底以下還畫了幾 px 地板 */
+const ROOM_BG_FLOOR = 14;
+
+/** 燈、電力有變：道具燈、背景亮暗、電箱的樣子 */
+function applyLights(self: ExploreFieldScene): void {
+  const rt = self.roomRt!;
+  const { run } = self.room!;
+  const on = run.lit();
+  self.props.setLights(on);
+  rt.bg?.lit.setVisible(on);
+  rt.bg?.dark.setVisible(!on);
+  for (const { f, img } of rt.fixtures) {
+    if (f.kind === 'fusebox' && img && img.texture.frameTotal > 2) img.setFrame(run.power ? 1 : 0);
   }
 }
 
@@ -142,12 +170,12 @@ function drawFixture(self: ExploreFieldScene, f: Fixture): RoomRuntime['fixtures
   const y = wallY(self);
   const used = run.isUsed(f.id);
   let img: Phaser.GameObjects.Image | undefined;
-  if (f.prop && PROPS[f.prop]) {
-    img = self.add.image(f.x, y, propKey(f.prop), 0).setOrigin(0.5, 1).setDepth(4);
+  if (f.prop && self.textures.exists(propKey(f.prop))) {
+    img = self.add.image(f.x, y - (f.mount ?? 0), propKey(f.prop), 0).setOrigin(0.5, 1).setDepth(f.mount ? 3 : 4);
     if (used && (f.kind === 'safe' || f.kind === 'loot') && img.texture.frameTotal > 2) img.setFrame(1);
   }
   let mark: Phaser.GameObjects.GameObject | undefined;
-  if (f.kind === 'switch') {
+  if (f.kind === 'switch' && !img) {
     mark = self.add.rectangle(f.x, y - 40, 6, 9, 0xd8d0b8).setStrokeStyle(1, 0x2a2622).setDepth(4);
   } else if (f.kind === 'item' && !used) {
     // 地上／桌上閃一下的小東西
@@ -287,7 +315,7 @@ function useFixture(self: ExploreFieldScene, f: Fixture): void {
       run.mem().lightOn = !run.lit();
       AudioManager.play('reload_in', { semitones: 9, volume: 0.4 });
       self.light?.refresh();
-      self.props.setLights(run.lit());
+      applyLights(self);
       return say(self, run.lit() ? '燈亮了：霧屍變慢，但你也很顯眼' : '關燈了：暗處好躲，霧屍更兇', '#ffe9a0');
     }
     case 'fusebox': {
@@ -297,7 +325,7 @@ function useFixture(self: ExploreFieldScene, f: Fixture): void {
       AudioManager.play('reload_in', { semitones: -12, volume: 0.8 });
       self.camFeel.addTrauma(0.12);
       self.light?.refresh();
-      self.props.setLights(run.lit());
+      applyLights(self);
       // 機器一啟動的聲音：房間裡的霧屍警覺一下
       for (const s of self.sleepers) s.alert = Math.min(0.9, s.alert + 0.45);
       return say(self, '恢復電力！有燈的房間都亮了（機器聲吵到東西了）', '#9ad17a');
