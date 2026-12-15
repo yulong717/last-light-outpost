@@ -1,0 +1,158 @@
+/**
+ * 逐格動畫補幀的影格序列（2026-12-16 全專案動畫升級）。
+ *
+ * 作法：原始影格索引完全保留，補幀由 tools/art/expand_frame_animation.py
+ * 以光流補間烘焙後「追加」在每張影格表尾端；這裡負責把原幀與補幀交錯成
+ * 播放序列。總時長與升級前相同（frameRate 依幀數等比提高），打擊幀仍是
+ * 原本的命中格，所以傷害時刻、握把資料、霧屍合成與斷肢索引都不受影響。
+ */
+
+/** 把原幀與尾端補幀交錯：frames 原幀、first 第一張補幀索引、inserts 每段補幾幀 */
+export function inbetweenSeq(frames: readonly number[], first: number, inserts: number, loop = false): number[] {
+  const out: number[] = [];
+  let app = first;
+  frames.forEach((f, i) => {
+    out.push(f);
+    if (loop || i < frames.length - 1) for (let k = 0; k < inserts; k++) out.push(app++);
+  });
+  return out;
+}
+
+const range = (start: number, count: number): number[] => Array.from({ length: count }, (_, i) => start + i);
+
+// ── 阿凱 ────────────────────────────────────────────────────────────────
+/** 待機 4→8 格（補幀 4–7） */
+export const AKAI_IDLE_SEQ = inbetweenSeq(range(0, 4), 4, 1, true);
+/** 走路／跑步／備戰走路 8→16 格（補幀 8–15） */
+export const AKAI_WALK_SEQ = inbetweenSeq(range(0, 8), 8, 1, true);
+/** 受擊 3→7 格（補幀 3–6） */
+export const AKAI_HIT_SEQ = inbetweenSeq(range(0, 3), 3, 2);
+/** 死亡 6→11 格（補幀 6–10） */
+export const AKAI_DEATH_SEQ = inbetweenSeq(range(0, 6), 6, 1);
+/** 近戰揮擊 6→11 格（補幀 6–10）；命中格仍是原第 2 格（序列第 5 位） */
+export const AKAI_MELEE_SEQ = inbetweenSeq(range(0, 6), 6, 1);
+
+// ── 好運姐 ──────────────────────────────────────────────────────────────
+export const LUCKY_SEQS: Record<string, number[]> = {
+  lucky_idle: inbetweenSeq(range(0, 4), 4, 1, true), // 4→8
+  lucky_walk: inbetweenSeq(range(0, 4), 4, 2, true), // 4→12
+  lucky_crouch_walk: inbetweenSeq(range(0, 4), 4, 2, true),
+  lucky_hit: inbetweenSeq(range(0, 3), 3, 2), // 3→7
+  lucky_death: inbetweenSeq(range(0, 4), 4, 2), // 4→10
+  lucky_hide: inbetweenSeq(range(0, 4), 4, 1), // 4→7
+  lucky_stab: inbetweenSeq(range(0, 4), 4, 2), // 4→10
+  lucky_gun_walk: inbetweenSeq(range(0, 4), 4, 2, true),
+};
+/** 好運姐持槍補幀：4 瞄準→後座、5 後座→瞄準、6/7 換彈兩格之間 */
+export const LUCKY_GUN_INBETWEEN = { aimToKick: 4, kickToAim: 5, reloadAB: 6, reloadBA: 7 } as const;
+
+// ── 共用槍身（馬克／退回版）────────────────────────────────────────────
+/** 開火：1 火光 →(3) 2 後座 →(4) 0 瞄準 */
+export const PLAYER_SHOOT_SEQ = [1, 3, 2, 4, 0];
+/** 換彈 9→17 格（補幀 9–16） */
+export const PLAYER_RELOAD_SEQ = inbetweenSeq(range(0, 9), 9, 1);
+
+// ── 霧屍 ────────────────────────────────────────────────────────────────
+/**
+ * 霧屍補幀在影格表尾端的排列（tools/art/expand_frame_animation.py 的
+ * zombie_groups 順序）：走路 8、攻擊 4、死亡 8、受擊 2、爬起 3、
+ * 往前撲倒 2、趴姿爬行 4、趴姿起身 2。original = 原始影格數
+ * （一般 36、巨屍 26、跑屍 15）。
+ */
+export interface ZombieSeqs {
+  walk: number[];
+  attack: number[];
+  death: number[];
+  hit: number[];
+  getup: number[];
+  proneDeath: number[];
+  crawl: number[];
+  proneGetup: number[];
+}
+
+export function zombieSeqs(original: number): ZombieSeqs {
+  const n = original;
+  return {
+    walk: inbetweenSeq(range(0, 4), n, 2, true), // 4→12
+    attack: [4, 4, n + 8, n + 9, 5, 5, n + 10, n + 11, 0], // 蓄力停留→撲→收回
+    death: inbetweenSeq(range(6, 9), n + 12, 1), // 9→17
+    hit: inbetweenSeq([15, 16, 17], n + 20, 1), // 3→5
+    getup: inbetweenSeq(range(22, 4), n + 22, 1), // 4→7
+    proneDeath: [26, n + 25, 27, 27, n + 26, 28],
+    crawl: inbetweenSeq(range(29, 4), n + 27, 1, true), // 4→8
+    proneGetup: inbetweenSeq(range(33, 3), n + 31, 1), // 3→5
+  };
+}
+
+/** 補幀是從哪兩張原幀補出來的（頭頂錨點、軀幹位置等要跟著內插時用） */
+export function zombieAppendedSource(original: number, frame: number): { a: number; b: number; t: number } | null {
+  if (frame < original) return null;
+  let app = original;
+  const groups: { pairs: [number, number][]; inserts: number }[] = [
+    { pairs: [[0, 1], [1, 2], [2, 3], [3, 0]], inserts: 2 },
+    { pairs: [[4, 5], [5, 0]], inserts: 2 },
+    { pairs: range(6, 8).map((i) => [i, i + 1] as [number, number]), inserts: 1 },
+  ];
+  if (original >= 26) {
+    groups.push(
+      { pairs: [[15, 16], [16, 17]], inserts: 1 },
+      { pairs: [[22, 23], [23, 24], [24, 25]], inserts: 1 },
+    );
+  }
+  if (original >= 36) {
+    groups.push(
+      { pairs: [[26, 27], [27, 28]], inserts: 1 },
+      { pairs: [[29, 30], [30, 31], [31, 32], [32, 29]], inserts: 1 },
+      { pairs: [[33, 34], [34, 35]], inserts: 1 },
+    );
+  }
+  for (const g of groups) {
+    for (const [a, b] of g.pairs) {
+      for (let k = 1; k <= g.inserts; k++) {
+        if (app === frame) return { a, b, t: k / (g.inserts + 1) };
+        app++;
+      }
+    }
+  }
+  return null;
+}
+
+// ── 動物 ────────────────────────────────────────────────────────────────
+/** 屍犬／屍熊：原 9 格，補幀走路 9–16、攻擊 17–18、死亡 19–22 */
+export const ANIMAL_SEQS = {
+  dog: {
+    walk: inbetweenSeq(range(0, 4), 9, 2, true),
+    attack: [4, 17, 5, 5, 18, 0],
+    death: inbetweenSeq(range(6, 3), 19, 2),
+    original: 9,
+  },
+  bear: {
+    walk: inbetweenSeq(range(0, 4), 9, 2, true),
+    attack: [4, 4, 17, 5, 5, 18, 0],
+    death: inbetweenSeq(range(6, 3), 19, 2),
+    original: 9,
+  },
+  /** 屍鴉：原 7 格，補幀拍翅 7–14、俯衝 15–16、墜落 17–18 */
+  crow: {
+    walk: inbetweenSeq(range(0, 4), 7, 2, true),
+    attack: [3, 15, 4, 4, 16, 0],
+    death: inbetweenSeq(range(5, 2), 17, 2),
+    original: 7,
+  },
+} as const;
+
+// ── 隊員／馬克（執行期由單張底圖生成，見 src/art/CrewArt.ts）────────────
+/** 隊員貼圖影格佈局：0 站姿、1–2 呼吸、3–14 走路 12 格、15–18 受擊、19–26 倒地、27–29 開火身體後座 */
+export const CREW_FRAMES = {
+  idle: 0,
+  breath: [1, 2],
+  walkStart: 3,
+  walkCount: 12,
+  hurtStart: 15,
+  hurtCount: 4,
+  deathStart: 19,
+  deathCount: 8,
+  shootStart: 27,
+  shootCount: 3,
+  total: 30,
+} as const;

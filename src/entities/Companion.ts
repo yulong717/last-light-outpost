@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH_FX, clampLaneY, depthForY } from '../config';
-import { CREW_SHOULDER, crewArmColors, crewBreath, crewShootAnim, ensureCrewTexture } from '../art/CrewArt';
+import { CREW_SHOULDER, crewArmColors, crewBreath, crewShootAnim, ensureCrewTexture, hasCrewFrames } from '../art/CrewArt';
+import { CREW_FRAMES } from '../art/frameAnim';
 import type { CompanionRoleDef, CrewMember } from '../data/companions';
 import { AMMO, getFirearm } from '../data/weapons';
 import { IMPROVISED_MELEE, crewWeapon } from '../data/crewLoadout';
@@ -76,6 +77,8 @@ export class Companion {
   /** 待機呼吸（2 倍新風格隊員才有呼吸格）：肩膀抬高量（邏輯像素），手臂跟著抬 */
   private breathLift = 0;
   private breathPhase = Math.random() * 3;
+  private hurtT = 0;
+  private shootBodyT = 0;
   private bodyKey: string | null = null;
   /** 前肩離腳底多高：新風格底圖（無手臂、6.5 頭身）44，舊圖 35 */
   private shoulder = 35;
@@ -170,6 +173,8 @@ export class Companion {
 
   update(dt: number, intent: CompanionIntent): CompanionShot | null {
     this.hurtCooldown = Math.max(0, this.hurtCooldown - dt);
+    this.hurtT = Math.max(0, this.hurtT - dt);
+    this.shootBodyT = Math.max(0, this.shootBodyT - dt);
     if (!this.alive) return null;
     this.cooldown = Math.max(0, this.cooldown - dt);
     if (this.reloadLeft > 0) {
@@ -457,6 +462,7 @@ export class Companion {
       fx.muzzleSmoke(fromX, fromY, angle);
     }
     GameEvents.of(this.scene).emit('ally:shoot', { role: this.def.role, x: fromX, y: fromY, angle, weaponId: g.weaponId ?? this.visualWeapon });
+    this.shootBodyT = 0.18;
     if (this.rig) this.rig.fire();
     else if (this.shootAnim) this.sprite.play(this.shootAnim);
     else {
@@ -486,6 +492,7 @@ export class Companion {
     }
     this.hp = Math.max(0, this.hp - amount);
     this.hurtCooldown = 0.35;
+    this.hurtT = 0.3;
     // 命硬：每晚一次，致命傷改為剩 1 血
     if (this.hp <= 0 && this.stats.hooks.has('secondWind') && !this.secondWindUsed) {
       this.secondWindUsed = true;
@@ -517,12 +524,19 @@ export class Companion {
     GameEvents.of(this.scene).emit('ally:death', { name: this.member.name, role: this.def.role, x: this.footX, y: this.footY });
     this.sprite.stop();
     this.sprite.setTint(0x555555);
+    const deathAnim = `${this.bodyKey}_death`;
     this.rig?.destroy();
     this.rig = null;
     this.mark.destroy();
     this.hpBack.destroy();
     this.hpBar.destroy();
-    this.scene.tweens.add({ targets: this.sprite, angle: -90 * this.facing, alpha: 0.5, duration: 400 });
+    if (this.bodyKey && this.scene.anims.exists(deathAnim)) {
+      // 逐格倒地影格（不再整張旋轉 90 度）
+      this.sprite.setAngle(0).play(deathAnim);
+      this.scene.tweens.add({ targets: this.sprite, alpha: 0.5, duration: 700 });
+    } else {
+      this.scene.tweens.add({ targets: this.sprite, angle: -90 * this.facing, alpha: 0.5, duration: 400 });
+    }
     return true;
   }
 
@@ -548,13 +562,27 @@ export class Companion {
 
   private sync(moving = false): void {
     if (!this.alive) return;
-    const bob = moving ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
+    const framed = hasCrewFrames(this.scene, this.bodyKey) && this.sprite.texture.key === this.bodyKey;
+    // 有逐格影格時身體起伏畫在影格裡，不再疊程式浮動；bob 只給手臂跟隨
+    const bob = framed ? (moving ? Math.abs(Math.sin(this.walkPhase)) : 0) : moving ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
     this.bob = bob;
     const br = this.bodyKey && !moving ? crewBreath(this.bodyKey, this.scene.time.now / 1000 + this.breathPhase) : null;
     this.breathLift = br?.lift ?? 0;
-    if (this.bodyKey && this.sprite.texture.key === this.bodyKey) this.sprite.setFrame(br?.frame ?? 0);
+    if (framed) {
+      let frame: number;
+      if (this.hurtT > 0) {
+        const k = 1 - this.hurtT / 0.3;
+        frame = CREW_FRAMES.hurtStart + Math.min(CREW_FRAMES.hurtCount - 1, Math.floor(k * CREW_FRAMES.hurtCount));
+      } else if (moving) {
+        frame = CREW_FRAMES.walkStart + (Math.floor((this.walkPhase / (Math.PI * 2)) * CREW_FRAMES.walkCount) % CREW_FRAMES.walkCount);
+      } else if (this.shootBodyT > 0) {
+        const k = 1 - this.shootBodyT / 0.18;
+        frame = CREW_FRAMES.shootStart + Math.min(CREW_FRAMES.shootCount - 1, Math.floor(k * CREW_FRAMES.shootCount));
+      } else frame = br?.frame ?? 0;
+      this.sprite.setFrame(frame);
+    } else if (this.bodyKey && this.sprite.texture.key === this.bodyKey) this.sprite.setFrame(br?.frame ?? 0);
     this.sprite.x = this.footX;
-    this.sprite.y = this.footY - bob;
+    this.sprite.y = this.footY - (framed ? 0 : bob);
     this.sprite.setFlipX(this.facing < 0);
     const depth = depthForY(this.footY);
     this.sprite.setDepth(depth);

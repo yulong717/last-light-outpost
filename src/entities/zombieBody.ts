@@ -3,7 +3,8 @@ import Phaser from 'phaser';
 import { depthForY } from '../config';
 import { BURST, ENRAGE, GORE, PRONE } from '../data/zombies';
 import { Fx } from '../fx/Fx';
-import { GEAR_TEXTURE, PRONE_FRAMES, REACT_FRAMES } from '../art/ZombieComposer';
+import { GEAR_TEXTURE, PRONE_FRAMES, REACT_FRAMES, zombieAnchor } from '../art/ZombieComposer';
+import { zombieSeqs } from '../art/frameAnim';
 import { canDismember, crawlInfoOf, goreParts } from '../art/ZombieGore';
 import { GameEvents } from '../systems/GameEvents';
 import { armorAfter } from '../combat/Damage';
@@ -32,7 +33,7 @@ export function headPoint(self: Zombie): { x: number; y: number } | null {
   if (self.proneState) return null;
   const a = self.legLost
     ? (crawlInfoOf(self.texture.key)?.head[Number(self.frame.name)] ?? null)
-    : (self.base.anchors[Number(self.frame.name)] ?? (self.anims.isPlaying ? null : self.base.anchors[0]));
+    : (zombieAnchor(self.base, Number(self.frame.name)) ?? (self.anims.isPlaying ? null : self.base.anchors[0]));
   if (!a) return null;
   const ox = self.originX * self.frame.width;
   const oy = self.originY * self.frame.height;
@@ -94,19 +95,21 @@ export function sync(self: Zombie, walking: number, dt = 0): void {
     self.y = self.footY;
     self.angle = 0;
     if (self.legLost && walking && !self.anims.isPlaying) {
-      // 趴姿爬行貼圖 4 格（右手伸、拖、左手伸、拖）；舊的暫代貼圖 2 格
-      if (self.texture.has('3')) self.setFrame(Math.floor(((((self.walkPhase / (Math.PI * 2)) % 1) + 1) % 1) * 4) % 4);
+      // 趴姿爬行貼圖 8 格逐格（舊的暫代貼圖 2 格）
+      if (self.texture.has('7')) self.setFrame(Math.floor(((((self.walkPhase / (Math.PI * 2)) % 1) + 1) % 1) * 8) % 8);
+      else if (self.texture.has('3')) self.setFrame(Math.floor(((((self.walkPhase / (Math.PI * 2)) % 1) + 1) % 1) * 4) % 4);
       else self.setFrame(Math.sin(self.walkPhase) > 0 ? 1 : 0);
     }
   } else if (self.airborne || self.lift > 0) {
     self.y = self.footY - self.lift;
     self.angle = self.hitLean;
   } else if (walking) {
-    self.y = self.footY - Math.abs(Math.sin(self.walkPhase)) * self.s;
-    self.angle = Math.sin(self.walkPhase) * (self.anims.isPlaying ? 1.5 : 4) + self.hitLean;
+    // 12 格走路影格已含身體起伏，程式浮動／搖晃只留一點點
+    self.y = self.footY - Math.abs(Math.sin(self.walkPhase)) * self.s * 0.35;
+    self.angle = Math.sin(self.walkPhase) * (self.anims.isPlaying ? 0.6 : 4) + self.hitLean;
   } else {
     self.y = self.footY;
-    self.angle = Math.sin((self.walkPhase += dt * 3)) * 1.5 + self.hitLean;
+    self.angle = Math.sin((self.walkPhase += dt * 3)) * 0.8 + self.hitLean;
   }
   // 前搖後仰（疊在其他姿勢上；受擊影格會蓋掉，那時本來就被打斷）
   if (self.atkPose > 0) {
@@ -124,13 +127,13 @@ export function applyReactFrame(self: Zombie): void {
   if (self.proneState) f = proneFrame(self);
   else if (self.airborne) f = self.bouncing ? REACT_FRAMES.bounce : self.liftVy < 0 ? REACT_FRAMES.rise : REACT_FRAMES.fall;
   else if (self.downed) {
-    const g = REACT_FRAMES.getup;
+    const g = zombieSeqs(36).getup;
     const k = 1 - self.stunTimer / REACT.getup;
-    f = k < 0 ? REACT_FRAMES.down : g[Math.min(g.length - 1, Math.floor(k * g.length))];
+    f = k < 0 ? REACT_FRAMES.down : g[Math.min(g.length - 1, Math.floor(Math.max(0, k) * g.length))];
   } else if (self.hitT > 0) {
-    const h = REACT_FRAMES.hit;
+    const h = zombieSeqs(36).hit;
     const k = 1 - self.hitT / REACT.hit;
-    f = h[k < 0.25 ? 0 : k < 0.65 ? 1 : 2];
+    f = h[Math.min(h.length - 1, Math.floor(Math.max(0, k) * h.length))];
   }
   if (f >= 0) {
     if (self.anims.isPlaying) self.anims.pause();
@@ -181,12 +184,12 @@ export function updateProne(self: Zombie, dt: number): boolean {
 
 /** 趴姿目前該顯示的影格 */
 export function proneFrame(self: Zombie): number {
-  const P = PRONE_FRAMES;
   const k = 1 - self.proneT / Math.max(0.01, self.proneLen);
-  if (self.proneState === 'fall') return k < 0.3 ? P.stumble : k < 0.75 ? P.fall : P.down;
-  if (self.proneState === 'getup') return P.getup[Math.min(P.getup.length - 1, Math.floor(Math.max(0, k) * P.getup.length))];
-  // 爬行：依爬的節奏輪流伸手、拖身體；停著（攻擊、硬直）時停在伸手那格
-  const c = P.crawl;
+  const seqs = zombieSeqs(36);
+  if (self.proneState === 'fall') return seqs.proneDeath[Math.min(seqs.proneDeath.length - 1, Math.floor(Math.max(0, k) * seqs.proneDeath.length))];
+  if (self.proneState === 'getup') return seqs.proneGetup[Math.min(seqs.proneGetup.length - 1, Math.floor(Math.max(0, k) * seqs.proneGetup.length))];
+  // 爬行：8 格逐格伸手、拖身體；停著（攻擊、硬直）時停在伸手那格
+  const c = seqs.crawl;
   const ph = ((self.walkPhase / (Math.PI * 2)) % 1 + 1) % 1;
   return c[Math.floor(ph * c.length) % c.length];
 }

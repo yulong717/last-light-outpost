@@ -7,6 +7,7 @@ import type { CrewLook } from '../data/crewLooks';
 import { CREW_BASE_ANCHORS } from '../data/crewBaseAnchors';
 import { isArmless, markArmless } from './WeaponArt';
 import { addHiResCanvas, canvasOf, downK, liftK, nativePixels, texK } from '../render/HiResPixels';
+import { CREW_FRAMES } from './frameAnim';
 
 /** 新風格隊員底圖（無手臂）：WeaponRig 前肩離腳底的高度，同新風格阿凱 */
 export const CREW_SHOULDER = 44;
@@ -91,7 +92,12 @@ export function ensureCrewTexture(scene: Phaser.Scene, m: CrewMember): string | 
   if (scene.textures.exists(key)) return key;
   if (!m.look) return null;
   const ok = paintLookTexture(scene, key, m.look);
-  if (ok && !scene.anims.exists(crewShootAnim(m)) && scene.textures.get(key).frameTotal > 3) {
+  if (ok && scene.textures.get(key).frameTotal - 1 >= CREW_FRAMES.total) {
+    const fr = (start: number, count: number) => Array.from({ length: count }, (_, i) => ({ key, frame: start + i }));
+    if (!scene.anims.exists(`${key}_walk`)) scene.anims.create({ key: `${key}_walk`, frames: fr(CREW_FRAMES.walkStart, CREW_FRAMES.walkCount), frameRate: 18, repeat: -1 });
+    if (!scene.anims.exists(`${key}_death`)) scene.anims.create({ key: `${key}_death`, frames: fr(CREW_FRAMES.deathStart, CREW_FRAMES.deathCount), frameRate: 14 });
+    if (!scene.anims.exists(crewShootAnim(m))) scene.anims.create({ key: crewShootAnim(m), frames: fr(CREW_FRAMES.shootStart, CREW_FRAMES.shootCount), frameRate: 20 });
+  } else if (ok && !scene.anims.exists(crewShootAnim(m)) && scene.textures.get(key).frameTotal > 3) {
     scene.anims.create({ key: crewShootAnim(m), frames: scene.anims.generateFrameNumbers(key, { frames: [1, 2, 0] }), frameRate: 20 });
   }
   return ok ? key : null;
@@ -163,9 +169,13 @@ function paintHangingArms(scene: Phaser.Scene, key: string, colors: PaintedCrew[
   };
   const sy = foot - CREW_SHOULDER;
   for (let f = 0; f < frames; f++) {
+    if (f >= CREW_FRAMES.deathStart && f < CREW_FRAMES.shootStart) continue; // 倒地格不畫站姿手臂
     const ox = f * FRAME * K;
-    arm(ox, [[cx - 1, sy + 1], [cx - 3, sy + 8], [cx - 3, sy + 14]], 0.7, true);
-    arm(ox, [[cx + 3, sy], [cx + 4, sy + 7], [cx + 5, sy + 13]], 1, false);
+    const swing = f >= CREW_FRAMES.walkStart && f < CREW_FRAMES.walkStart + CREW_FRAMES.walkCount
+      ? Math.sin(((f - CREW_FRAMES.walkStart) / CREW_FRAMES.walkCount) * Math.PI * 2) * 2
+      : 0;
+    arm(ox, [[cx - 1, sy + 1], [cx - 3 - swing, sy + 8], [cx - 3 - swing * 1.4, sy + 14]], 0.7, true);
+    arm(ox, [[cx + 3, sy], [cx + 4 + swing, sy + 7], [cx + 5 + swing * 1.4, sy + 13]], 1, false);
   }
   (tex as Phaser.Textures.CanvasTexture).refresh();
 }
@@ -193,18 +203,24 @@ export function paintLookTexture(scene: Phaser.Scene, key: string, look: CrewLoo
     const n = Math.floor(out.width / FRAME);
     // 2 倍新風格底圖：多畫 2 格呼吸（胸口、肩膀、頭往上 1、2 個 2 倍像素＝半格、1 格邏輯像素）
     const anc = look.base ? CREW_BASE_ANCHORS[look.base] : undefined;
-    const breath = anc && n === 1 ? BREATH_LIFT.length : 0;
-    if (breath) img = withBreath(img, FRAME * K, anc!, K);
+    const expanded = anc && n === 1;
+    if (expanded) img = expandCrewFrames(img, FRAME * K, anc!, K);
+    const total = expanded ? CREW_FRAMES.total : n;
     const cv = canvasOf(img);
-    addHiResCanvas(scene, key, cv, K, Array.from({ length: n + breath }, (_, i) => [i, i * FRAME, 0, FRAME, FRAME] as [number, number, number, number, number]));
-    if (breath) breathKeys.add(key);
+    addHiResCanvas(scene, key, cv, K, Array.from({ length: total }, (_, i) => [i, i * FRAME, 0, FRAME, FRAME] as [number, number, number, number, number]));
+    if (expanded) breathKeys.add(key);
     return true;
   }
-  const tex = scene.textures.createCanvas(key, out.width, out.height);
+  const anc64 = look.base ? CREW_BASE_ANCHORS[look.base] : undefined;
+  const img64 = anc64 && out.width === FRAME
+    ? expandCrewFrames(new ImageData(new Uint8ClampedArray(out.data), out.width, out.height), FRAME, anc64, 1)
+    : new ImageData(new Uint8ClampedArray(out.data), out.width, out.height);
+  const tex = scene.textures.createCanvas(key, img64.width, img64.height);
   if (!tex) return false;
   const ctx = tex.getContext();
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(out.data), out.width, out.height), 0, 0);
-  const frames = Math.floor(out.width / FRAME);
+  ctx.putImageData(img64, 0, 0);
+  const frames = Math.floor(img64.width / FRAME);
+  if (frames >= CREW_FRAMES.total) breathKeys.add(key);
   for (let i = 0; i < frames; i++) tex.add(i, 0, i * FRAME, 0, FRAME, FRAME);
   tex.refresh();
   return true;
@@ -223,29 +239,6 @@ const BREATH_CYCLE: [number, number][] = [
 ];
 const breathKeys = new Set<string>();
 
-/**
- * 呼吸格：胸口以上（肩膀、頭）整塊往上抬 d 個 2 倍像素，胸口到腰之間逐列遞減、腰以下不動。
- * 錨點、腳底不變；換色是在這之前做完的，所以部位顏色自然跟著走。
- */
-function withBreath(img: ImageData, F: number, a: { neckY: number; waistY: number }, K: number): ImageData {
-  const n = img.width / F;
-  const W = F * (n + BREATH_LIFT.length);
-  const res = new ImageData(W, img.height);
-  for (let y = 0; y < img.height; y++) res.data.set(img.data.subarray(y * img.width * 4, (y * img.width + F) * 4), y * W * 4);
-  const chest = (a.neckY + 4) * K;
-  const waist = a.waistY * K;
-  BREATH_LIFT.forEach((d, j) => {
-    const ox = F * (n + j);
-    for (let y = 0; y < img.height; y++) {
-      // 目的列 y 取原圖哪一列
-      const s = y + d >= chest ? (y >= waist ? 0 : Math.round((d * (waist - y)) / (waist - chest))) : d;
-      const sy = Math.min(img.height - 1, y + Math.min(d, s));
-      res.data.set(img.data.subarray(sy * img.width * 4, (sy * img.width + F) * 4), (y * W + ox) * 4);
-    }
-  });
-  return res;
-}
-
 /** 這位隊員有沒有呼吸格；有的話依時間回傳影格和肩膀抬高量（邏輯像素），沒有回傳 null */
 export function crewBreath(key: string, t: number): { frame: number; lift: number } | null {
   if (!breathKeys.has(key)) return null;
@@ -256,4 +249,140 @@ export function crewBreath(key: string, t: number): { frame: number; lift: numbe
 /** paintLookTexture 畫好的圖的袖子與膚色（WeaponRig 用） */
 export function paintedArmColors(key: string): PaintedCrew['colors'] | undefined {
   return armColors.get(key);
+}
+
+/**
+ * 隊員／馬克逐格影格生成（2026-12-16）：底圖只有一張站姿，依錨點把身體分成
+ * 上半身與左右腿，烘焙出走路 12 格（雙腿交替剪切＋抬腳、上身起伏前傾）、
+ * 受擊 4 格（後仰下蹲）、倒地 8 格（繞腳底逐格倒下）、開火後座 3 格。
+ * 影格佈局見 frameAnim.CREW_FRAMES；每格都是完整像素圖，播放時不再靠
+ * 整體浮動／旋轉冒充動作。換裝在這之前完成，所以每個人外觀都跟著走。
+ */
+interface CrewPose {
+  bob: number; // 上半身上下（邏輯像素，負 = 上）
+  lean: number; // 上半身前傾剪切量（邏輯像素，頭頂位移）
+  swing: number; // 前腿擺幅（邏輯像素，後腿反向）
+  liftFront: number;
+  liftBack: number;
+  crouch: number; // 上半身下壓（邏輯像素）
+  rotate: number; // 繞腳底旋轉（度，負 = 往後倒）
+}
+
+function expandCrewFrames(img: ImageData, F: number, a: { cx: number; neckY: number; waistY: number }, K: number): ImageData {
+  const total = CREW_FRAMES.total;
+  const res = new ImageData(F * total, F);
+  const src = img.data;
+  const waist = a.waistY * K;
+  const cx = a.cx * K;
+  const foot = F - K;
+  const poses: CrewPose[] = [];
+  // 0 站姿、1–2 呼吸（沿用 withBreath 的抬升量）
+  poses.push({ bob: 0, lean: 0, swing: 0, liftFront: 0, liftBack: 0, crouch: 0, rotate: 0 });
+  for (const d of BREATH_LIFT) poses.push({ bob: -d / K, lean: 0, swing: 0, liftFront: 0, liftBack: 0, crouch: 0, rotate: 0 });
+  // 走路 12 格：完整步態循環
+  for (let i = 0; i < CREW_FRAMES.walkCount; i++) {
+    const p = (i / CREW_FRAMES.walkCount) * Math.PI * 2;
+    poses.push({
+      bob: -Math.abs(Math.sin(p)) * 1,
+      lean: 1.5 + Math.sin(p * 2) * 0.4,
+      swing: Math.sin(p) * 4.5,
+      liftFront: Math.max(0, Math.cos(p)) * 2.5,
+      liftBack: Math.max(0, -Math.cos(p)) * 2.5,
+      crouch: 0,
+      rotate: 0,
+    });
+  }
+  // 受擊 4 格：縮身 → 後仰 → 踉蹌 → 回復
+  poses.push(
+    { bob: 1, lean: -2, swing: -1, liftFront: 0, liftBack: 0, crouch: 2, rotate: 0 },
+    { bob: 0, lean: -4, swing: -2.5, liftFront: 0, liftBack: 1, crouch: 1, rotate: 0 },
+    { bob: 0.5, lean: -2.5, swing: -1.5, liftFront: 1, liftBack: 0, crouch: 1.5, rotate: 0 },
+    { bob: 0, lean: -1, swing: -0.5, liftFront: 0, liftBack: 0, crouch: 0.5, rotate: 0 },
+  );
+  // 倒地 8 格：膝軟 → 往後倒 → 平躺（角度逐格加大、最後停留）
+  for (const ang of [-6, -16, -30, -47, -63, -76, -84, -86]) {
+    poses.push({ bob: 0, lean: 0, swing: 0, liftFront: 0, liftBack: 0, crouch: ang === -6 ? 2 : 0, rotate: ang });
+  }
+  // 開火身體後座 3 格：頓後 → 最深 → 回復
+  poses.push(
+    { bob: 0, lean: -2.5, swing: -1, liftFront: 0, liftBack: 0, crouch: 0.5, rotate: 0 },
+    { bob: 0.5, lean: -3.5, swing: -1.5, liftFront: 0, liftBack: 0, crouch: 1, rotate: 0 },
+    { bob: 0, lean: -1, swing: -0.5, liftFront: 0, liftBack: 0, crouch: 0, rotate: 0 },
+  );
+
+  poses.forEach((pose, frame) => {
+    const ox = frame * F;
+    const rad = (pose.rotate * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    // 前向映射：後腿 → 前腿 → 上半身，後畫的蓋前面的
+    const order: { test: (x: number, y: number) => boolean }[] = [
+      { test: (x, y) => y > waist && x < cx },
+      { test: (x, y) => y > waist && x >= cx },
+      { test: (_x, y) => y <= waist },
+    ];
+    for (const pass of order) {
+      for (let y = 0; y < F; y++) {
+        for (let x = 0; x < F; x++) {
+          const i = (y * F + x) * 4;
+          if (src[i + 3] === 0 || !pass.test(x, y)) continue;
+          let dx = x;
+          let dy = y;
+          if (y <= waist) {
+            const k = (waist - y) / Math.max(1, waist);
+            dx += pose.lean * K * k;
+            dy += pose.bob * K + pose.crouch * K * k;
+          } else {
+            const front = x >= cx;
+            const k = (y - waist) / Math.max(1, F - waist);
+            dx += (front ? pose.swing : -pose.swing) * K * k;
+            dy -= (front ? pose.liftFront : pose.liftBack) * K * k * k;
+            dy += pose.bob * K * (1 - k) * 0.4;
+          }
+          if (pose.rotate !== 0) {
+            const rx = dx - cx;
+            const ry = dy - foot;
+            dx = cx + rx * cos - ry * sin - sin * 27 * K; // 倒下時整體右移，身體留在畫格內
+            dy = foot + rx * sin + ry * cos;
+          }
+          const tx = Math.round(dx);
+          const ty = Math.round(dy);
+          if (tx < 0 || tx >= F || ty < 0 || ty >= F) continue;
+          const j = (ty * res.width + ox + tx) * 4;
+          res.data[j] = src[i];
+          res.data[j + 1] = src[i + 1];
+          res.data[j + 2] = src[i + 2];
+          res.data[j + 3] = 255;
+        }
+      }
+    }
+    // 補洞：被透明包住的單點用鄰居最暗色填，避免剪切留下缺口
+    for (let y = 1; y < F - 1; y++) {
+      for (let x = 1; x < F - 1; x++) {
+        const j = (y * res.width + ox + x) * 4;
+        if (res.data[j + 3] !== 0) continue;
+        let filled = 0;
+        let dark: number[] | null = null;
+        for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]] as const) {
+          const n = (ny * res.width + ox + nx) * 4;
+          if (res.data[n + 3] === 0) continue;
+          filled++;
+          const c = [res.data[n], res.data[n + 1], res.data[n + 2]];
+          if (!dark || c[0] + c[1] + c[2] < dark[0] + dark[1] + dark[2]) dark = c;
+        }
+        if (filled >= 3 && dark) {
+          res.data[j] = dark[0];
+          res.data[j + 1] = dark[1];
+          res.data[j + 2] = dark[2];
+          res.data[j + 3] = 255;
+        }
+      }
+    }
+  });
+  return res;
+}
+
+/** 這張隊員貼圖有沒有完整的逐格影格（走路／受擊／倒地） */
+export function hasCrewFrames(scene: Phaser.Scene, key: string | null): boolean {
+  return !!key && scene.textures.exists(key) && scene.textures.get(key).frameTotal - 1 >= CREW_FRAMES.total;
 }

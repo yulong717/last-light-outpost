@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GORE_REGION, PRONE_FRAMES, goreBase, widenOf, type GoreBase } from './ZombieComposer';
+import { zombieAppendedSource, zombieSeqs } from './frameAnim';
 import { registerHeadFrames } from './ProceduralArt';
 import { addHiResCanvas, canvasOf, downK, liftK, nativePixels, texK } from '../render/HiResPixels';
 
@@ -171,7 +172,12 @@ function srcX(base: GoreBase, widen: number, f: number, X: number): number {
 /** 底圖某格的前臂遮罩（加寬前座標）：軀幹右緣 +5 欄以外、脖子以下、褲子以上的非上衣像素，取 ≥ 8 點的連通塊 */
 const armCache = new WeakMap<GoreBase, Map<number, Uint8Array>>();
 function armMask(base: GoreBase, f: number): Uint8Array | null {
-  if (!ARM_FRAMES.has(f)) return null;
+  // 補幀：來源兩格都有前臂可挖時，補幀也挖（用補幀自己的區域分類）
+  if (!ARM_FRAMES.has(f)) {
+    const original = base.frames >= 69 ? 36 : 26;
+    const src = zombieAppendedSource(original, f);
+    if (!src || !ARM_FRAMES.has(src.a) || !ARM_FRAMES.has(src.b)) return null;
+  }
   const F = base.size;
   let cache = armCache.get(base);
   if (!cache) armCache.set(base, (cache = new Map()));
@@ -238,14 +244,18 @@ function registerAnims(scene: Phaser.Scene, key: string, crawl: boolean): void {
   const fr = (list: number[]) => list.map((frame) => ({ key, frame }));
   if (scene.anims.exists(`${key}_walk`)) return;
   if (crawl) {
-    const four = scene.textures.get(key).has('3');
-    scene.anims.create({ key: `${key}_walk`, frames: fr(four ? [0, 1, 2, 3] : [0, 1]), frameRate: four ? 5 : 3, repeat: -1 });
-    scene.anims.create({ key: `${key}_attack`, frames: fr([1, 0, 1]), frameRate: 10 });
+    const total = scene.textures.get(key).frameTotal - 1;
+    const seq = total >= 8 ? [0, 1, 2, 3, 4, 5, 6, 7] : total >= 4 ? [0, 1, 2, 3] : [0, 1];
+    scene.anims.create({ key: `${key}_walk`, frames: fr(seq), frameRate: total >= 8 ? 10 : total >= 4 ? 5 : 3, repeat: -1 });
+    scene.anims.create({ key: `${key}_attack`, frames: fr(total >= 8 ? [1, 0, 1, 2] : [1, 0, 1]), frameRate: 10 });
     return;
   }
-  scene.anims.create({ key: `${key}_walk`, frames: fr([0, 1, 2, 3]), frameRate: 6, repeat: -1 });
-  scene.anims.create({ key: `${key}_attack`, frames: fr([4, 4, 5, 5, 0]), frameRate: 14 });
-  scene.anims.create({ key: `${key}_death`, frames: fr([6, 7, 8, 9, 10, 11, 12, 13, 14]), frameRate: 16 });
+  const total = scene.textures.get(key).frameTotal - 1;
+  const seqs = zombieSeqs(total >= 69 ? 36 : 26);
+  const ok = (list: number[]) => fr(list.filter((f) => f < total));
+  scene.anims.create({ key: `${key}_walk`, frames: ok(seqs.walk), frameRate: 18, repeat: -1 });
+  scene.anims.create({ key: `${key}_attack`, frames: ok(seqs.attack), frameRate: 25 });
+  scene.anims.create({ key: `${key}_death`, frames: ok(seqs.death), frameRate: 30 });
 }
 
 /** 挖掉的像素旁邊還在的像素塗成斷口的暗紅 */
@@ -456,7 +466,7 @@ function* buildCrawl(scene: Phaser.Scene, key: string, armless: boolean): Job {
  */
 function* buildProneCrawl(scene: Phaser.Scene, srcKey: string, out: string, base: GoreBase, widen: number): Job {
   const F = base.size;
-  const src = PRONE_FRAMES.crawl;
+  const src = zombieSeqs(36).crawl; // 趴姿爬行 4 原幀 + 4 補幀 = 8 格
   const img = pixels(scene, srcKey);
   const W = img.width;
   const d = img.data;

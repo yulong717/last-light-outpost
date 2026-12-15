@@ -19,6 +19,8 @@ import {
 } from '../art/LuckyArt';
 import type { RigColors, WeaponRig } from './WeaponRig';
 import { GRIP_OF, gripKey, gripSheet, type GripAnchor, type GripSheet } from '../art/MeleeGrip';
+import { AKAI_HIT_SEQ, AKAI_MELEE_SEQ, CREW_FRAMES, LUCKY_GUN_INBETWEEN } from '../art/frameAnim';
+import { hasCrewFrames } from '../art/CrewArt';
 
 export interface PlayerBounds {
   minX: number;
@@ -44,13 +46,18 @@ type FramePick = (phase: string, k: number, contact: boolean) => number;
  * 揮擊影格的排法。第 1 招的 6 格：0 棒在肩後、1 舉起、2 打到正前方（命中格）、3 揮過頭、4 棒子豎起、5 回到備戰。
  * back／chop 是第 2、3 招還沒有專屬影格時，借這 6 格排出來的暫代版本。
  */
+// 逐格補幀序列 AKAI_MELEE_SEQ = [0,6,1,7,2,8,3,9,4,10,5]（原 6 格 + 補幀 6–10）
 const MELEE_FRAMES: Record<'own' | 'back' | 'chop', FramePick> = {
-  own: (ph, k, hit) => (ph === 'windup' ? (k < 0.5 ? 0 : 1) : ph === 'active' ? (hit || k < 0.5 ? 2 : 3) : k < 0.5 ? 4 : 5),
+  own: (ph, k, hit) =>
+    ph === 'windup' ? (k < 0.35 ? 0 : k < 0.7 ? 6 : 1) : ph === 'active' ? (hit || k < 0.4 ? 7 : k < 0.7 ? 2 : 8) : k < 0.35 ? 3 : k < 0.65 ? 9 : k < 0.85 ? 4 : 10,
   // 回掃：從揮過頭的位置直接反手拉回來
-  back: (ph, k, hit) => (ph === 'windup' ? 3 : ph === 'active' ? (hit || k < 0.6 ? 2 : 1) : k < 0.5 ? 0 : 5),
+  back: (ph, k, hit) =>
+    ph === 'windup' ? (k < 0.5 ? 3 : 8) : ph === 'active' ? (hit || k < 0.4 ? 2 : k < 0.7 ? 7 : 1) : k < 0.4 ? 6 : k < 0.7 ? 0 : 10,
   // 下劈：棒子高舉蓄力，再一口氣劈到底
-  chop: (ph, k, hit) => (ph === 'windup' ? (k < 0.6 ? 4 : 1) : ph === 'active' ? (hit || k < 0.5 ? 2 : 3) : k < 0.6 ? 3 : 5),
+  chop: (ph, k, hit) =>
+    ph === 'windup' ? (k < 0.4 ? 4 : k < 0.7 ? 9 : 1) : ph === 'active' ? (hit || k < 0.4 ? 7 : k < 0.7 ? 2 : 8) : k < 0.4 ? 3 : k < 0.7 ? 9 : 10,
 };
+void AKAI_MELEE_SEQ;
 
 export class Player {
   readonly sprite: Phaser.GameObjects.Sprite;
@@ -101,6 +108,8 @@ export class Player {
   crouch = false;
   /** 身體圖來自新風格隊員底圖（本來就沒手臂、6.5 頭身） */
   private readonly armlessBody: boolean;
+  /** 馬克（隊員底圖）：有執行期生成的逐格影格（走路／受擊／倒地） */
+  private readonly crewFramed: boolean;
   /** 近戰備戰（沒在揮）：播哪一張備戰影格，武器照握把資料疊上 */
   private gripReady: 'akai_ready_idle' | 'akai_ready_walk' | null = null;
   /** 受擊影格剩下的秒數 */
@@ -169,7 +178,7 @@ export class Player {
 
   /** 姿勢全由影格表現（不疊程式顛簸、傾斜、呼吸） */
   private get framed(): boolean {
-    return this.aiAnim || this.luckyLook;
+    return this.aiAnim || this.luckyLook || this.crewFramed;
   }
 
   setMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
@@ -270,6 +279,7 @@ export class Player {
     this.luckyLook = hero === 'lucky' && hasLuckyArt(scene);
     const heroBody = this.aiAnim ? 'akai_ai_idle' : this.luckyLook ? 'lucky_idle' : heroBodyTexture(scene, hero);
     this.armlessBody = !this.framed && heroBody !== null && isArmless(heroBody);
+    this.crewFramed = !this.framed && hasCrewFrames(scene, heroBody);
     this.build = heroBody && !this.framed ? heroBuild(hero) : { w: 1, h: 1 };
     const body = heroBody !== null || scene.textures.exists('player_body');
     this.sprite = scene.add.sprite(x, this.footY, heroBody ?? (body ? 'player_body' : 'player'), 0);
@@ -470,6 +480,19 @@ export class Player {
       } else if (this.luckyLook) {
         this.hitT = 0;
         this.sprite.setOrigin(0.5, 63 / 64).setAngle(0).play('lucky_death');
+      } else if (this.crewFramed) {
+        // 馬克：逐格倒地影格，不再整張旋轉
+        this.hitT = 0;
+        const key = this.sprite.texture.key;
+        if (!this.scene.anims.exists(`${key}_death`)) {
+          this.scene.anims.create({
+            key: `${key}_death`,
+            frames: Array.from({ length: CREW_FRAMES.deathCount }, (_, i) => ({ key, frame: CREW_FRAMES.deathStart + i })),
+            frameRate: 14,
+          });
+        }
+        this.sprite.setOrigin(0.5, 63 / 64).setAngle(0).play(`${key}_death`);
+        this.scene.tweens.add({ targets: this.sprite, alpha: 0.5, duration: 700 });
       } else this.scene.tweens.add({ targets: this.sprite, angle: -90 * this.facing, alpha: 0.4, duration: 400 });
       GameEvents.of(this.scene).emit('player:death', { x: this.footX, y: this.footY });
     }
@@ -488,10 +511,23 @@ export class Player {
     const s = this.sprite;
     if (!this.alive) return;
     if (this.hitT > 0 && this.newLook) {
-      // 受擊 A／B／A：先縮一下、往後仰、再回來
-      const t = Player.HIT_TIME - this.hitT;
+      // 受擊逐格 7 格：縮身 → 後仰 → 踉蹌 → 回復
+      const k = (Player.HIT_TIME - this.hitT) / Player.HIT_TIME;
       s.anims.stop();
-      s.setTexture('akai_hit', t < 0.07 ? 0 : t < 0.22 ? 1 : 2);
+      s.setTexture('akai_hit', AKAI_HIT_SEQ[Math.min(AKAI_HIT_SEQ.length - 1, Math.floor(k * AKAI_HIT_SEQ.length))]);
+    } else if (this.crewFramed) {
+      s.anims.stop();
+      if (this.hitT > 0) {
+        const k = 1 - this.hitT / Player.HIT_TIME;
+        s.setFrame(CREW_FRAMES.hurtStart + Math.min(CREW_FRAMES.hurtCount - 1, Math.floor(k * CREW_FRAMES.hurtCount)));
+      } else if (this.walkPhase > 0) {
+        const speed = this.dashing ? 1.6 : 1;
+        s.setFrame(CREW_FRAMES.walkStart + (Math.floor((this.walkPhase * speed) / (Math.PI * 2) * CREW_FRAMES.walkCount) % CREW_FRAMES.walkCount));
+      } else {
+        // 待機呼吸格（0 站姿、1–2 呼吸）
+        const cyc = [0, 1, 2, 2, 1, 0];
+        s.setFrame(cyc[Math.floor(this.breath / 0.42) % cyc.length]);
+      }
     } else if (this.luckyLook) {
       this.syncLucky(s);
     } else if (this.gripUse) {
@@ -523,13 +559,14 @@ export class Player {
     // 有 AI 動作影格時，姿勢全由影格表現，不再轉動整張貼圖（揮棒時整張圖歪掉很廉價）
     s.angle = this.framed ? 0 : this.lean + this.swingLean * this.facing;
     // 待機呼吸（走路時停掉）＋ 受擊／轉身擠壓
-    const breathe = this.walkPhase > 0 || this.luckyLook ? 0 : Math.sin(this.breath * (Math.PI / 0.9)) * 0.015 + 0.015;
-    s.setScale(this.build.w * (1 + 0.16 * this.squashAmt), this.build.h * (1 + breathe - 0.12 * this.squashAmt));
+    const breathe = this.walkPhase > 0 || this.framed ? 0 : Math.sin(this.breath * (Math.PI / 0.9)) * 0.015 + 0.015;
+    const squash = this.framed ? this.squashAmt * 0.35 : this.squashAmt;
+    s.setScale(this.build.w * (1 + 0.16 * squash), this.build.h * (1 + breathe - 0.12 * squash));
     this.grip = null;
     let gd: { data: GripSheet; frame: number } | null = this.gripUse;
     if (!gd && this.gripReady) {
       const data = this.scene.cache.json.get(`${this.gripReady}_data`) as GripSheet | undefined;
-      const idx = Math.max(0, (s.anims.currentFrame?.index ?? 1) - 1);
+      const idx = Math.max(0, Number(s.frame.name) || 0); // 補幀交錯播放：用實際影格編號查握把資料
       if (data?.frames?.length) gd = { data, frame: Math.min(idx, data.frames.length - 1) };
     }
     if (gd) {
@@ -557,8 +594,9 @@ export class Player {
       s.setTexture(key, frame);
     };
     if (this.hitT > 0) {
-      const t = Player.HIT_TIME - this.hitT;
-      return still('lucky_hit', t < 0.1 ? 0 : t < 0.22 ? 1 : 2);
+      const seq = [0, 3, 4, 1, 5, 6, 2];
+      const k = (Player.HIT_TIME - this.hitT) / Player.HIT_TIME;
+      return still('lucky_hit', seq[Math.min(seq.length - 1, Math.floor(k * seq.length))]);
     }
     if (this.act) return still(this.act.key, luckyActFrame(this.act));
     if (this.hidden) return still('lucky_hide', 3);
@@ -567,8 +605,11 @@ export class Player {
     if (this.luckyMelee !== null && this.walkPhase === 0) return still('lucky_stab', 3);
     if (this.gunFramed) {
       // 換彈：槍口朝上、左手塞子彈兩格輪流；剛開槍：手臂往上彈
-      if (this.gunReloading) return still('lucky_gun', 2 + (Math.floor(this.gunT * 4) % 2));
-      if (this.gunKickT > 0) return still('lucky_gun', 1);
+      if (this.gunReloading) {
+        const seq = [2, LUCKY_GUN_INBETWEEN.reloadAB, 3, LUCKY_GUN_INBETWEEN.reloadBA];
+        return still('lucky_gun', seq[Math.floor(this.gunT * 8) % seq.length]);
+      }
+      if (this.gunKickT > 0) return still('lucky_gun', this.gunKickT > 0.08 ? LUCKY_GUN_INBETWEEN.aimToKick : this.gunKickT > 0.04 ? 1 : LUCKY_GUN_INBETWEEN.kickToAim);
       if (this.walkPhase === 0) return still('lucky_gun', 0);
       if (s.anims.currentAnim?.key !== 'lucky_gun_walk' || !s.anims.isPlaying) s.play('lucky_gun_walk');
       return;

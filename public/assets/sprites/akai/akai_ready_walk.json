@@ -68,6 +68,70 @@
    ],
    "angle": 300,
    "_manual": true
+  },
+  {
+   "hand": [
+    43.0,
+    23.5
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43.0,
+    22.5
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43.0,
+    22.0
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43.0,
+    23.0
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43.0,
+    23.5
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43.0,
+    23.0
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43.0,
+    23.0
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    43.0,
+    23.5
+   ],
+   "angle": 300.0,
+   "_manual": true
   }
  ],
  "_report": "akai_ready_walk_report.json"

@@ -15,6 +15,7 @@ import { facModuleFiles } from '../scenery/FacadeModules';
 import { ILLUS_ASSETS } from '../art/illusAssets';
 import { STAGE_ART } from '../data/route';
 import { applyHiResAssets, loadHiRes, shrinkTexture } from '../render/HiResAssets';
+import { AKAI_DEATH_SEQ, AKAI_HIT_SEQ, AKAI_IDLE_SEQ, AKAI_WALK_SEQ, PLAYER_RELOAD_SEQ, PLAYER_SHOOT_SEQ, zombieSeqs } from '../art/frameAnim';
 
 /** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
 const NEW_PROPS: [string, number, number][] = [
@@ -200,15 +201,15 @@ export class BootScene extends Phaser.Scene {
     if (this.textures.get('player').frameTotal > 2) {
       this.anims.create({
         key: 'player_shoot',
-        frames: this.anims.generateFrameNumbers('player', { frames: [1, 2, 0] }),
-        frameRate: 20,
+        frames: PLAYER_SHOOT_SEQ.filter((f) => f < this.textures.get('player').frameTotal - 1).map((frame) => ({ key: 'player', frame })),
+        frameRate: 32,
       });
     }
     if (this.textures.get('player_reload').frameTotal > 2) {
       this.anims.create({
         key: 'player_reload',
-        frames: this.anims.generateFrameNumbers('player_reload', { start: 0, end: 8 }),
-        frameRate: 9,
+        frames: PLAYER_RELOAD_SEQ.filter((f) => f < this.textures.get('player_reload').frameTotal - 1).map((frame) => ({ key: 'player_reload', frame })),
+        frameRate: 17,
       });
     }
     // 主角身體：擦掉手臂和槍，手與武器改由 WeaponRig 即時畫
@@ -217,46 +218,40 @@ export class BootScene extends Phaser.Scene {
     createHeroTextures(this);
     createLuckyAnims(this);
     if (this.textures.exists('akai_ai_idle') && this.textures.get('akai_ai_idle').frameTotal > 2) {
-      const rates: Record<string, [number, number]> = { akai_ready_idle: [6, -1], akai_ready_walk: [10, -1], akai_walk: [10, -1], akai_run: [14, -1], akai_hit: [12, 0], akai_death: [10, 0] };
-      for (const [k] of AKAI_NEW_SHEETS) {
-        if (!this.textures.exists(k)) continue;
-        const [rate, repeat] = rates[k] ?? [10, -1];
-        this.anims.create({ key: k, frames: this.anims.generateFrameNumbers(k, {}), frameRate: rate, repeat });
-      }
-      this.anims.create({ key: 'akai_ai_idle', frames: this.anims.generateFrameNumbers('akai_ai_idle', { start: 0, end: 3 }), frameRate: 6, repeat: -1 });
-      this.anims.create({ key: 'akai_ai_walk', frames: this.anims.generateFrameNumbers('akai_ai_walk', { start: 0, end: 7 }), frameRate: 10, repeat: -1 });
-      this.anims.create({ key: 'akai_ai_idle_bat', frames: this.anims.generateFrameNumbers('akai_ai_idle_bat', { start: 0, end: 3 }), frameRate: 6, repeat: -1 });
-      this.anims.create({ key: 'akai_ai_walk_bat', frames: this.anims.generateFrameNumbers('akai_ai_walk_bat', { start: 0, end: 7 }), frameRate: 10, repeat: -1 });
+      // 逐格補幀序列（src/art/frameAnim.ts）：幀數加倍、frameRate 等比，總時長不變
+      const seqOf = (k: string): number[] =>
+        k.endsWith('_idle') ? AKAI_IDLE_SEQ : k === 'akai_hit' ? AKAI_HIT_SEQ : k === 'akai_death' ? AKAI_DEATH_SEQ : AKAI_WALK_SEQ;
+      const rates: Record<string, [number, number]> = { akai_ready_idle: [12, -1], akai_ready_walk: [20, -1], akai_walk: [20, -1], akai_run: [28, -1], akai_hit: [24, 0], akai_death: [18, 0] };
+      const mk = (k: string, rate: number, repeat: number) => {
+        if (!this.textures.exists(k) || this.anims.exists(k)) return;
+        const total = this.textures.get(k).frameTotal - 1; // frameTotal 含 __BASE
+        const frames = seqOf(k).filter((f) => f < total).map((frame) => ({ key: k, frame }));
+        if (frames.length) this.anims.create({ key: k, frames, frameRate: rate, repeat });
+      };
+      for (const [k] of AKAI_NEW_SHEETS) mk(k, ...(rates[k] ?? [20, -1]));
+      mk('akai_ai_idle', 12, -1);
+      mk('akai_ai_walk', 20, -1);
+      mk('akai_ai_idle_bat', 12, -1);
+      mk('akai_ai_walk_bat', 20, -1);
       for (const [id] of AKAI_WEAPON_SHEETS) {
-        if (!this.textures.exists(`akai_ai_idle_${id}`)) continue;
-        this.anims.create({ key: `akai_ai_idle_${id}`, frames: this.anims.generateFrameNumbers(`akai_ai_idle_${id}`, { start: 0, end: 3 }), frameRate: 6, repeat: -1 });
-        this.anims.create({ key: `akai_ai_walk_${id}`, frames: this.anims.generateFrameNumbers(`akai_ai_walk_${id}`, { start: 0, end: 7 }), frameRate: 10, repeat: -1 });
+        mk(`akai_ai_idle_${id}`, 12, -1);
+        mk(`akai_ai_walk_${id}`, 20, -1);
       }
     }
     for (const key of ZOMBIE_SHEETS) {
       if (this.textures.get(key).frameTotal < 7) continue; // 沒載到圖時用色塊
-      this.anims.create({
-        key: `${key}_walk`,
-        frames: this.anims.generateFrameNumbers(key, { start: 0, end: 3 }),
-        frameRate: 6,
-        repeat: -1,
-      });
-      // 攻擊：蓄力停一下 → 前撲 → 回到站姿
-      this.anims.create({
-        key: `${key}_attack`,
-        frames: this.anims.generateFrameNumbers(key, { frames: [4, 4, 5, 5, 0] }),
-        frameRate: 14,
-      });
-      // 倒地：PixelLab 生成的 9 格（中槍後退、膝蓋一軟、倒地）
-      if (this.textures.get(key).frameTotal > 15) {
-        this.anims.create({
-          key: `${key}_death`,
-          frames: this.anims.generateFrameNumbers(key, { start: 6, end: 14 }),
-          frameRate: 16,
-        });
-      }
+      // 原始影格數（補幀追加在尾端）：一般 36、巨屍 26、跑屍 15
+      const original = key === 'zombie_basic' ? 36 : key === 'zombie_brute' ? 26 : 15;
+      const seqs = zombieSeqs(original);
+      const total = this.textures.get(key).frameTotal - 1;
+      const fr = (list: number[]) => list.filter((f) => f < total).map((frame) => ({ key, frame }));
+      this.anims.create({ key: `${key}_walk`, frames: fr(seqs.walk), frameRate: 18, repeat: -1 });
+      // 攻擊：蓄力停一下 → 前撲 → 回到站姿（命中格仍是原第 5 格）
+      this.anims.create({ key: `${key}_attack`, frames: fr(seqs.attack), frameRate: 25 });
+      // 倒地：原 9 格 + 補幀 8 格（中槍後退、膝蓋一軟、倒地）
+      if (total > 14) this.anims.create({ key: `${key}_death`, frames: fr(seqs.death), frameRate: 30 });
       // 往前撲倒的死亡（有趴姿格 26–35 的底圖）
-      if (this.textures.get(key).frameTotal > 36) registerProneDeath(this, key);
+      if (total > 35) registerProneDeath(this, key);
       const base = zombieBaseOf(key);
       if (base.key === key) registerHeadFrames(this, key, base.neck, base.size);
       else registerHeadFrames(this, key, 22);

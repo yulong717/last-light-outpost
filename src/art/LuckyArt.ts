@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { RigColors } from '../entities/WeaponRig';
 import { addHiResCanvas, texK } from '../render/HiResPixels';
+import { LUCKY_SEQS } from './frameAnim';
 
 /**
  * 好運姐 128 動作（2026-12-08 定案 A1，見 docs/ai-art/LUCKY128.md）。
@@ -24,15 +25,15 @@ export type LuckySheet = (typeof LUCKY_SHEETS)[number];
 
 /** 動畫：[每秒格數, repeat] */
 const RATES: Record<LuckySheet, [number, number]> = {
-  lucky_idle: [4, -1],
-  lucky_walk: [7, -1],
-  lucky_crouch_walk: [6, -1],
-  lucky_hit: [12, 0],
-  lucky_death: [8, 0],
-  lucky_hide: [10, 0],
-  lucky_stab: [12, 0],
+  lucky_idle: [8, -1],
+  lucky_walk: [21, -1],
+  lucky_crouch_walk: [18, -1],
+  lucky_hit: [24, 0],
+  lucky_death: [20, 0],
+  lucky_hide: [17, 0],
+  lucky_stab: [24, 0],
   lucky_gun: [4, 0],
-  lucky_gun_walk: [7, -1],
+  lucky_gun_walk: [21, -1],
 };
 
 /**
@@ -53,9 +54,9 @@ export interface LuckyAct {
 }
 
 /** 躲進櫃子（開門→跨進去→鑽進去→縮起來）；出來就倒著播 */
-export const luckyHideAct = (out: boolean): LuckyAct => ({ key: 'lucky_hide', frames: out ? [3, 2, 1, 0] : [0, 1, 2, 3], fps: 10, t: 0 });
+export const luckyHideAct = (out: boolean): LuckyAct => ({ key: 'lucky_hide', frames: out ? [...LUCKY_SEQS.lucky_hide].reverse() : LUCKY_SEQS.lucky_hide, fps: 17, t: 0 });
 /** 背刺（暗殺）：壓低→高舉→刺下→收刀 */
-export const luckyStabAct = (): LuckyAct => ({ key: 'lucky_stab', frames: [0, 1, 2, 2, 3], fps: 12, t: 0 });
+export const luckyStabAct = (): LuckyAct => ({ key: 'lucky_stab', frames: [0, 4, 5, 1, 6, 7, 2, 2, 8, 9, 3], fps: 26, t: 0 });
 
 export function luckyActFrame(a: LuckyAct): number {
   return a.frames[Math.min(a.frames.length - 1, Math.floor(a.t * a.fps))];
@@ -68,9 +69,10 @@ export function luckyActDone(a: LuckyAct): boolean {
 /** 近戰（刀）用背刺那組格：ready＝收刀站著（-1＝走路中，播一般走路），起手 0→1、出手 2、收招 2→3 */
 export function luckyMeleeFrame(phase: string, k: number): number {
   if (phase === 'ready') return -1;
-  if (phase === 'windup') return k < 0.5 ? 0 : 1;
-  if (phase === 'active') return 2;
-  return k < 0.5 ? 2 : 3;
+  // 補幀序列 0,4,5,1（起手）→ 6,7,2（出手，2 是命中格）→ 8,9,3（收招）
+  if (phase === 'windup') return k < 0.3 ? 0 : k < 0.55 ? 4 : k < 0.8 ? 5 : 1;
+  if (phase === 'active') return k < 0.35 ? 6 : k < 0.6 ? 7 : 2;
+  return k < 0.35 ? 8 : k < 0.7 ? 9 : 3;
 }
 
 /** 目前這張持槍影格的槍口世界座標（不是持槍格就回 null） */
@@ -96,7 +98,9 @@ export function createLuckyAnims(scene: Phaser.Scene): void {
   for (const k of LUCKY_SHEETS) {
     if (!scene.textures.exists(k) || scene.anims.exists(k)) continue;
     const [frameRate, repeat] = RATES[k];
-    scene.anims.create({ key: k, frames: scene.anims.generateFrameNumbers(k, {}), frameRate, repeat });
+    const total = scene.textures.get(k).frameTotal - 1;
+    const seq = (LUCKY_SEQS[k] ?? [0, 1, 2, 3]).filter((f) => f < total);
+    scene.anims.create({ key: k, frames: seq.map((frame) => ({ key: k, frame })), frameRate, repeat });
   }
 }
 

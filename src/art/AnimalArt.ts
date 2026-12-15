@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ANIMAL_SEQS } from './frameAnim';
 
 /**
  * 動物霧屍的程式化像素圖：屍犬、屍鴉、屍熊。
@@ -416,17 +417,66 @@ export function composeAnimal(scene: Phaser.Scene, kind: AnimalKind, variant: nu
       }
     }
   }
-  cx.putImageData(img, 0, 0);
-  const tex = scene.textures.addCanvas(key, cv)!;
-  for (let f = 0; f < info.frames; f++) tex.add(f, 0, f * info.w, 0, info.w, info.h);
+  // 程式畫的備援版也補幀（和 hires 圖集同一套序列）：兩幀 alpha 加權、取主導色、門檻切邊
+  const seq = ANIMAL_SEQS[kind];
+  const total = seq.death[seq.death.length - 1] + 1;
+  const wide = document.createElement('canvas');
+  wide.width = info.w * total;
+  wide.height = info.h;
+  const wctx = wide.getContext('2d')!;
+  const wimg = wctx.createImageData(wide.width, info.h);
+  const srcFrame = (f: number, x: number, y: number) => (y * cv.width + f * info.w + x) * 4;
+  const putFrame = (dst: number, a: number, b: number, t: number) => {
+    for (let y = 0; y < info.h; y++) {
+      for (let x = 0; x < info.w; x++) {
+        const ia = srcFrame(a, x, y);
+        const ib = srcFrame(b, x, y);
+        const aa = img.data[ia + 3] / 255;
+        const ab = img.data[ib + 3] / 255;
+        if ((1 - t) * aa + t * ab <= 0.58) continue;
+        const src = t * ab > (1 - t) * aa ? ib : ia;
+        const j = (y * wide.width + dst * info.w + x) * 4;
+        wimg.data[j] = img.data[src];
+        wimg.data[j + 1] = img.data[src + 1];
+        wimg.data[j + 2] = img.data[src + 2];
+        wimg.data[j + 3] = 255;
+      }
+    }
+  };
+  for (let f = 0; f < info.frames; f++) putFrame(f, f, f, 0);
+  const groups: { pairs: [number, number][]; inserts: number }[] =
+    kind === 'crow'
+      ? [
+          { pairs: [[0, 1], [1, 2], [2, 3], [3, 0]], inserts: 2 },
+          { pairs: [[3, 4], [4, 0]], inserts: 1 },
+          { pairs: [[5, 6]], inserts: 2 },
+        ]
+      : [
+          { pairs: [[0, 1], [1, 2], [2, 3], [3, 0]], inserts: 2 },
+          { pairs: [[4, 5], [5, 0]], inserts: 1 },
+          { pairs: [[6, 7], [7, 8]], inserts: 2 },
+        ];
+  let app = info.frames;
+  for (const g of groups) {
+    for (const [a, b] of g.pairs) {
+      for (let k = 1; k <= g.inserts; k++) putFrame(app++, a, b, k / (g.inserts + 1));
+    }
+  }
+  wctx.putImageData(wimg, 0, 0);
+  const tex = scene.textures.addCanvas(key, wide)!;
+  for (let f = 0; f < total; f++) tex.add(f, 0, f * info.w, 0, info.w, info.h);
   makeAnims(scene, kind, key);
   return key;
 }
 
 function makeAnims(scene: Phaser.Scene, kind: AnimalKind, key: string): void {
   const info = ANIMAL_FRAMES[kind];
-  const fr = (list: number[]) => list.map((frame) => ({ key, frame }));
-  scene.anims.create({ key: `${key}_walk`, frames: fr(info.walk), frameRate: info.walkRate, repeat: -1 });
-  scene.anims.create({ key: `${key}_attack`, frames: fr(info.attack), frameRate: kind === 'crow' ? 1 : 12 });
-  scene.anims.create({ key: `${key}_death`, frames: fr(info.death), frameRate: kind === 'crow' ? 6 : 10 });
+  const seq = ANIMAL_SEQS[kind];
+  const total = scene.textures.get(key).frameTotal - 1;
+  const expanded = total > seq.original;
+  const fr = (list: readonly number[]) => list.filter((f) => f < total).map((frame) => ({ key, frame }));
+  // 逐格補幀：移動 4→12 格、攻擊與死亡同步加密，總時長不變
+  scene.anims.create({ key: `${key}_walk`, frames: fr(expanded ? seq.walk : info.walk), frameRate: expanded ? info.walkRate * 3 : info.walkRate, repeat: -1 });
+  scene.anims.create({ key: `${key}_attack`, frames: fr(expanded ? seq.attack : info.attack), frameRate: kind === 'crow' ? 18 : 18 });
+  scene.anims.create({ key: `${key}_death`, frames: fr(expanded ? seq.death : info.death), frameRate: kind === 'crow' ? 12 : 23 });
 }

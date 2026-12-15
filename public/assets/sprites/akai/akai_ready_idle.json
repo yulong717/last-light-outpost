@@ -36,6 +36,38 @@
    ],
    "angle": 300,
    "_manual": true
+  },
+  {
+   "hand": [
+    42.0,
+    23.5
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    42.0,
+    24.0
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    42.0,
+    25.5
+   ],
+   "angle": 300.0,
+   "_manual": true
+  },
+  {
+   "hand": [
+    42.0,
+    25.0
+   ],
+   "angle": 300.0,
+   "_manual": true
   }
  ],
  "_report": "akai_ready_idle_report.json"

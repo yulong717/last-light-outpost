@@ -6,6 +6,7 @@ import { Expedition, playerExploreHp } from '../explore/Expedition';
 import { lookFor } from '../art/EventArt';
 import { ensureHeroTexture } from '../art/HeroArt';
 import { gripKey, gripSheet, rotFrame, rotatedWeapon, type GripSheet } from '../art/MeleeGrip';
+import { AKAI_MELEE_SEQ } from '../art/frameAnim';
 import { civilianTexture } from '../art/CrewArt';
 import { stripArms } from '../art/WeaponArt';
 import { zombieBaseOf } from '../art/ZombieComposer';
@@ -619,7 +620,7 @@ export class SiegeScene extends Phaser.Scene {
       if (k >= 1) this.swingT = -1;
       else {
         data = d;
-        frame = Math.min(d.frames.length - 1, Math.floor(k * d.frames.length));
+        frame = AKAI_MELEE_SEQ[Math.min(AKAI_MELEE_SEQ.length - 1, Math.floor(k * AKAI_MELEE_SEQ.length))];
         s.anims.stop();
         s.setTexture(gripKey('akai', 'swing'), frame);
       }
@@ -628,7 +629,7 @@ export class SiegeScene extends Phaser.Scene {
       const want = dir ? 'akai_ready_walk' : 'akai_ready_idle';
       if (s.anims.currentAnim?.key !== want || !s.anims.isPlaying) s.play(want);
       data = this.cache.json.get(`${want}_data`) as GripSheet | undefined;
-      frame = Math.max(0, (s.anims.currentFrame?.index ?? 1) - 1);
+      frame = Math.max(0, Number(s.frame.name) || 0); // 補幀交錯播放：用實際影格編號
     }
     if (!data?.frames?.length) return;
     frame = Math.min(frame, data.frames.length - 1);
