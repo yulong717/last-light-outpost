@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from './config';
 import { BootScene } from './scenes/BootScene';
 import { MenuScene } from './scenes/MenuScene';
 import { DefenseScene } from './scenes/DefenseScene';
@@ -23,7 +22,8 @@ import { AssaultScene } from './scenes/AssaultScene';
 import { PauseScene } from './scenes/PauseScene';
 import { GameState } from './state/GameState';
 import { AudioManager } from './audio/AudioManager';
-import { HiResPlugin, RENDER_SCALE, syncCanvasSmoothing } from './render/RenderScale';
+import { HiResPlugin, RENDER_INFO, syncCanvasSmoothing } from './render/RenderScale';
+import { textureBudgetStats } from './render/installTextureBudget';
 
 // 音效：第一次點擊／按鍵時解鎖（手機瀏覽器的自動播放限制），M 鍵靜音
 AudioManager.install();
@@ -31,9 +31,10 @@ AudioManager.install();
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  // 畫布用整數倍的實際像素繪製，鏡頭再放大回來：版面仍是 640×360，但文字與像素都更清晰
-  width: GAME_WIDTH * RENDER_SCALE,
-  height: GAME_HEIGHT * RENDER_SCALE,
+  // 畫布預設至少 1280×720（邏輯 640×360 × RENDER_SCALE），鏡頭再放大回來：
+  // 版面仍是 640×360，但文字與 2 倍素材都以實際像素繪製（src/render/scalePolicy.ts）
+  width: RENDER_INFO.canvasWidth,
+  height: RENDER_INFO.canvasHeight,
   backgroundColor: '#111318',
   pixelArt: true,
   roundPixels: true,
@@ -55,5 +56,6 @@ const game = new Phaser.Game({
 
 syncCanvasSmoothing(game);
 
-// 開發模式下掛到 window，方便在主控台或自動化測試裡操作場景
-if (import.meta.env.DEV) Object.assign(window, { __game: game, __state: GameState, __audio: AudioManager });
+// 開發模式下掛到 window，方便在主控台或自動化測試裡操作場景與量測渲染／貼圖預算
+if (import.meta.env.DEV)
+  Object.assign(window, { __game: game, __state: GameState, __audio: AudioManager, __render: RENDER_INFO, __textureBudget: textureBudgetStats });

@@ -1,25 +1,20 @@
 import Phaser from 'phaser';
 import { HIRES_GEN_IMAGES, HIRES_GEN_SHEETS } from './hiresManifest';
+import { SCALE_DECISION } from './scalePolicy';
 
 /**
- * 128 解析度試做（2 倍素材）。
+ * 2 倍素材（1280×720 規格的素材密度，docs/ART_STYLE_SPEC.md §0）。
  *
- * 畫布本來就以 RENDER_SCALE（≥2）倍繪製、鏡頭放大回 640×360 邏輯座標（src/render/RenderScale.ts）。
+ * 畫布預設以 RENDER_SCALE（≥2）倍繪製、鏡頭放大回 640×360 邏輯座標（src/render/RenderScale.ts）。
  * HIRES 打開時，下面列的 key 改載入 2 倍尺寸的 PNG（public/assets/sprites/hires/），載入後把每個影格的
- * 「顯示尺寸」減半、UV 不變：遊戲程式看到的寬高、座標、握把點都和 64 版一樣，畫面上 1 個貼圖像素＝1 個螢幕像素。
- * 沒有 2 倍版的素材照舊用 64 版（在 2 倍畫布上像素比較粗）。
+ * 「顯示尺寸」減半、UV 不變：遊戲程式看到的寬高、座標、握把點都和 64 版一樣，
+ * 在 1280×720 畫布上 1 個素材像素＝1 個畫布像素。沒有 2 倍版的素材照舊用 64 版（像素比較粗）。
  *
- * 預設開啟（全面 128，2026-12-02）。除錯用：網址加 ?hires=0 或 localStorage llo_hires=0 改回 64 素材。
+ * 是否開啟由 scalePolicy 統一決策：預設開；?hires=0／localStorage llo_hires=0 改回 64 素材
+ * （畫布維持 ≥2 倍、文字仍清晰），低階手機／省流量自動降級，?hires=1 可強制開回來。
+ * 覆蓋率清單用 `npm run audit:hires` 量測（tools/hires/audit_coverage.mjs）。
  */
-export const HIRES: boolean = (() => {
-  try {
-    const q = new URLSearchParams(window.location.search);
-    if (q.has('hires')) return q.get('hires') !== '0';
-    return window.localStorage?.getItem('llo_hires') !== '0';
-  } catch {
-    return true;
-  }
-})();
+export const HIRES: boolean = SCALE_DECISION.hires;
 
 /** 2 倍素材對 64 版的倍率 */
 export const HIRES_K = 2;
@@ -47,6 +42,10 @@ const IMAGES: string[] = [
   // 隊員底圖 18 人＋部位遮罩（遮罩是 64 版最近鄰放大，CrewArt 換裝時縮回 64 判斷）
   'crew_bases',
   'crew_bases_regions',
+  // 主角射擊部位遮罩（最近鄰精確放大）＋QTE 撲屍剪影
+  'player_regions',
+  'qte_lunge_side',
+  'qte_lunge_high',
 ];
 
 /** 影格表：key、64 版影格寬高、有沒有握把 json（`${key}_data`） */
@@ -78,6 +77,27 @@ const SHEETS: [string, number, number, boolean][] = [
   ['zombie_basic', 64, 64, false],
   ['zombie_brute', 72, 72, false],
   ['zombie_runner', 64, 64, false],
+  // 主角射擊/換彈＋阿凱舊武器表（tools/hires/upscale_remaining_characters.py）
+  ['player', 64, 64, false],
+  ['player_reload', 64, 64, false],
+  ['akai_ai_idle_bat', 64, 72, false],
+  ['akai_ai_idle_knife', 64, 72, false],
+  ['akai_ai_idle_machete', 64, 72, false],
+  ['akai_ai_walk_bat', 64, 72, false],
+  ['akai_ai_walk_knife', 64, 72, false],
+  ['akai_ai_walk_machete', 64, 72, false],
+  ['akai_ai_melee', 64, 72, false],
+  ['akai_ai_melee2', 64, 72, false],
+  ['akai_ai_melee3', 64, 72, false],
+  ['akai_ai_melee_knife_1', 64, 72, false],
+  ['akai_ai_melee_knife_2', 64, 72, false],
+  ['akai_ai_melee_knife_3', 64, 72, false],
+  ['akai_ai_melee_knife_4', 64, 72, false],
+  ['akai_ai_melee_knife_dash', 64, 72, false],
+  ['akai_ai_melee_machete_1', 64, 72, false],
+  ['akai_ai_melee_machete_2', 64, 72, false],
+  ['akai_ai_melee_machete_dash', 64, 72, false],
+  ['akai_ai_melee_machete_3', 64, 80, false],
 ];
 
 const ALL_IMAGES = [...IMAGES, ...HIRES_GEN_IMAGES];
@@ -189,9 +209,8 @@ export function applyHiResAssets(scene: Phaser.Scene): void {
     const tex = scene.textures.get(key);
     if (tex.source[0].width < 2) continue;
     if ((tex as unknown as { __hires?: true }).__hires) continue;
-    // TileSprite 會照影格的 cut 範圍把來源複製成平鋪用貼圖，縮過的影格只會複製到左上 1/4：另存一份原尺寸給平鋪用
-    if (key.startsWith('scenery_') && ALL_IMAGES.includes(key) && !scene.textures.exists(`${key}__full`))
-      scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
+    // 平鋪用的原尺寸副本（__full）不在這裡預先建立：每張都是另一份 GPU 貼圖，
+    // 沒被平鋪的 scenery 圖白佔記憶體；改由 hiResTile 第一次用到時才建。
     wrapOversizedSheet(scene, tex);
     shrinkTexture(tex, HIRES_K);
   }
@@ -215,9 +234,16 @@ export function isHiRes(scene: Phaser.Scene, key: string): boolean {
   return HIRES && !!(scene.textures.exists(key) && (scene.textures.get(key) as unknown as { __hires?: true }).__hires);
 }
 
-/** 平鋪用：2 倍貼圖改用原尺寸那份＋tileScale 1/2，平鋪週期和顯示大小才跟 64 版一樣 */
+/**
+ * 平鋪用：2 倍貼圖改用原尺寸那份＋tileScale 1/2，平鋪週期和顯示大小才跟 64 版一樣。
+ * TileSprite 會照影格的 cut 範圍把來源複製成平鋪用貼圖，縮過的影格只會複製到左上 1/4，
+ * 所以要另存一份原尺寸（__full）；第一次用到才建，沒平鋪的圖不佔 GPU 記憶體。
+ */
 export function hiResTile(scene: Phaser.Scene, key: string): { key: string; scale: number } {
-  return isHiRes(scene, key) && scene.textures.exists(`${key}__full`) ? { key: `${key}__full`, scale: 1 / HIRES_K } : { key, scale: 1 };
+  if (!isHiRes(scene, key)) return { key, scale: 1 };
+  if (!scene.textures.exists(`${key}__full`))
+    scene.textures.addImage(`${key}__full`, scene.textures.get(key).getSourceImage() as HTMLImageElement);
+  return { key: `${key}__full`, scale: 1 / HIRES_K };
 }
 
 /**

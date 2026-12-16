@@ -5,6 +5,9 @@ import { STAGE_ART } from '../data/route';
 import { facModuleFiles } from '../scenery/FacadeModules';
 import { applyHiResAssets, loadHiRes, shrinkTexture } from './HiResAssets';
 import { showLoading } from './loadingUi';
+import { packOfKey, type AssetPack } from './packPolicy';
+
+export { packOfKey, type AssetPack } from './packPolicy';
 
 /**
  * 資產分包延遲載入。
@@ -18,16 +21,6 @@ import { showLoading } from './loadingUi';
  * 兩條路徑都齊全。載完呼叫 finalizeAssetPacks 做縮圖與動畫註冊。
  */
 
-export type AssetPack =
-  | 'lucky' // 好運姐動作影格＋彩券行互動物件（小包，選角也要用）
-  | 'luckyInterior' // 好運姐篇室內房間背景 30 張（最大的一包，約 12.6MiB）
-  | 'exploreArt' // 探索事件分鏡、QTE 漫畫格
-  | 'stageArt' // 大地圖章節插圖與面板圖
-  | 'outpostArt' // 後期據點建築模組與替代遠景／地面
-  | 'interiorArt' // 一般室內牆與地板（探索室內事件、好運姐房間備用牆）
-  | 'siegeArt' // 圍困救援背景
-  | 'animal' // 屍犬／屍鴉／屍熊（只有 128 版，64 模式由 AnimalArt 程式畫）
-  | 'armoryDisplay'; // 軍械庫武器展示圖
 
 /** 軍械庫展示圖涵蓋的武器（BootScene 的槍枝／近戰清單同源） */
 export const GUN_IDS = ['m1911', 'python', 'mp5', 'm4a1', 'ak47', 'coach', 'm1014', 'barrett', 'm249', 'crossbow'];
@@ -46,20 +39,6 @@ const INTERIOR_NAMES = [
 ];
 const OUTPOST_NAMES = ['far_hills', 'far_industrial', 'mid_suburb', 'ground_dirt', 'ground_concrete', 'ground_court', 'ground_asphalt'];
 const SIEGE_NAMES = ['siege_street', 'siege_bus', 'siege_store'];
-
-/** 這個貼圖 key 屬於哪個延遲包；null = 核心包（開機就載） */
-export function packOfKey(key: string): AssetPack | null {
-  if (/^scenery_lt_/.test(key)) return 'luckyInterior';
-  if (/^lucky_/.test(key) || /^prop_lt_/.test(key)) return 'lucky';
-  if (/^(comic_|evart_|qte_)/.test(key)) return 'exploreArt';
-  if (/^stagebn?_/.test(key)) return 'stageArt';
-  if (/^scenery_(fac_|far_hills|far_industrial|mid_suburb|ground_(dirt|concrete|court|asphalt))/.test(key)) return 'outpostArt';
-  if (/^scenery_(int_|floor_)/.test(key)) return 'interiorArt';
-  if (/^scenery_siege_/.test(key)) return 'siegeArt';
-  if (/^animal_/.test(key)) return 'animal';
-  if (/^wpn_.+_(disp|big)$/.test(key)) return 'armoryDisplay';
-  return null;
-}
 
 /** 把一個包的 128 版＋64 版備用圖排進 Loader；回傳實際排入的檔案數（已載過的會被略過） */
 export function queueAssetPacks(scene: Phaser.Scene, packs: AssetPack[]): number {

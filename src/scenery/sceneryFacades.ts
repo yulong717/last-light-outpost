@@ -107,7 +107,7 @@ export function shopfrontImages(scene: Phaser.Scene, W: number, t: LocationTheme
         for (let n = 0; n < 30; n++) p.rect(rnd.between(0, gw - 16), B - rnd.between(4, 40), rnd.between(8, 22), rnd.between(4, 12), tone(t.wall, rnd.frac() * 0.2 - 0.1));
         for (let n = 0; n < 4; n++) p.line(20 + n * 30, B - 30, 26 + n * 30, B - 90 - n * 10, 0x5a3a22);
         sidewalkTrim(p, gw);
-      });
+      }, gkey, { detail: true });
       scene.add.image(x, 0, gkey).setOrigin(0).setScrollFactor(1, 1).setDepth(-70);
       x += gw;
       last = 'gap';

@@ -206,25 +206,48 @@ export function addHiResCanvas(
   if (frames.length > 1 && (cv.width > MAX_TEXTURE_SIZE || cv.height > MAX_TEXTURE_SIZE)) {
     const packed = document.createElement('canvas');
     const placed: [string | number, number, number, number, number][] = [];
-    let x = 0;
-    let y = 0;
-    let rowH = 0;
-    let maxX = 0;
-    for (const [n, fx, fy, w, h] of frames) {
-      const pw = w * K;
-      const ph = h * K;
-      if (x + pw > MAX_TEXTURE_SIZE && x > 0) {
-        x = 0;
-        y += rowH;
-        rowH = 0;
+    // 等尺寸影格（霧屍／隊員都是）：挑面積最小的格狀排法。
+    // 舊的貪婪排法把 69 格塞成 8192×256（8MiB，近半是空白），最佳排法 35×2 格只要 4480×256（4.4MiB）。
+    const uniform = frames.every(([, , , w, h]) => w === frames[0][3] && h === frames[0][4]);
+    if (uniform) {
+      const pw = frames[0][3] * K;
+      const ph = frames[0][4] * K;
+      let bestCols = 1;
+      let bestArea = Infinity;
+      for (let cols = 1; cols <= frames.length; cols++) {
+        if (cols * pw > MAX_TEXTURE_SIZE) break;
+        const rows = Math.ceil(frames.length / cols);
+        if (rows * ph > MAX_TEXTURE_SIZE) continue;
+        const area = cols * pw * rows * ph;
+        if (area < bestArea) {
+          bestArea = area;
+          bestCols = cols;
+        }
       }
-      placed.push([n, fx, fy, x, y]);
-      x += pw;
-      maxX = Math.max(maxX, x);
-      rowH = Math.max(rowH, ph);
+      frames.forEach(([n, fx, fy], i) => placed.push([n, fx, fy, (i % bestCols) * pw, Math.floor(i / bestCols) * ph]));
+      packed.width = bestCols * pw;
+      packed.height = Math.ceil(frames.length / bestCols) * ph;
+    } else {
+      let x = 0;
+      let y = 0;
+      let rowH = 0;
+      let maxX = 0;
+      for (const [n, fx, fy, w, h] of frames) {
+        const pw = w * K;
+        const ph = h * K;
+        if (x + pw > MAX_TEXTURE_SIZE && x > 0) {
+          x = 0;
+          y += rowH;
+          rowH = 0;
+        }
+        placed.push([n, fx, fy, x, y]);
+        x += pw;
+        maxX = Math.max(maxX, x);
+        rowH = Math.max(rowH, ph);
+      }
+      packed.width = maxX;
+      packed.height = y + rowH;
     }
-    packed.width = maxX;
-    packed.height = y + rowH;
     const pcx = packed.getContext('2d')!;
     frames.forEach(([, fx, fy, w, h], i) => {
       pcx.drawImage(cv, fx * K, fy * K, w * K, h * K, placed[i][3], placed[i][4], w * K, h * K);

@@ -11,6 +11,7 @@ import { pixelText } from '../utils/text';
 import { rumble } from '../feel/Haptics';
 import { DODGE } from '../data/minigames';
 import { installPause } from './PauseScene';
+import { toLogical } from '../render/RenderScale';
 
 export interface QteData {
   spec: QteSpec;
@@ -546,12 +547,13 @@ export class QteScene extends Phaser.Scene {
     // 觸控：在畫面上滑動也行（往左滑＝左閃、往下滑＝蹲）
     let sw: { x: number; y: number } | null = null;
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      sw = over.length === 0 ? { x: p.x, y: p.y } : null;
+      sw = over.length === 0 ? toLogical(p.x, p.y) : null;
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (!sw) return;
-      const dx = p.x - sw.x;
-      const dy = p.y - sw.y;
+      const up = toLogical(p.x, p.y);
+      const dx = up.x - sw.x;
+      const dy = up.y - sw.y;
       sw = null;
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
       if (Math.abs(dx) >= Math.abs(dy)) press(dx < 0 ? 'left' : 'right');

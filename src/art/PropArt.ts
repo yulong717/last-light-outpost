@@ -1226,6 +1226,7 @@ export function createPropTextures(scene: Phaser.Scene): void {
     frameSheet(scene, propKey(id), art.w, art.h, art.frames ?? 1, art.draw, {
       scale: [S, sy],
       outline: !NO_OUTLINE.has(id),
+      detail: true,
       sat: KEEP_SAT.has(id) ? 1 : id.startsWith('car_') || id === 'policecar' ? 0.92 : 0.85,
     });
   }

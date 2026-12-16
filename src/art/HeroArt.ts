@@ -12,7 +12,7 @@ import { ensureLuckyPortrait } from './LuckyArt';
 /**
  * 三位主角各自的像素形象（不再共用同一張圖染色）。
  * 用隊員底圖（PixelLab 重畫的不同人）當身體，固定外觀，再加上只有主角才有的細節：
- * - 阿凱：棒球隊白色條紋球衣、背號 7、深藍球帽、紅色護腕
+ * - 阿凱：紅上衣、卡其短褲、球棒（720 人台標準）
  * - 馬克：迷彩軍裝、戰術背心、夜視鏡座、無線電天線、臂章
  * - 好運姐：酒紅大波浪長髮、豹紋外套、金耳環金項鍊、紅唇
  * 圖在開場（BootScene）畫一次，key 是 hero_<id>，擦掉手臂的身體是 hero_<id>_body。
@@ -64,13 +64,13 @@ export const HERO_LOOKS: Record<HeroId, HeroLook> = {
       recolor: { hair: true, top: true, bottom: true },
       hair: 0,
       skin: 0,
-      jacket: 13, // 白色球衣
-      pants: 2,
-      head: 'cap',
+      jacket: 6, // 紅上衣（720 人台標準）
+      pants: 7, // 卡其短褲
+      head: null,
       headColor: 2,
       widen: -1,
       // 等比縮放：原生高 61 → M 56（見 HERO_DISPLAY_H）
-      build: { w: 56 / 61, h: 56 / 61 },
+      build: { w: 1, h: 1 },
     }),
     decorate: (d) => {
       // 球衣深藍細條紋
@@ -98,7 +98,7 @@ export const HERO_LOOKS: Record<HeroId, HeroLook> = {
       face: ['stubble'],
       widen: 1,
       // 等比縮放：原生高 61 → L 60（見 HERO_DISPLAY_H）
-      build: { w: 60 / 61, h: 60 / 61 },
+      build: { w: 1, h: 1 },
     }),
     decorate: (d) => {
       const A = d.anchors;
@@ -129,7 +129,7 @@ export const HERO_LOOKS: Record<HeroId, HeroLook> = {
       pants: 5,
       widen: -1,
       // 等比縮放：原生高 58 → M 56（見 HERO_DISPLAY_H）
-      build: { w: 56 / 58, h: 56 / 58 },
+      build: { w: 1, h: 1 },
     }),
     extraHair: true,
     decorate: (d) => {
@@ -190,9 +190,9 @@ function ensurePaintedHero(scene: Phaser.Scene, id: HeroId): string | null {
 
 /** 主角顯示高（邏輯 px，腳底到頭頂）：原生高量自影格第 0 格，目標依體型表 S48／M56／L60／XL62 */
 export const HERO_DISPLAY_H: Record<HeroId, { native: number; target: number }> = {
-  student: { native: 61, target: 56 }, // 阿凱 M
-  soldier: { native: 61, target: 60 }, // 馬克 L
-  lucky: { native: 58, target: 56 }, // 好運姐 M
+  student: { native: 56, target: 56 }, // 阿凱 M
+  soldier: { native: 60, target: 60 }, // 馬克 L
+  lucky: { native: 56, target: 56 }, // 好運姐 M
 };
 
 /**

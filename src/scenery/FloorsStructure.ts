@@ -9,6 +9,56 @@ import { pixelText } from '../utils/text';
  */
 export const FLOORS_PAD = 180;
 
+// ── 1280x720 半像素材質細節（Graphics 座標是邏輯像素，0.5 = 一個畫布像素）──
+type G = Phaser.GameObjects.Graphics;
+
+/** 混凝土牆：模板縫、繫桿孔、裂紋與水漬（確定性亂數） */
+function concreteDetail(g: G, x: number, y: number, w: number, h: number, rnd: Phaser.Math.RandomDataGenerator): void {
+  g.fillStyle(0x2c2e30, 0.55);
+  for (let sx = x + 24; sx < x + w - 8; sx += 32) g.fillRect(sx, y + 2, 0.5, h - 4); // 模板縫
+  for (let sy = y + 18; sy < y + h - 6; sy += 24) g.fillRect(x + 2, sy, w - 4, 0.5);
+  g.fillStyle(0x1e2022, 0.8);
+  for (let sx = x + 16; sx < x + w - 8; sx += 32)
+    for (let sy = y + 12; sy < y + h - 6; sy += 24) g.fillRect(sx, sy, 1, 1); // 繫桿孔
+  // 裂紋：往下偏的隨機漫步
+  g.fillStyle(0x222426, 0.85);
+  for (let n = 0; n < Math.max(1, Math.floor(w / 160)); n++) {
+    let cx = x + rnd.between(8, Math.max(9, w - 8));
+    let cy = y + rnd.between(2, Math.max(3, Math.floor(h / 3)));
+    for (let i = 0; i < rnd.between(8, 20) && cy < y + h - 2; i++) {
+      g.fillRect(cx, cy, 0.5, 1);
+      cy += rnd.frac() < 0.75 ? 1 : 0;
+      cx += rnd.between(-1, 1) * 0.5;
+    }
+  }
+  // 水漬：上緣往下拖的半透明深痕
+  g.fillStyle(0x2a2c2a, 0.35);
+  for (let n = 0; n < Math.max(1, Math.floor(w / 120)); n++)
+    g.fillRect(x + rnd.between(4, Math.max(5, w - 8)), y, rnd.between(2, 5), rnd.between(10, Math.max(11, Math.floor(h / 2))));
+  // 顆粒
+  g.fillStyle(0x9a9c96, 0.35);
+  for (let n = 0; n < w * h / 900; n++) g.fillRect(x + rnd.frac() * w, y + rnd.frac() * h, 0.5, 0.5);
+}
+
+/** 玻璃反光：左上斜向亮線（半像素） */
+function glassGlint(g: G, x: number, y: number, w: number, h: number): void {
+  g.fillStyle(0x7c9aab, 0.4);
+  const len = Math.min(w, h) - 6;
+  for (let i = 0; i < len; i += 0.5) g.fillRect(x + 3 + i, y + h - 4 - i, 0.5, 0.5);
+  g.fillStyle(0x7c9aab, 0.22);
+  for (let i = 0; i < len * 0.6; i += 0.5) g.fillRect(x + 7 + i, y + h - 4 - i, 0.5, 0.5);
+}
+
+/** 磚縫：水平灰縫半像素＋交錯直縫 */
+function brickSeams(g: G, x: number, y: number, w: number, h: number, c: number, a = 0.6): void {
+  g.fillStyle(c, a);
+  for (let sy = y + 4; sy < y + h; sy += 4) {
+    g.fillRect(x, sy, w, 0.5);
+    const off = (Math.floor((sy - y) / 4) % 2) * 6;
+    for (let sx = x + off + 6; sx < x + w; sx += 12) g.fillRect(sx, sy - 4, 0.5, 4);
+  }
+}
+
 /**
  * 多樓層據點（爛尾樓工地）的前景結構：剖面看進去的三層水泥骨架、樓梯、鷹架走道與爬梯。
  * 背景（後排大樓、塔吊）是 SceneryBuilder 的 facadeSite，這裡整片蓋在它上面，只留最上面的天空。
@@ -31,6 +81,7 @@ export function drawFloorsStructure(scene: Phaser.Scene, def: FloorsDef, baseX: 
   // ── 右邊：隔壁兩層樓的店面，前面整排鷹架 ──
   const nTop = top - 12;
   back.fillStyle(0x4a4440, 1).fillRect(bx, nTop, worldW - bx, yF1 - nTop);
+  brickSeams(back, bx, nTop, worldW - bx, yF1 - nTop, 0x38322e);
   back.fillStyle(0x6a625a, 1).fillRect(bx, nTop - 4, worldW - bx, 5);
   for (let x = bx + 30; x < worldW - 40; x += rnd.between(80, 110)) {
     // 二樓窗（有的裝鐵窗）
@@ -39,6 +90,7 @@ export function drawFloorsStructure(scene: Phaser.Scene, def: FloorsDef, baseX: 
     back.fillStyle(0x6a6e74, 1).fillRect(x - 2, wy - 2, 38, 2).fillRect(x - 2, wy + 40, 38, 3);
     if (rnd.frac() < 0.4) for (let k = 4; k < 34; k += 6) back.fillStyle(0x3a3e44, 1).fillRect(x + k, wy, 1, 40);
     if (rnd.frac() < 0.08) back.fillStyle(0xf0d890, 0.35).fillRect(x + 2, wy + 2, 30, 36);
+    else glassGlint(back, x, wy, 34, 40);
   }
   // 一樓：拉下來的鐵捲門
   const sTop = ys[1] + 16;
@@ -66,6 +118,7 @@ export function drawFloorsStructure(scene: Phaser.Scene, def: FloorsDef, baseX: 
     const y1 = floorY - 4;
     const w = lv[i + 1].x1 ? Math.min(lv[i + 1].x1!, bx) : bx;
     back.fillStyle(i === 0 ? 0x3a3c3f : 0x45474a, 1).fillRect(0, y0, w, y1 - y0);
+    concreteDetail(back, 0, y0, w, y1 - y0, rnd);
     // 沒砌完的牆：一格一格的空洞，看出去是夜空
     for (let x = baseX + 70; x < w - 50; x += 92) {
       if (i === 0 && rnd.frac() < 0.5) {
@@ -101,6 +154,9 @@ export function drawFloorsStructure(scene: Phaser.Scene, def: FloorsDef, baseX: 
     front.fillStyle(0x8a8a86, 1).fillRect(0, y - 4, w, 9);
     front.fillStyle(0xa8a8a2, 1).fillRect(0, y - 4, w, 1);
     front.fillStyle(0x6a6a68, 1).fillRect(0, y + 5, w, 8);
+    front.fillStyle(0x7e7e78, 0.8).fillRect(0, y + 5, w, 0.5); // 樓板正面半像素亮緣
+    front.fillStyle(0x4c4c4a, 0.7);
+    for (let sx = 18; sx < w - 10; sx += 44) front.fillRect(sx, y + 6, 0.5, 6); // 板縫
     front.fillStyle(0x3a3a3a, 1).fillRect(0, y + 12, w, 1);
     for (let k = 0; k < 5; k++) front.fillStyle(0x7a5a44, 1).fillRect(w, y + 1 + k * 2, rnd.between(4, 10), 1);
   }
@@ -163,6 +219,7 @@ export function drawFloorsStructure(scene: Phaser.Scene, def: FloorsDef, baseX: 
 
   // 鏡頭多捲出來的左邊：隔壁的老公寓（整面牆，鐵窗、冷氣、排水管）
   back.fillStyle(0x34302e, 1).fillRect(-FLOORS_PAD, 0, FLOORS_PAD, GAME_HEIGHT);
+  brickSeams(back, -FLOORS_PAD, 0, FLOORS_PAD, yF1, 0x282422);
   for (let y = 4; y < GAME_HEIGHT; y += 8) back.fillStyle(0x2a2624, 1).fillRect(-FLOORS_PAD, y, FLOORS_PAD, 1);
   for (let y = 30; y < yF1 - 40; y += 74) {
     for (const x of [-FLOORS_PAD + 26, -FLOORS_PAD + 100]) {
@@ -222,6 +279,7 @@ export function drawHouseStructure(scene: Phaser.Scene, def: FloorsDef, baseX: n
   back.fillStyle(0x4a7aa8, 1).fillRect(40, roofY - 34, 30, 3);
   // 二樓：磁磚外牆、紅色鐵窗、晾衣竿
   back.fillStyle(0xc8bca0, 1).fillRect(0, roofY - 8, bx, y2 - roofY + 4);
+  brickSeams(back, 0, roofY - 8, bx, y2 - roofY + 4, 0xa89a80, 0.45);
   for (let y = roofY - 6; y < y2; y += 6) back.fillStyle(0xb0a488, 1).fillRect(0, y, bx, 1);
   for (let x = 0; x < bx; x += 12) back.fillStyle(0xb8ac90, 1).fillRect(x, roofY - 8, 1, y2 - roofY + 4);
   for (const wx of [130, 210]) {
@@ -229,6 +287,7 @@ export function drawHouseStructure(scene: Phaser.Scene, def: FloorsDef, baseX: n
     for (let k = 3; k < 46; k += 5) back.fillStyle(0xa83a2a, 1).fillRect(wx + k, roofY + 6, 1, 44);
     back.fillStyle(0xa83a2a, 1).fillRect(wx, roofY + 6, 46, 2).fillRect(wx, roofY + 48, 46, 2);
     if (rnd.frac() < 0.5) back.fillStyle(0xf0d890, 0.3).fillRect(wx + 2, roofY + 8, 42, 40);
+    else glassGlint(back, wx, roofY + 6, 46, 44);
   }
   // 陽台門（樓梯上來的那扇）
   back.fillStyle(0x5a4030, 1).fillRect(baseX + 8, y2 - 52, 30, 50);

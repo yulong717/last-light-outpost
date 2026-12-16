@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "audit:hires": "node tools/hires/audit_coverage.mjs"
   },
   "dependencies": {
     "phaser": "^3.90.0"

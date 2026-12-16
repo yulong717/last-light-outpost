@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { isHiRes } from '../render/HiResAssets';
+import { isHiRes, shrinkTexture } from '../render/HiResAssets';
 import { SANDBAG_PAL } from './PropArt';
-import { postProcess, selout } from './Painter';
+import { PAINT_K, detailPass, postProcess, selout } from './Painter';
 
 /**
  * 據點建築的像素圖，全部用程式畫（ART_STYLE_SPEC §2：左上 45° 光、1px selout 外框、
@@ -30,20 +30,24 @@ function sheet(
     if (isHiRes(scene, key)) return;
     scene.textures.remove(key);
   }
-  const t = scene.textures.createCanvas(key, w * frames, h)!;
+  // 1280x720：以 PAINT_K 倍像素繪製（座標照舊用邏輯像素、px 內部放大），顯示尺寸縮回 w×h
+  const K = PAINT_K;
+  const t = scene.textures.createCanvas(key, w * frames * K, h * K)!;
   const ctx = t.getContext();
   for (let f = 0; f < frames; f++) {
-    const ox = f * w;
+    const ox = f * w * K;
     const rnd = new Phaser.Math.RandomDataGenerator([key]);
     const px: Px = (x, y, c, pw = 1, ph = 1) => {
       ctx.fillStyle = `#${c.toString(16).padStart(6, '0')}`;
-      ctx.fillRect(ox + x, y, pw, ph);
+      ctx.fillRect(ox + x * K, y * K, pw * K, ph * K);
     };
     draw(px, f, rnd);
-    postProcess(ctx, ox, 0, w, h, { outline: true, sat: 0.9 });
-    t.add(f, 0, ox, 0, w, h);
+    if (K > 1) detailPass(ctx, ox, 0, w * K, h * K, `${key}:${f}`);
+    postProcess(ctx, ox, 0, w * K, h * K, { outline: true, sat: 0.9 }, K);
+    t.add(f, 0, ox, 0, w * K, h * K);
   }
   t.refresh();
+  if (K > 1) shrinkTexture(t, K);
 }
 
 /** 一個沙包：圓角長方形，左上亮、右下暗，中間一條綁繩（同 PropArt.sandbag） */

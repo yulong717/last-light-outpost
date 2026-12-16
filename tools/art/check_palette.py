@@ -166,7 +166,9 @@ def main() -> int:
         group = group_of(rel)
         if group == "exclude":
             continue
-        rows.append(measure_file(f, rel, all_set if group == "illus" else main_set, ink))
+        # 48+8 標準：角色/霧屍/動物可用保留色（血、火、霧白等），插圖只開放前段保留色
+        pal_set = all_set if group == "illus" else set(map(tuple, all_rgb.tolist()))
+        rows.append(measure_file(f, rel, pal_set, ink))
 
     problems = sum(
         1 for r in rows for w in r["warns"] if "已知例外" not in w

@@ -16,6 +16,7 @@ import { ILLUS_ASSETS } from '../art/illusAssets';
 import { applyHiResAssets, loadHiRes, shrinkTexture } from '../render/HiResAssets';
 import { GUN_IDS, MELEE_IDS, packOfKey } from '../render/assetPacks';
 import { showLoading, type LoadingUi } from '../render/loadingUi';
+import { installTextureBudget } from '../render/installTextureBudget';
 import { AKAI_DEATH_SEQ, AKAI_HIT_SEQ, AKAI_IDLE_SEQ, AKAI_WALK_SEQ, PLAYER_RELOAD_SEQ, PLAYER_SHOOT_SEQ, zombieSeqs } from '../art/frameAnim';
 
 /** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
@@ -84,6 +85,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
+    // 執行期合成貼圖（zb_／civ_／crew_）的記憶體預算與 LRU 淘汰（src/render/textureBudget.ts）
+    installTextureBudget(this);
     // 載入進度條＋提示文字，不再黑畫面等（src/render/loadingUi.ts）
     this.loadErrors = [];
     this.loadingUi = showLoading(this, '載入中…');

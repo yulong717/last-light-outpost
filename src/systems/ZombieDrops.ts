@@ -8,6 +8,7 @@ import { describeLoot } from '../explore/Expedition';
 import { Fx } from '../fx/Fx';
 import { GameState } from '../state/GameState';
 import { iconGrid, renderIcon } from '../art/Painter';
+import { HIRES, shrinkTexture } from '../render/HiResAssets';
 
 /**
  * 職業霧屍的掉落物（夜晚防守）。數值在 src/data/drops.ts。
@@ -86,10 +87,12 @@ function ensureIcon(scene: Phaser.Scene, icon: DropIcon): string {
   const key = iconKey(icon);
   if (scene.textures.exists(key)) return key;
   const { rows, colors } = ICONS[icon];
-  const tex = scene.textures.createCanvas(key, 12, 12);
+  const k = HIRES ? 2 : 1;
+  const tex = scene.textures.createCanvas(key, 12 * k, 12 * k);
   if (!tex) return key;
-  renderIcon(tex.getContext(), iconGrid(rows, colors, ''));
+  renderIcon(tex.getContext(), iconGrid(rows, colors, ''), 0, 0, k);
   tex.refresh();
+  if (k > 1) shrinkTexture(tex, k);
   return key;
 }
 

@@ -30,8 +30,12 @@ function hex(c: number): string {
   return `#${c.toString(16).padStart(6, '0')}`;
 }
 
-/** 在畫布上畫一個部件（先外框再填色），座標已含 PAD */
-function paint(ctx: CanvasRenderingContext2D, m: string[], ox: number, oy: number): void {
+/**
+ * 在畫布上畫一個部件（先外框再填色），座標已含 PAD。
+ * K=2（1280x720）時每格畫 2x2 子像素：左上受光、右下背光、金屬刮痕與木紋在子像素上，
+ * 外框厚 2px（顯示仍 1 邏輯像素）且斜角只填靠內側子像素，輪廓斜邊更順。
+ */
+function paint(ctx: CanvasRenderingContext2D, m: string[], ox: number, oy: number, K = 1): void {
   const pts: [number, number, number][] = [];
   const has = new Set<string>();
   m.forEach((row, y) =>
@@ -49,7 +53,13 @@ function paint(ctx: CanvasRenderingContext2D, m: string[], ox: number, oy: numbe
         if (has.has(`${x + dx},${y + dy}`)) continue;
         const deep = dx > 0 || dy > 0;
         ctx.fillStyle = hex(shade(c, deep ? -0.8 : -0.66));
-        ctx.fillRect(x + dx, y + dy, 1, 1);
+        if (K === 1 || dx === 0 || dy === 0) {
+          ctx.fillRect((x + dx) * K, (y + dy) * K, K, K);
+        } else {
+          // 斜角外框只填靠填色的一半，斜邊不變鈍
+          ctx.fillRect((x + dx) * K + (dx > 0 ? 0 : K / 2), (y + dy) * K + (dy > 0 ? 0 : K / 2), K / 2, K / 2);
+          ctx.fillRect((x + dx) * K + (dx > 0 ? K / 2 : 0), (y + dy) * K + (dy > 0 ? 0 : K / 2), K / 2, K / 2);
+        }
       }
   }
   // 左上 45° 光：上緣/左緣亮、右緣/下緣暗（只有一列厚的細桿保持原色），金屬上緣再點反光
@@ -64,8 +74,25 @@ function paint(ctx: CanvasRenderingContext2D, m: string[], ox: number, oy: numbe
     else if (!left && right) col = shade(c, 0.14);
     else if (up && !down) col = shade(c, -0.3);
     else if (left && !right) col = shade(c, -0.2);
-    ctx.fillStyle = hex(col);
-    ctx.fillRect(x, y, 1, 1);
+    if (K === 1) {
+      ctx.fillStyle = hex(col);
+      ctx.fillRect(x, y, 1, 1);
+      continue;
+    }
+    // 2x2 子像素：左上亮、右下暗；金屬偶有刮痕亮點、木色偶有深紋
+    const hash = ((x * 374761393 + y * 668265263) ^ ((x * 374761393 + y * 668265263) >> 13)) >>> 0;
+    const sub = [shade(col, 0.09), col, col, shade(col, -0.11)];
+    if (metal.has(c) && hash % 23 === 0) sub[1] = shade(col, 0.4);
+    if (!metal.has(c) && hash % 17 === 0) sub[2] = shade(col, -0.24);
+    if (!metal.has(c) && hash % 29 === 0) sub[0] = shade(col, 0.22);
+    ctx.fillStyle = hex(sub[0]);
+    ctx.fillRect(x * K, y * K, K / 2, K / 2);
+    ctx.fillStyle = hex(sub[1]);
+    ctx.fillRect(x * K + K / 2, y * K, K / 2, K / 2);
+    ctx.fillStyle = hex(sub[2]);
+    ctx.fillRect(x * K, y * K + K / 2, K / 2, K / 2);
+    ctx.fillStyle = hex(sub[3]);
+    ctx.fillRect(x * K + K / 2, y * K + K / 2, K / 2, K / 2);
   }
 }
 
@@ -186,23 +213,24 @@ export function createWeaponTextures(scene: Phaser.Scene): void {
     }
     const { w, h } = size(map);
     const parts: PartName[] = ['body'];
-    canvasTexture(scene, `wpn_${id}_body`, w, h, (ctx) => paint(ctx, map.body, PAD, PAD));
+    const FK = HIRES ? HIRES_K : 1; // 字元圖武器也以 2 倍子像素繪製（顯示尺寸不變）
+    canvasTexture(scene, `wpn_${id}_body`, w, h, (ctx) => paint(ctx, map.body, PAD, PAD, FK), FK);
     for (const name of ['action', 'mag', 'hinge'] as const) {
       const p = map[name];
       if (!p) continue;
       parts.push(name);
-      canvasTexture(scene, `wpn_${id}_${name}`, w, h, (ctx) => paint(ctx, p.map, p.x + PAD, p.y + PAD));
+      canvasTexture(scene, `wpn_${id}_${name}`, w, h, (ctx) => paint(ctx, p.map, p.x + PAD, p.y + PAD, FK), FK);
     }
     canvasTexture(scene, `wpn_${id}_icon`, w, h, (ctx) => {
-      if (map.hinge) paint(ctx, map.hinge.map, map.hinge.x + PAD, map.hinge.y + PAD);
-      if (map.mag) paint(ctx, map.mag.map, map.mag.x + PAD, map.mag.y + PAD);
-      paint(ctx, map.body, PAD, PAD);
-      if (map.action) paint(ctx, map.action.map, map.action.x + PAD, map.action.y + PAD);
-    });
+      if (map.hinge) paint(ctx, map.hinge.map, map.hinge.x + PAD, map.hinge.y + PAD, FK);
+      if (map.mag) paint(ctx, map.mag.map, map.mag.x + PAD, map.mag.y + PAD, FK);
+      paint(ctx, map.body, PAD, PAD, FK);
+      if (map.action) paint(ctx, map.action.map, map.action.x + PAD, map.action.y + PAD, FK);
+    }, FK);
     // 換彈掉出去的彈匣：只畫彈匣本身（小貼圖）
     if (map.mag) {
       const mw = Math.max(...map.mag.map.map((r) => r.length)) + 2;
-      canvasTexture(scene, `wpn_${id}_magdrop`, mw, map.mag.map.length + 2, (ctx) => paint(ctx, map.mag!.map, 1, 1));
+      canvasTexture(scene, `wpn_${id}_magdrop`, mw, map.mag.map.length + 2, (ctx) => paint(ctx, map.mag!.map, 1, 1, FK), FK);
     }
     info.set(id, { map, w, h, parts });
   }
@@ -220,18 +248,32 @@ export function createWeaponTextures(scene: Phaser.Scene): void {
     ctx.fillRect(0, 0, 2, 2);
     ctx.fillStyle = hex(0x8a6a1e);
     ctx.fillRect(2, 0, 1, 2);
+    ctx.fillStyle = hex(0xffe9a8); // 半像素高光（2 倍密度）
+    ctx.fillRect(0, 0, 2, 0.5);
+    ctx.fillStyle = hex(0x6a5014);
+    ctx.fillRect(0, 1.5, 3, 0.5);
   });
   small('shell_rifle', 5, 2, (ctx) => {
     ctx.fillStyle = hex(0xd8b44a);
     ctx.fillRect(0, 0, 4, 2);
     ctx.fillStyle = hex(0x8a6a1e);
     ctx.fillRect(4, 0, 1, 2);
+    ctx.fillStyle = hex(0xffe9a8);
+    ctx.fillRect(0, 0, 4, 0.5);
+    ctx.fillStyle = hex(0x6a5014);
+    ctx.fillRect(0, 1.5, 5, 0.5);
+    ctx.fillRect(3.5, 0, 0.5, 2); // 彈殼收口
   });
   small('shell_12ga', 5, 3, (ctx) => {
     ctx.fillStyle = hex(0xb02a22);
     ctx.fillRect(0, 0, 4, 3);
     ctx.fillStyle = hex(0xc9a43a);
     ctx.fillRect(4, 0, 1, 3);
+    ctx.fillStyle = hex(0xe85a4a);
+    ctx.fillRect(0, 0, 4, 0.5);
+    ctx.fillStyle = hex(0x701812);
+    ctx.fillRect(0, 2.5, 5, 0.5);
+    ctx.fillRect(1.5, 0.5, 0.5, 2); // 殼身壓紋
   });
   // 一般彈頭（塞子彈時手上拿的）
   small('round_small', 4, 2, (ctx) => {

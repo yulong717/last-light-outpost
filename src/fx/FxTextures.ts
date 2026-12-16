@@ -42,27 +42,39 @@ export function createFxTextures(scene: Phaser.Scene): void {
   rects(scene, FX.shell, 3, 2, [
     [0, 0, 3, 1, 0xe8c25a],
     [0, 1, 3, 1, 0x9c7a2c],
+    [0, 0, 3, 0.5, 0xffe9a8], // 半像素高光
+    [0, 1.5, 3, 0.5, 0x6a5014],
+    [2.5, 0, 0.5, 2, 0x8a6a1e], // 殼底緣
   ]);
   canvas(scene, FX.streak, 12, 1, (ctx) => {
     // 由尾到頭：暗橘 → 亮黃 → 白，像素風只用 5 階
-    const steps = ['rgba(200,90,30,0.15)', 'rgba(230,140,50,0.35)', 'rgba(255,200,90,0.6)', 'rgba(255,235,160,0.9)', '#ffffff'];
-    const widths = [3, 3, 3, 2, 1];
-    let x = 0;
-    steps.forEach((c, i) => {
-      ctx.fillStyle = c;
-      ctx.fillRect(x * K, 0, widths[i] * K, K);
-      x += widths[i];
-    });
+    // 2 倍密度：10 階漸層＋中央亮芯（上下半像素較透）
+    const steps = 10;
+    for (let i = 0; i < steps; i++) {
+      const t = i / (steps - 1);
+      ctx.fillStyle = `rgba(${200 + Math.round(55 * t)},${90 + Math.round(165 * t)},${30 + Math.round(225 * t)},${0.12 + 0.88 * t * t})`;
+      const x0 = Math.floor((12 * i * K) / steps);
+      const x1 = Math.floor((12 * (i + 1) * K) / steps);
+      ctx.fillRect(x0, 0, Math.max(1, x1 - x0), K);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fillRect(9 * K, Math.floor(K / 2), 3 * K, Math.max(1, K - Math.floor(K / 2) * 2 + (K > 1 ? 0 : 0)));
   });
   rects(scene, FX.chip, 3, 2, [
     [0, 0, 3, 1, 0xb08a64],
     [0, 1, 2, 1, 0x6d4c33],
+    [0, 0, 2, 0.5, 0xd8b48a], // 木屑亮面
+    [0.5, 1, 1, 0.5, 0x4a3324], // 木紋
   ]);
-  rects(scene, FX.shadow, 24, 6, [
-    [4, 0, 16, 1, 0x000000],
-    [1, 1, 22, 4, 0x000000],
-    [4, 5, 16, 1, 0x000000],
-  ]);
+  // 腳下影子：橢圓邊緣半像素階梯（2 倍密度時輪廓更圓）
+  canvas(scene, FX.shadow, 24, 6, (ctx) => {
+    ctx.fillStyle = '#000000';
+    for (let j = 0; j < 6 * K; j++) {
+      const t = (j + 0.5) / (6 * K) * 2 - 1;
+      const hw = 12 * K * Math.sqrt(Math.max(0, 1 - t * t * 0.82));
+      ctx.fillRect(Math.round(12 * K - hw), j, Math.round(hw * 2), 1);
+    }
+  });
 
   canvas(scene, FX.smoke, 8, 8, (ctx) => ditherCircle(ctx, 4 * K, 4 * K, 4 * K, '#ffffff', 0.55));
   canvas(scene, FX.fog, 64, 20, (ctx) => {
@@ -82,6 +94,13 @@ export function createFxTextures(scene: Phaser.Scene): void {
       const y = rnd.between(1, 4);
       sctx.fillRect(x * K, y * K, w * K, rnd.between(1, 2) * K);
     }
+    // 子像素飛濺點與拖痕（2 倍密度才看得出來的細節）
+    for (let i = 0; i < 14; i++) {
+      const x = f * 16 * K + rnd.between(0, 16 * K - 1);
+      const y = rnd.between(0, 6 * K - 1);
+      sctx.fillRect(x, y, 1, 1);
+      if (rnd.frac() < 0.3) sctx.fillRect(Math.min((f + 1) * 16 * K - 1, x + rnd.between(1, 3)), y, rnd.between(1, 3), 1);
+    }
     splat.add(f, 0, f * 16 * K, 0, 16 * K, 6 * K);
   }
   splat.refresh();
@@ -89,9 +108,9 @@ export function createFxTextures(scene: Phaser.Scene): void {
 
   // 光暈：同心圓少階漸層（像素風不要平滑漸層）
   canvas(scene, FX.glow, 96, 96, (ctx) => {
-    const steps = 6;
+    const steps = K > 1 ? 12 : 6; // 2 倍密度：光暈色階加倍
     for (let i = steps; i >= 1; i--) {
-      ctx.fillStyle = `rgba(255,200,120,${0.03 + (steps - i) * 0.018})`;
+      ctx.fillStyle = `rgba(255,200,120,${0.03 + ((steps - i) * 0.018 * 6) / steps})`;
       pixelCircle(ctx, 48 * K, 48 * K, (48 * K * i) / steps);
     }
   });

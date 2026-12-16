@@ -1,6 +1,13 @@
-/** 固定邏輯解析度：640×360（16:9），放大 2 倍為 720p、3 倍為 1080p，都是整數倍。 */
+/**
+ * 邏輯世界座標：640×360（16:9），所有版面、物理、觸控判斷都用這套座標，不隨畫布改變。
+ * 渲染規格（docs/ART_STYLE_SPEC.md §0）：預設畫布至少 1280×720（邏輯 ×2），
+ * 桌機大螢幕 ×4／×6，素材 2 倍密度；低階裝置可降級（src/render/scalePolicy.ts）。
+ */
 export const GAME_WIDTH = 640;
 export const GAME_HEIGHT = 360;
+/** 預設畫布下限（1280×720）；降級模式（?scale=1／自動低階）才會低於這個值 */
+export const CANVAS_MIN_WIDTH = 1280;
+export const CANVAS_MIN_HEIGHT = 720;
 
 /** 地平線：地面帶從這裡開始往下畫（上方是天空與遠景）。 */
 export const GROUND_Y = 206;

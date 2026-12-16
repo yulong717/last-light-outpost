@@ -1,33 +1,25 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { SCALE_DECISION } from './scalePolicy';
+
+export { SCALE_DECISION };
+export type { ScaleDecision } from './scalePolicy';
 
 /**
- * 高解析度渲染：畫布用「邏輯解析度 × RENDER_SCALE」的實際像素繪製，
+ * 1280×720 渲染：畫布用「邏輯解析度 × RENDER_SCALE」的實際像素繪製，
  * 每個場景的主鏡頭再放大 RENDER_SCALE 倍。
  *
  * - 遊戲邏輯、座標、版面照舊用 640×360 撰寫，完全不用改。
+ * - 預設畫布至少 1280×720（2 倍）；桌機大螢幕 4／6 倍，手機固定 2 倍，
+ *   低階裝置自動或用 ?scale=1／?hires=0 降級（決策邏輯見 scalePolicy.ts）。
  * - 像素圖以整數倍、最近鄰放大，所以仍是銳利的像素風。
  * - 文字以 RENDER_SCALE 倍解析度繪製，筆畫細節不再被壓成 640×360 的格子，中文才看得清楚。
  */
 
-const MAX_SCALE = 4;
+/** 畫布實際像素對邏輯像素的倍率（預設 ≥2＝1280×720；1 只出現在降級模式）。 */
+export const RENDER_SCALE = SCALE_DECISION.scale;
 
-function pickScale(): number {
-  if (typeof window === 'undefined') return 2;
-  const dpr = window.devicePixelRatio || 1;
-  // 用螢幕較長邊估計：視窗之後被拉大也不會糊掉
-  const w = Math.max(window.innerWidth, window.screen?.width ?? 0, window.screen?.height ?? 0) * dpr;
-  const h = Math.max(window.innerHeight, Math.min(window.screen?.width ?? 0, window.screen?.height ?? 0)) * dpr;
-  const fit = Math.min(w / GAME_WIDTH, h / GAME_HEIGHT);
-  const touch = window.matchMedia?.('(pointer: coarse)').matches && (navigator.maxTouchPoints ?? 0) > 0;
-  // 素材是 2 倍（128 人物）：畫布只用 2 或 4 倍，貼圖像素才會是整數個螢幕像素（3 倍時 2 倍素材會被放大 1.5 倍、像素不均）。
-  // 手機固定 2 倍（4 倍太吃效能），由瀏覽器放大到螢幕；桌機螢幕夠大（> 2.5 倍）用 4 倍、縮小顯示時平滑。
-  if (touch) return 2;
-  return fit > 2.5 ? MAX_SCALE : 2;
-}
-
-/** 畫布實際像素對邏輯像素的整數倍率（2 或 4）。 */
-export const RENDER_SCALE = pickScale();
+/** 本次啟動的渲染決策（倍率、素材密度、原因、畫布尺寸），除錯與載入畫面用。 */
+export const RENDER_INFO = SCALE_DECISION;
 
 /** 畫面（指標）座標 → 640×360 邏輯座標。pointer.x/y 是畫布像素，UI 判斷要先換算。 */
 export function toLogical(x: number, y: number): { x: number; y: number } {

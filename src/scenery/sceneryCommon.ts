@@ -1,6 +1,6 @@
 // SceneryBuilder 各分檔共用：圖層繪製工具、招牌資料型別與建築尺度常數。
 import Phaser from 'phaser';
-import { hiResTile } from '../render/HiResAssets';
+import { hiResTile, isHiRes } from '../render/HiResAssets';
 import { GROUND_Y } from '../config';
 import { Painter, canvasTexture, selout, tone, type PostOpts } from '../art/Painter';
 import { sandbag } from '../art/PropArt';
@@ -17,7 +17,7 @@ export interface Sign {
 }
 
 export function layer(scene: Phaser.Scene, key: string, w: number, h: number, y: number, sf: number, depth: number, draw: (p: Painter) => void, post: PostOpts = {}): void {
-  canvasTexture(scene, key, w, h, draw, key, post);
+  canvasTexture(scene, key, w, h, draw, key, { detail: true, ...post });
   scene.add.image(0, y, key).setOrigin(0).setScrollFactor(sf, 1).setDepth(depth);
 }
 
@@ -30,6 +30,10 @@ export function sceneryImg(scene: Phaser.Scene, use: boolean, name: string): str
 /** 可水平平鋪的背景圖：寬 w、底部對齊 y + 圖高 */
 export function tileLayer(scene: Phaser.Scene, key: string, w: number, y: number, sf: number, depth: number): void {
   const h = scene.textures.getFrame(key).height;
+  // 程式繪製的 2 倍貼圖沒有 __full 副本（載入的 scenery 圖由 applyHiResAssets 補）：平鋪前補上，
+  // 否則 TileSprite 只會複製縮過影格的左上 1/4
+  if (isHiRes(scene, key) && !scene.textures.exists(`${key}__full`))
+    scene.textures.addImage(`${key}__full`, scene.textures.get(key).getSourceImage() as HTMLImageElement);
   const t = hiResTile(scene, key);
   scene.add.tileSprite(0, y, w, h, t.key).setOrigin(0).setScrollFactor(sf, 1).setDepth(depth).setTileScale(t.scale, t.scale);
 }

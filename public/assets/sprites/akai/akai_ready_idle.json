@@ -7,64 +7,64 @@
  "frames": [
   {
    "hand": [
-    42,
-    24
+    40,
+    30
    ],
    "angle": 300,
    "_manual": true
   },
   {
    "hand": [
-    42,
-    23
+    40,
+    30
    ],
    "angle": 300,
    "_manual": true
   },
   {
    "hand": [
-    42,
-    25
+    40,
+    30
    ],
    "angle": 300,
    "_manual": true
   },
   {
    "hand": [
-    42,
-    26
+    40,
+    30
    ],
    "angle": 300,
    "_manual": true
   },
   {
    "hand": [
-    42.0,
-    23.5
+    40,
+    30
    ],
    "angle": 300.0,
    "_manual": true
   },
   {
    "hand": [
-    42.0,
-    24.0
+    40,
+    30
    ],
    "angle": 300.0,
    "_manual": true
   },
   {
    "hand": [
-    42.0,
-    25.5
+    40,
+    30
    ],
    "angle": 300.0,
    "_manual": true
   },
   {
    "hand": [
-    42.0,
-    25.0
+    40,
+    30
    ],
    "angle": 300.0,
    "_manual": true

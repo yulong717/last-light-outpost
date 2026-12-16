@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { iconGrid, renderIcon } from '../art/Painter';
+import { PAINT_K, iconGrid, renderIcon } from '../art/Painter';
+import { shrinkTexture } from '../render/HiResAssets';
 
 /**
  * 末日像素 UI 的共用外觀：鏽鐵框面板、像素圖示、分格血條。
@@ -69,6 +70,15 @@ export function drawPanel(g: Phaser.GameObjects.Graphics, x: number, y: number, 
   g.fillStyle(PAL.frameLo, 1).fillRect(x + 1, y + h - 2, w - 2, 1).fillRect(x + w - 2, y + 2, 1, h - 3);
   g.fillStyle(PAL.ink, 1).fillRect(x + 3, y + 3, w - 6, h - 6);
   g.fillStyle(o.fill ?? PAL.fill, o.alpha ?? 0.9).fillRect(x + 4, y + 4, w - 8, h - 8);
+  // 1280x720 半像素細節：內框倒角（上/左亮、下/右暗）與鐵框刮痕，顯示尺寸不變
+  g.fillStyle(lighten(PAL.frameHi, 0.25), 0.8).fillRect(x + 1, y + 1, w - 2, 0.5).fillRect(x + 1, y + 1, 0.5, h - 2);
+  g.fillStyle(darken(PAL.frameLo, 0.3), 0.9).fillRect(x + 1, y + h - 1.5, w - 2, 0.5).fillRect(x + w - 1.5, y + 1, 0.5, h - 2);
+  g.fillStyle(lighten(o.fill ?? PAL.fill, 0.18), 0.55).fillRect(x + 4, y + 4, w - 8, 0.5).fillRect(x + 4, y + 4, 0.5, h - 8);
+  if (w >= 60) {
+    g.fillStyle(darken(PAL.frame, 0.35), 0.7);
+    for (let sx = x + 14; sx < x + w - 14; sx += 26) g.fillRect(sx, y + 2, 5, 0.5); // 上框刮痕
+    for (let sx = x + 20; sx < x + w - 14; sx += 34) g.fillRect(sx, y + h - 2.5, 4, 0.5); // 下框刮痕
+  }
   const accent = TONE_ACCENT[o.tone ?? 'default'];
   if (o.tone && o.tone !== 'default') g.fillStyle(accent, 0.9).fillRect(x + 4, y + 4, w - 8, 1);
   if (o.hazard) hazardStripe(g, x + 6, y - 2, Math.min(36, w - 12), 4);
@@ -80,7 +90,9 @@ export function drawPanel(g: Phaser.GameObjects.Graphics, x: number, y: number, 
       [x + w - 3, y + h - 3],
     ]) {
       g.fillStyle(PAL.rivet, 1).fillRect(rx, ry, 2, 2);
-      g.fillStyle(PAL.frameLo, 1).fillRect(rx + 1, ry + 1, 1, 1);
+      g.fillStyle(lighten(PAL.rivet, 0.45), 1).fillRect(rx, ry, 1, 0.5).fillRect(rx, ry, 0.5, 1); // 鉚釘左上高光
+      g.fillStyle(PAL.frameLo, 1).fillRect(rx + 0.5, ry + 1, 1, 0.5); // 螺絲槽
+      g.fillStyle(darken(PAL.rivet, 0.4), 1).fillRect(rx + 1.5, ry + 1, 0.5, 1);
     }
   }
 }
@@ -88,11 +100,13 @@ export function drawPanel(g: Phaser.GameObjects.Graphics, x: number, y: number, 
 /** 黃黑斜紋警示條 */
 export function hazardStripe(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
   g.fillStyle(PAL.ink, 1).fillRect(x - 1, y - 1, w + 2, h + 2);
-  for (let i = 0; i < w; i++) {
-    for (let j = 0; j < h; j++) {
-      g.fillStyle(((i + j) >> 1) % 2 === 0 ? PAL.amber : 0x1a1714, 1).fillRect(x + i, y + j, 1, 1);
+  // 半像素斜紋（2 倍密度）：斜邊不再是整格階梯
+  for (let i = 0; i < w * 2; i++) {
+    for (let j = 0; j < h * 2; j++) {
+      g.fillStyle(((i + j) >> 2) % 2 === 0 ? PAL.amber : 0x1a1714, 1).fillRect(x + i / 2, y + j / 2, 0.5, 0.5);
     }
   }
+  g.fillStyle(lighten(PAL.amber, 0.3), 0.5).fillRect(x, y, w, 0.5);
 }
 
 export interface PlateOpts {
@@ -120,8 +134,14 @@ export function drawPlate(g: Phaser.GameObjects.Graphics, x: number, y: number, 
   // 底部厚度（按下時消失）
   if (!sink) chamferRect(g, x + 1, y + 1, w - 2, h - 2, c, darken(base, 0.45), 1);
   chamferRect(g, x + 1, y + 1 + sink, w - 2, h - 3, c, base, enabled ? 0.96 : 0.85);
-  // 頂部高光
-  if (enabled) g.fillStyle(lighten(base, 0.28), 1).fillRect(x + 1 + c, y + 1 + sink, w - 2 - 2 * c, 1);
+  // 頂部高光（半像素兩階）＋左緣亮、右/下緣暗的鐵片斜面
+  if (enabled) {
+    g.fillStyle(lighten(base, 0.42), 1).fillRect(x + 1 + c, y + 1 + sink, w - 2 - 2 * c, 0.5);
+    g.fillStyle(lighten(base, 0.2), 1).fillRect(x + 1 + c, y + 1.5 + sink, w - 2 - 2 * c, 0.5);
+    g.fillStyle(lighten(base, 0.16), 0.9).fillRect(x + 1, y + 1 + sink, 0.5, h - 3);
+    g.fillStyle(darken(base, 0.3), 0.9).fillRect(x + w - 1.5, y + 1 + sink, 0.5, h - 3);
+    g.fillStyle(darken(base, 0.38), 0.9).fillRect(x + 1 + c, y + h - 2.5 + sink, w - 2 - 2 * c, 0.5);
+  }
   if (o.accent !== undefined && enabled) {
     g.lineStyle(1, o.accent, 0.95);
     g.strokeRect(x + 1.5, y + 1.5 + sink, w - 3, h - 4);
@@ -385,10 +405,12 @@ export function ensureUiTextures(scene: Phaser.Scene): void {
   for (const [name, rows] of Object.entries(ICONS)) {
     const key = `ui_ic_${name}`;
     if (scene.textures.exists(key)) continue;
-    const tex = scene.textures.createCanvas(key, ICON_SIZE, ICON_SIZE);
+    // 1280x720：24x24 子像素繪製、顯示縮回 12x12
+    const tex = scene.textures.createCanvas(key, ICON_SIZE * PAINT_K, ICON_SIZE * PAINT_K);
     if (!tex) continue;
-    renderIcon(tex.getContext(), iconGrid(rows, ICON_COLORS));
+    renderIcon(tex.getContext(), iconGrid(rows, ICON_COLORS), 0, 0, PAINT_K);
     tex.refresh();
+    if (PAINT_K > 1) shrinkTexture(tex, PAINT_K);
   }
 }
 
@@ -463,8 +485,12 @@ export class PixelBar {
     if (this.pulseLow && this.ratio > 0 && this.ratio < 0.25 && Math.floor(this.scene.time.now / 180) % 2 === 0) col = lighten(col, 0.35);
     if (this.flash > 0) col = lighten(col, this.flash * 0.6);
     g.fillStyle(col, 1).fillRect(x + 1, y + 1, fw, h - 2);
-    // 上緣亮線，讓條看起來有厚度
-    if (h >= 5) g.fillStyle(lighten(col, 0.35), 1).fillRect(x + 1, y + 1, fw, 1);
+    // 上緣亮線（半像素兩階）＋下緣暗線，讓條看起來有厚度
+    if (h >= 5) {
+      g.fillStyle(lighten(col, 0.45), 1).fillRect(x + 1, y + 1, fw, 0.5);
+      g.fillStyle(lighten(col, 0.22), 1).fillRect(x + 1, y + 1.5, fw, 0.5);
+      g.fillStyle(darken(col, 0.35), 1).fillRect(x + 1, y + h - 1.5, fw, 0.5);
+    }
     // 分格
     if (seg > 1) {
       g.fillStyle(PAL.ink, 0.85);

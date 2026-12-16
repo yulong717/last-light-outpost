@@ -279,6 +279,6 @@ export function ensureCinemaArt(scene: Phaser.Scene, id: string): string {
   const key = `cine_${id}`;
   if (scene.textures.exists(key)) return key;
   const def = ART[id] ?? ART.missing;
-  canvasTexture(scene, key, def.w, def.h, (p) => def.paint(p, def.w, def.h));
+  canvasTexture(scene, key, def.w, def.h, (p) => def.paint(p, def.w, def.h), key, { detail: true });
   return key;
 }

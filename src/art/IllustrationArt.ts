@@ -105,8 +105,9 @@ function paint(
     if (o.skylineTop !== undefined) skyline(p, tone(m.far, -0.2), o.skylineTop - 40, 60, 110, 0.02);
     skyline(p, m.far, GY - 42, 30, 58, 0.03);
     // 地標固定畫在 400 寬的座標系：平移到畫面中間偏左、貼齊地面
-    p.ox = o.landmarkX ?? Math.round((w - ILLUS_W) / 2);
-    p.oy = GY - LANDMARK_GY;
+    // ox/oy 是畫布像素：2 倍密度時乘上縮放，邏輯位置不變
+    p.ox = (o.landmarkX ?? Math.round((w - ILLUS_W) / 2)) * p.sx;
+    p.oy = (GY - LANDMARK_GY) * p.sy;
     LANDMARK[id](p, m);
     p.ox = 0;
     p.oy = 0;
@@ -114,7 +115,7 @@ function paint(
     fog(p, m);
     hordes(p, id, o.hordes);
     vignette(p);
-  });
+  }, key, { detail: true });
   W = ILLUS_W;
   H = ILLUS_H;
   GY = LANDMARK_GY;

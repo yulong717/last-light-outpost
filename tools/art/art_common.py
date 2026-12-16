@@ -24,7 +24,7 @@ def group_of(rel: str) -> str:
     if "_regions" in name or "_check_x4" in name:
         return "exclude"
     if (
-        name.startswith(("illus_", "evart_", "comic_", "cine_", "qte_"))
+        name.startswith(("illus_", "evart_", "comic_", "cine_", "qte_", "stage_", "stagebn_"))
         or rel.startswith(("illus/", "stage/"))
         or "_disp" in name
         or "_big" in name
@@ -34,7 +34,7 @@ def group_of(rel: str) -> str:
         return "zombie"
     if name.startswith("animal_"):
         return "animal"
-    if name.startswith(("akai", "lucky", "crew_bases", "player_")) or rel.startswith("grip/"):
+    if name.startswith(("akai", "lucky", "crew_bases", "player")) or rel.startswith("grip/"):
         return "character"
     if name.startswith(("wpn_", "gun_")) or rel.startswith("weapons/"):
         return "weapon"
@@ -59,6 +59,8 @@ def color_limit(rel: str, group: str) -> int:
     if group == "scenery":
         # §2.2「物件／場景／UI 16（目標）」場景未量測、之後再訂；滿版立面／室內／
         # 天空壓到 16 會把漸層與暖光壓平，實測後訂 24，招牌／雨遮維持 16。
+        if name == "sign_icons.png":
+            return 24  # 一張表含多個招牌圖示，顏色自然多於單一招牌
         return 16 if is_sign(rel) else 24
     if group == "character":
         if name.startswith("crew_bases"):

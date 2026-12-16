@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { addLogicalFrame, texK } from '../render/HiResPixels';
-import { postProcess, selout } from './Painter';
+import { PAINT_K, detailPass, postProcess, selout } from './Painter';
+import { shrinkTexture } from '../render/HiResAssets';
 
 /**
  * 用程式畫的像素圖（不用任何外部工具）。
@@ -19,12 +20,13 @@ export function createBarricadeTexture(scene: Phaser.Scene, key = 'barricade'): 
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const W = 28;
   const H = 56;
-  const t = scene.textures.createCanvas(key, W * BARRICADE_FRAMES, H)!;
+  const K = PAINT_K; // 1280x720：2 倍像素繪製、顯示尺寸不變（座標照舊邏輯像素）
+  const t = scene.textures.createCanvas(key, W * BARRICADE_FRAMES * K, H * K)!;
   const ctx = t.getContext();
   const rnd = new Phaser.Math.RandomDataGenerator(['barricade']);
   const px = (x: number, y: number, c: number, w = 1, h = 1): void => {
     ctx.fillStyle = `#${c.toString(16).padStart(6, '0')}`;
-    ctx.fillRect(x, y, w, h);
+    ctx.fillRect(x * K, y * K, w * K, h * K);
   };
 
   for (let f = 0; f < BARRICADE_FRAMES; f++) {
@@ -71,10 +73,12 @@ export function createBarricadeTexture(scene: Phaser.Scene, key = 'barricade'): 
     if (f >= 1) {
       for (let k = 0; k < 4 + f * 4; k++) px(ox + rnd.between(2, W - 3), rnd.between(6, H - 6), OUTLINE, 1, rnd.between(1, 3));
     }
-    postProcess(ctx, ox, 0, W, H, { outline: true, sat: 0.9 });
-    t.add(f, 0, ox, 0, W, H);
+    if (K > 1) detailPass(ctx, ox * K, 0, W * K, H * K, `${key}:${f}`);
+    postProcess(ctx, ox * K, 0, W * K, H * K, { outline: true, sat: 0.9 }, K);
+    t.add(f, 0, ox * K, 0, W * K, H * K);
   }
   t.refresh();
+  if (K > 1) shrinkTexture(t, K);
 }
 
 /**
@@ -341,7 +345,8 @@ export function createBarricadeStyles(scene: Phaser.Scene): void {
     const key = barricadeKey(style);
     // 新風格路障圖（BootScene 載入的 barricade_<style>.png）存在就不再用程式畫
     if (scene.textures.exists(key)) continue;
-    const t = scene.textures.createCanvas(key, W * BARRICADE_FRAMES, H)!;
+    const K = PAINT_K;
+    const t = scene.textures.createCanvas(key, W * BARRICADE_FRAMES * K, H * K)!;
     const ctx = t.getContext();
     for (let f = 0; f < BARRICADE_FRAMES; f++) {
       const ox = f * W;
@@ -350,12 +355,14 @@ export function createBarricadeStyles(scene: Phaser.Scene): void {
         const x0 = Math.max(0, x);
         const y0 = Math.max(0, y);
         ctx.fillStyle = `#${c.toString(16).padStart(6, '0')}`;
-        ctx.fillRect(ox + x0, y0, Math.min(W, x + w) - x0, Math.min(H, y + h) - y0);
+        ctx.fillRect((ox + x0) * K, y0 * K, (Math.min(W, x + w) - x0) * K, (Math.min(H, y + h) - y0) * K);
       };
       BARRICADE_DRAW[style](px, f, new Phaser.Math.RandomDataGenerator([`${style}${f}`]));
-      postProcess(ctx, ox, 0, W, H, { outline: true, sat: 0.9 });
-      t.add(f, 0, ox, 0, W, H);
+      if (K > 1) detailPass(ctx, ox * K, 0, W * K, H * K, `${key}:${f}`);
+      postProcess(ctx, ox * K, 0, W * K, H * K, { outline: true, sat: 0.9 }, K);
+      t.add(f, 0, ox * K, 0, W * K, H * K);
     }
     t.refresh();
+    if (K > 1) shrinkTexture(t, K);
   }
 }

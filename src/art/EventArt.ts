@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { THEMES } from '../data/scenery';
-import { canvasTexture, iconGrid, mix, OUTLINE, renderIcon, tone, type Painter } from './Painter';
-import { addHiResCanvas, texK } from '../render/HiResPixels';
+import { PAINT_K, canvasTexture, iconGrid, mix, OUTLINE, renderIcon, tone, type Painter } from './Painter';
+import { addHiResCanvas, addLogicalFrame, texK } from '../render/HiResPixels';
 
 /**
  * 探索事件的插圖：事件卡最上方的一格「漫畫分鏡」（284×86 邏輯像素），
@@ -115,7 +115,7 @@ export function ensureEventArt(scene: Phaser.Scene, eventId: string, zone: strin
   canvasTexture(scene, key, W, H, (p) => {
     draw(p, l);
     vignette(p);
-  }, key, { sat: 0.88 });
+  }, key, { sat: 0.88, detail: true });
   return key;
 }
 
@@ -835,10 +835,13 @@ export function ensureIcons(scene: Phaser.Scene): string {
   const tex = canvasTexture(scene, key, ids.length * 12, 12, (p) => {
     ids.forEach((id, n) => {
       const { rows, pal } = ICONS[id];
-      renderIcon(p.ctx, iconGrid(rows, { ...pal, '#': OUTLINE }, '#'), n * 12, 0);
+      renderIcon(p.ctx, iconGrid(rows, { ...pal, '#': OUTLINE }, '#'), n * 12 * p.k, 0, p.k);
     });
   });
-  ids.forEach((id, n) => tex.add(id, 0, n * 12, 0, 12, 12));
+  // 影格 cut 是畫布像素（2 倍密度時乘 PAINT_K），顯示尺寸由 addLogicalFrame 縮回 12x12
+  ids.forEach((id, n) =>
+    PAINT_K > 1 ? addLogicalFrame(tex, id, 0, n * 12, 0, 12, 12, PAINT_K) : tex.add(id, 0, n * 12, 0, 12, 12),
+  );
   return key;
 }
 

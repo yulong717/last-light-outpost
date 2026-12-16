@@ -547,6 +547,6 @@ export function ensureComicPanel(scene: Phaser.Scene, comic: string, slot: Panel
   canvasTexture(scene, key, W, H, (p) => {
     draw(p, l);
     vignette(p);
-  });
+  }, key, { detail: true });
   return key;
 }
