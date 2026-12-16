@@ -265,20 +265,30 @@ export function renderIcon(ctx: CanvasRenderingContext2D, grid: (IconCell | null
         ctx.fillStyle = hex(col);
         ctx.fillRect(ox + x, oy + y, 1, 1);
       } else {
-        // 2 倍密度：每格 2x2 子像素，左上受光、右下背光（外框格保持平色保輪廓）
+        // 高密度（168 標準 scale=3）：每格子像素材質——左上受光→右下背光漸層、
+        // 上/左緣高光帶、右/下緣暗帶、左上角鏡面亮點；外框格只做微漸層保輪廓
         const isOutline = !cur || cur.outline;
-        const sub = isOutline ? [col, col, col, col] : [tone(col, 0.1), col, col, tone(col, -0.12)];
         const px = ox + x * scale;
         const py = oy + y * scale;
-        const half = scale / 2;
-        ctx.fillStyle = hex(sub[0]);
-        ctx.fillRect(px, py, half, half);
-        ctx.fillStyle = hex(sub[1]);
-        ctx.fillRect(px + half, py, half, half);
-        ctx.fillStyle = hex(sub[2]);
-        ctx.fillRect(px, py + half, half, half);
-        ctx.fillStyle = hex(sub[3]);
-        ctx.fillRect(px + half, py + half, half, half);
+        const eUp = !cur || cur.outline || !fillAt(x, y - 1);
+        const eLeft = !cur || cur.outline || !fillAt(x - 1, y);
+        const eDown = !cur || cur.outline || !fillAt(x, y + 1);
+        const eRight = !cur || cur.outline || !fillAt(x + 1, y);
+        for (let v = 0; v < scale; v++)
+          for (let u = 0; u < scale; u++) {
+            let amt = isOutline
+              ? 0.05 - 0.05 * (u + v) / Math.max(1, scale - 1)
+              : 0.13 - 0.13 * (u + v) / Math.max(1, scale - 1);
+            if (!isOutline) {
+              if (v === 0 && eUp) amt += 0.16;
+              if (u === 0 && eLeft) amt += 0.1;
+              if (v === scale - 1 && eDown) amt -= 0.18;
+              if (u === scale - 1 && eRight) amt -= 0.12;
+              if (u === 0 && v === 0 && eUp && eLeft) amt += 0.22; // 鏡面亮點
+            }
+            ctx.fillStyle = hex(amt === 0 ? col : tone(col, amt));
+            ctx.fillRect(px + u, py + v, 1, 1);
+          }
       }
     }
   }
@@ -517,6 +527,8 @@ export class Painter {
 export interface CanvasOpts extends PostOpts {
   /** 繪圖座標縮放（比例尺換算）：[sx, sy]，預設 [1, 1] */
   scale?: [number, number];
+  /** 密度倍率覆寫（場景批次2：地圖類升 3 倍，與 168 角色同密度；?hires=0 仍為 1） */
+  density?: number;
 }
 
 /** 建一張 Canvas 貼圖並用畫筆畫好；原點設定交給使用者。HIRES 時以 PAINT_K 倍像素繪製、顯示尺寸縮回 w×h。 */
@@ -532,7 +544,8 @@ export function canvasTexture(
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const W = Math.max(1, Math.ceil(w));
   const H = Math.max(1, Math.ceil(h));
-  const K = W * PAINT_K > 8192 || H * PAINT_K > 8192 ? 1 : PAINT_K; // WebGL 貼圖邊長上限
+  const wantK = HIRES ? (o.density ?? PAINT_K) : 1;
+  const K = W * wantK > 8192 || H * wantK > 8192 ? 1 : wantK; // WebGL 貼圖邊長上限
   const t = scene.textures.createCanvas(key, W * K, H * K)!;
   const p = new Painter(t.getContext(), 0, 0, new Phaser.Math.RandomDataGenerator([seed]));
   p.k = K;
@@ -558,7 +571,8 @@ export function frameSheet(
   o: CanvasOpts = {},
 ): void {
   if (scene.textures.exists(key)) return;
-  const K = w * frames * PAINT_K > 8192 || h * PAINT_K > 8192 ? 1 : PAINT_K;
+  const wantK = HIRES ? (o.density ?? PAINT_K) : 1;
+  const K = w * frames * wantK > 8192 || h * wantK > 8192 ? 1 : wantK;
   const t = scene.textures.createCanvas(key, w * frames * K, h * K)!;
   const ctx = t.getContext();
   for (let f = 0; f < frames; f++) {

@@ -108,10 +108,17 @@ export function ensureCrewTexture(scene: Phaser.Scene, m: CrewMember): string | 
  * 路人倖存者（不入隊的平民：探索的保護目標、圍困救援的人質）：用隊員生成器隨機出一個人，畫成新風格隊員貼圖。
  * 回傳貼圖 key（隊員底圖沒手臂，和隊員同一套圖）；底圖不存在時回傳 null，呼叫端退回染色的主角圖。
  */
-export function civilianTexture(scene: Phaser.Scene, tag: string, role: CompanionRole = 'medic', seed = (Math.random() * 1e9) >>> 0): string | null {
+export function civilianTexture(scene: Phaser.Scene, tag: string, role: CompanionRole = 'medic', seed = (Math.random() * 1e9) >>> 0, base?: string): string | null {
   const key = `civ_${tag}_${seed}`;
   if (scene.textures.exists(key)) return key;
   const look = generateCrewProfile(role, seed).look;
+  // 具名倖存者固定形象（林醫師白袍、阿哲運動外套）：換底圖且不換色，認得出來
+  if (base && CREW_BASE_INDEX[base] !== undefined) {
+    look.base = base;
+    look.recolor = { hair: false, top: false, bottom: false };
+    look.belly = 0;
+    look.hunch = 0;
+  }
   if (!paintLookTexture(scene, key, look)) return null;
   const colors = armColors.get(key);
   if (colors && isArmless(key)) paintHangingArms(scene, key, colors);
@@ -127,7 +134,7 @@ const shade = (c: number, k: number): number => {
 
 /**
  * 平民（不拿武器）的手臂：直接畫進無手臂底圖，兩手自然垂在身側，後手在身體後面、暗一階。
- * 粗細、配色與外框照 WeaponRig 的手臂畫法（3 邏輯像素寬的袖子＋1 像素外框、3×3 皮膚色的手），
+ * 粗細、配色照 WeaponRig 的手臂（3 邏輯像素寬的袖子＋外框、皮膚色的手），但以原生解析度平滑描邊畫（168 密度），
  * 肩膀位置也同 WeaponRig（前肩腳底中線 +3、後肩 −1，離腳底 CREW_SHOULDER）；WeaponRig 本身沒有改動。
  * 只用在不入隊、不持武器的路人；隊員與主角的手照舊由 WeaponRig 即時畫。
  */
@@ -146,23 +153,25 @@ function paintHangingArms(scene: Phaser.Scene, key: string, colors: PaintedCrew[
     tmp.width = FRAME * K;
     tmp.height = FRAME * K;
     const t = tmp.getContext('2d')!;
-    const rect = (c: number, x: number, y: number, w: number, h: number) => {
-      t.fillStyle = css(c);
-      t.fillRect(x * K, y * K, w * K, h * K);
+    // 168 密度平滑手臂：原生解析度描邊（圓頭關節、袖子漸細），不再是方塊拼貼；
+    // 寬度同舊版（外框約 4.6 邏輯像素、袖子 3 邏輯像素），位置與擺動不變
+    const path = (w: number, c: number, dx = 0) => {
+      t.strokeStyle = css(c);
+      t.lineWidth = w * K;
+      t.lineCap = 'round';
+      t.lineJoin = 'round';
+      t.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? t.moveTo((x + dx) * K, y * K) : t.lineTo((x + dx) * K, y * K)));
+      t.stroke();
     };
-    const line: [number, number][] = [];
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const [x1, y1] = pts[i];
-      const [x2, y2] = pts[i + 1];
-      const n = Math.max(1, Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)));
-      for (let j = 0; j <= n; j++) line.push([Math.round(x1 + ((x2 - x1) * j) / n), Math.round(y1 + ((y2 - y1) * j) / n)]);
-    }
+    path(4.6, ARM_OUTLINE);
+    path(3, shade(colors.sleeve, dim));
+    path(1.1, shade(colors.sleeveHi, dim), -0.9);
     const [hx, hy] = pts[pts.length - 1];
-    for (const [x, y] of line) rect(ARM_OUTLINE, x - 2, y - 2, 5, 5);
-    rect(ARM_OUTLINE, hx - 2, hy - 2, 5, 5);
-    for (const [x, y] of line) rect(shade(colors.sleeve, dim), x - 1, y - 1, 3, 3);
-    for (const [x, y] of line) rect(shade(colors.sleeveHi, dim), x - 1, y - 1, 1, 3);
-    rect(shade(colors.skin, dim), hx - 1, hy - 1, 3, 3);
+    t.fillStyle = css(ARM_OUTLINE);
+    t.beginPath(); t.arc(hx * K, hy * K, 2.1 * K, 0, Math.PI * 2); t.fill();
+    t.fillStyle = css(shade(colors.skin, dim));
+    t.beginPath(); t.arc(hx * K, hy * K, 1.5 * K, 0, Math.PI * 2); t.fill();
     ctx.save();
     ctx.globalCompositeOperation = behind ? 'destination-over' : 'source-over';
     ctx.drawImage(tmp, ox, 0);

@@ -1224,6 +1224,7 @@ export function createPropTextures(scene: Phaser.Scene): void {
   for (const [id, art] of Object.entries(PROPS)) {
     const sy = SY_OVERRIDE[id] ?? (id.startsWith('car_') || id === 'policecar' ? CAR_SY : S);
     frameSheet(scene, propKey(id), art.w, art.h, art.frames ?? 1, art.draw, {
+      density: 3, // 物件批次3：程式繪製與 168 圖同密度（?hires=0 仍為 1）
       scale: [S, sy],
       outline: !NO_OUTLINE.has(id),
       detail: true,

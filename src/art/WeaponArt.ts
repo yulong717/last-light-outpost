@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PALETTE, WEAPON_MAPS, type PartMap, type WeaponMap } from './weaponMaps';
 import { addHiResCanvas, texK } from '../render/HiResPixels';
-import { HIRES, HIRES_K } from '../render/HiResAssets';
+import { CHAR168_K, HIRES } from '../render/HiResAssets';
 
 /**
  * 把 weaponMaps.ts 的像素圖畫成 Phaser 貼圖：
@@ -57,8 +57,9 @@ function paint(ctx: CanvasRenderingContext2D, m: string[], ox: number, oy: numbe
           ctx.fillRect((x + dx) * K, (y + dy) * K, K, K);
         } else {
           // 斜角外框只填靠填色的一半，斜邊不變鈍
-          ctx.fillRect((x + dx) * K + (dx > 0 ? 0 : K / 2), (y + dy) * K + (dy > 0 ? 0 : K / 2), K / 2, K / 2);
-          ctx.fillRect((x + dx) * K + (dx > 0 ? K / 2 : 0), (y + dy) * K + (dy > 0 ? 0 : K / 2), K / 2, K / 2);
+          const h2 = Math.ceil(K / 2);
+          ctx.fillRect((x + dx) * K + (dx > 0 ? 0 : K - h2), (y + dy) * K + (dy > 0 ? 0 : K - h2), h2, h2);
+          ctx.fillRect((x + dx) * K + (dx > 0 ? K - h2 : 0), (y + dy) * K + (dy > 0 ? 0 : K - h2), h2, h2);
         }
       }
   }
@@ -79,20 +80,17 @@ function paint(ctx: CanvasRenderingContext2D, m: string[], ox: number, oy: numbe
       ctx.fillRect(x, y, 1, 1);
       continue;
     }
-    // 2x2 子像素：左上亮、右下暗；金屬偶有刮痕亮點、木色偶有深紋
+    // K×K 子像素（批次3 K=3）：左上亮→右下暗漸層；金屬偶有刮痕亮點、木色偶有深紋
     const hash = ((x * 374761393 + y * 668265263) ^ ((x * 374761393 + y * 668265263) >> 13)) >>> 0;
-    const sub = [shade(col, 0.09), col, col, shade(col, -0.11)];
-    if (metal.has(c) && hash % 23 === 0) sub[1] = shade(col, 0.4);
-    if (!metal.has(c) && hash % 17 === 0) sub[2] = shade(col, -0.24);
-    if (!metal.has(c) && hash % 29 === 0) sub[0] = shade(col, 0.22);
-    ctx.fillStyle = hex(sub[0]);
-    ctx.fillRect(x * K, y * K, K / 2, K / 2);
-    ctx.fillStyle = hex(sub[1]);
-    ctx.fillRect(x * K + K / 2, y * K, K / 2, K / 2);
-    ctx.fillStyle = hex(sub[2]);
-    ctx.fillRect(x * K, y * K + K / 2, K / 2, K / 2);
-    ctx.fillStyle = hex(sub[3]);
-    ctx.fillRect(x * K + K / 2, y * K + K / 2, K / 2, K / 2);
+    for (let v = 0; v < K; v++)
+      for (let u = 0; u < K; u++) {
+        let amt = 0.1 - 0.1 * (u + v) / Math.max(1, K - 1);
+        if (metal.has(c) && hash % 23 === 0 && u === K - 1 && v === 0) amt = 0.4;
+        if (!metal.has(c) && hash % 17 === 0 && u === 0 && v === K - 1) amt = -0.24;
+        if (!metal.has(c) && hash % 29 === 0 && u === 0 && v === 0) amt = 0.22;
+        ctx.fillStyle = hex(shade(col, amt));
+        ctx.fillRect(x * K + u, y * K + v, 1, 1);
+      }
   }
 }
 
@@ -213,7 +211,7 @@ export function createWeaponTextures(scene: Phaser.Scene): void {
     }
     const { w, h } = size(map);
     const parts: PartName[] = ['body'];
-    const FK = HIRES ? HIRES_K : 1; // 字元圖武器也以 2 倍子像素繪製（顯示尺寸不變）
+    const FK = HIRES ? CHAR168_K : 1; // 物件批次3：字元圖武器 fallback 升 3 倍子像素（顯示尺寸不變）
     canvasTexture(scene, `wpn_${id}_body`, w, h, (ctx) => paint(ctx, map.body, PAD, PAD, FK), FK);
     for (const name of ['action', 'mag', 'hinge'] as const) {
       const p = map[name];
@@ -236,7 +234,7 @@ export function createWeaponTextures(scene: Phaser.Scene): void {
   }
 
   // 2 倍素材模式：小零件照比例放大、槍口火光在 2 倍像素上重畫（K = 1 時和原本一樣）
-  const FK = HIRES ? HIRES_K : 1;
+  const FK = HIRES ? CHAR168_K : 1; // 物件批次3：彈殼/火光同升 3 倍
   const small = (key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) =>
     canvasTexture(scene, key, w, h, (ctx) => {
       if (FK !== 1) ctx.scale(FK, FK);

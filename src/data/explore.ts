@@ -521,6 +521,8 @@ export interface FieldSpec {
   /** 沿街前進：兩站之間的橫向推進段，走到右邊的下一站才結束；exitLabel 是終點牌子上的字 */
   walk?: boolean;
   exitLabel?: string;
+  /** protect 的具名倖存者固定形象（crew_bases 底圖 id，如林醫師 'doctor'）；沒寫隨機平民 */
+  npcBase?: string;
 }
 
 /** 沿街前進：街道長度與霧屍數 */

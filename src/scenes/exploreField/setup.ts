@@ -313,7 +313,7 @@ export function setupFight(self: ExploreFieldScene, count: number): void {
     // 站在公車頂：畫在車頂上，霧屍圍在車邊抓
     const standY = piece?.id === 'bus' ? piece.y - 104 : y;
     // 倖存者：隨機一位新風格平民（和隊員同一套 128 底圖）；底圖缺的時候才退回染色的舊主角圖
-    const civ = door ? null : civilianTexture(self, 'explore');
+    const civ = door ? null : civilianTexture(self, 'explore', 'medic', (Math.random() * 1e9) >>> 0, spec.npcBase);
     const civKey = civ ? stripArms(self, civ) ?? civ : 'player';
     const img = door
       ? self.add.image(x, GROUND_Y + 1, propKey('barricadedoor')).setOrigin(0.5, 1).setDepth(6)

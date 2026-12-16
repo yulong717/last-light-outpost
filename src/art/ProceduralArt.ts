@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { addLogicalFrame, texK } from '../render/HiResPixels';
-import { PAINT_K, detailPass, postProcess, selout } from './Painter';
-import { shrinkTexture } from '../render/HiResAssets';
+import { detailPass, postProcess, selout } from './Painter';
+import { CHAR168_K, HIRES, shrinkTexture } from '../render/HiResAssets';
 
 /**
  * 用程式畫的像素圖（不用任何外部工具）。
@@ -20,7 +20,7 @@ export function createBarricadeTexture(scene: Phaser.Scene, key = 'barricade'): 
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const W = 28;
   const H = 56;
-  const K = PAINT_K; // 1280x720：2 倍像素繪製、顯示尺寸不變（座標照舊邏輯像素）
+  const K = HIRES ? CHAR168_K : 1; // 物件批次3：路障程式繪製升 3 倍密度、顯示尺寸不變
   const t = scene.textures.createCanvas(key, W * BARRICADE_FRAMES * K, H * K)!;
   const ctx = t.getContext();
   const rnd = new Phaser.Math.RandomDataGenerator(['barricade']);
@@ -345,7 +345,7 @@ export function createBarricadeStyles(scene: Phaser.Scene): void {
     const key = barricadeKey(style);
     // 新風格路障圖（BootScene 載入的 barricade_<style>.png）存在就不再用程式畫
     if (scene.textures.exists(key)) continue;
-    const K = PAINT_K;
+    const K = HIRES ? CHAR168_K : 1; // 物件批次3：同上
     const t = scene.textures.createCanvas(key, W * BARRICADE_FRAMES * K, H * K)!;
     const ctx = t.getContext();
     for (let f = 0; f < BARRICADE_FRAMES; f++) {

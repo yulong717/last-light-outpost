@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { isHiRes, shrinkTexture } from '../render/HiResAssets';
+import { CHAR168_K, HIRES, isHiRes, shrinkTexture } from '../render/HiResAssets';
 import { SANDBAG_PAL } from './PropArt';
-import { PAINT_K, detailPass, postProcess, selout } from './Painter';
+import { detailPass, postProcess, selout } from './Painter';
 
 /**
  * 據點建築的像素圖，全部用程式畫（ART_STYLE_SPEC §2：左上 45° 光、1px selout 外框、
@@ -31,7 +31,7 @@ function sheet(
     scene.textures.remove(key);
   }
   // 1280x720：以 PAINT_K 倍像素繪製（座標照舊用邏輯像素、px 內部放大），顯示尺寸縮回 w×h
-  const K = PAINT_K;
+  const K = HIRES ? CHAR168_K : 1; // 物件批次3：建造物程式繪製升 3 倍密度
   const t = scene.textures.createCanvas(key, w * frames * K, h * K)!;
   const ctx = t.getContext();
   for (let f = 0; f < frames; f++) {

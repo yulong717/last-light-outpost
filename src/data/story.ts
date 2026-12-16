@@ -234,7 +234,7 @@ export const CHAPTERS: Chapter[] = [
           hint: '條件戰鬥：保護倖存者 20 秒',
           action: {
             type: 'field',
-            field: { mode: 'fight', goal: 'protect', title: '守住鐵門 20 秒，等他從二樓爬下來', zombies: 4, seconds: 20 },
+            field: { mode: 'fight', goal: 'protect', title: '守住鐵門 20 秒，等他從二樓爬下來', zombies: 4, seconds: 20, npcBase: 'track' },
             success: { text: '他從二樓跳下來，拍拍你的肩：「我叫阿哲，以前在靶場打工。槍給我，我幫你守夜。」', story: true, noise: 10 },
           },
         },
@@ -310,7 +310,7 @@ export const CHAPTERS: Chapter[] = [
           hint: '條件戰鬥：保護藥局 30 秒',
           action: {
             type: 'field',
-            field: { mode: 'fight', goal: 'protect', title: '守住藥局門口 30 秒', zombies: 5, seconds: 30 },
+            field: { mode: 'fight', goal: 'protect', title: '守住藥局門口 30 秒', zombies: 5, seconds: 30, npcBase: 'doctor' },
             success: { text: '她推開病床走出來：「我姓林，急診科的。你們據點缺醫生吧？」', story: true, noise: 15 },
           },
         },

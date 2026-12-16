@@ -39,7 +39,7 @@ export function ensureWorldMap(scene: Phaser.Scene): string {
     landmarks(p);
     debris(p);
     fog(p);
-  }, WORLD_MAP_KEY, { detail: true });
+  }, WORLD_MAP_KEY, { detail: true, density: 3 });
   return WORLD_MAP_KEY;
 }
 

@@ -58,7 +58,7 @@ export function ensureCityMap(scene: Phaser.Scene, w: number, h: number): string
         const a = (d - 0.45) * 0.55;
         if ((x + y) % 2 === 0 && p.rnd.frac() < a * 1.6) p.px(x, y, 0x9aa3b0, 0.18);
       }
-  }, key, { detail: true });
+  }, key, { detail: true, density: 3 });
   return key;
 }
 
@@ -162,7 +162,7 @@ export function ensureZoneIcons(scene: Phaser.Scene): void {
         if (c !== undefined) p.px(x, y, c);
       }
     });
-  });
+  }, { density: 3 });
 }
 
 export function zoneIconFrame(id: string): number {
