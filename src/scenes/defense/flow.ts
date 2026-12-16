@@ -2,11 +2,11 @@
 import { ScopeView } from '../../systems/ScopeView';
 import { BoltPickups } from '../../systems/BoltPickups';
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, GROUND_Y, LANE_TOP, clampLaneY } from '../../config';
+import { GAME_HEIGHT, GAME_WIDTH, GROUND_Y, LANE_TOP, WORLD_WIDTH, clampLaneY } from '../../config';
 import { DUAL } from '../../data/buildings';
 import { pixelText } from '../../utils/text';
 import { MeleeSystem } from '../../systems/MeleeSystem';
-import { nightGrade } from '../../fx/Atmosphere';
+import { dayGrade, nightGrade } from '../../fx/Atmosphere';
 import { Crosshair } from '../../feel/Crosshair';
 import { HeroStatus } from '../../ui/HeroStatus';
 import { AimReadout } from '../../ui/AimReadout';
@@ -86,8 +86,10 @@ export function startDay(self: DefenseScene): void {
   // 存檔落點：繼續遊戲回到據點白天布置（建築／路障狀態都在 GameState 裡）
   GameState.setResume({ scene: 'defenseDay' });
   GameState.save();
-  // 黃昏的暖色濾鏡，入夜時淡掉
-  self.dusk = self.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xff9a4a, 0.1).setOrigin(0).setScrollFactor(0).setDepth(89);
+  // 白天調色：天空換成白天、日光提亮、路燈與據點燈關閉（P1-7）；入夜一起淡掉
+  self.dayGradeObjs = dayGrade(self, WORLD_WIDTH);
+  self.props.setDaylight(true);
+  self.atmosphere?.setLamp(false);
   self.build.enter();
   if (self.dual || self.floors) showSideTags(self);
   const data: BuildUIData = { mode: self.build, onStartNight: () => startNight(self), onExplore: () => goExplore(self) };
@@ -190,6 +192,14 @@ export function startNight(self: DefenseScene, tutorial = false): void {
   self.scene.stop('BuildUI');
   self.scene.stop('Armory');
   if (self.dusk) self.tweens.add({ targets: self.dusk, alpha: 0, duration: 800, onComplete: () => self.dusk?.destroy() });
+  // 白天調色淡掉、路燈與據點燈亮起來（P1-7）
+  if (self.dayGradeObjs.length) {
+    const objs = self.dayGradeObjs;
+    self.dayGradeObjs = [];
+    self.tweens.add({ targets: objs, alpha: 0, duration: 1600, onComplete: () => objs.forEach((o) => o.destroy()) });
+  }
+  self.props.setDaylight(false);
+  self.atmosphere?.setLamp(true);
   // 入夜調色：壓暗偏藍，據點燈與主角身邊留光（src/fx/Atmosphere.ts）
   const lights = self.floors
     ? self.floors.levels.map((l) => ({ x: BASE_X + 40, y: l.y - 30, scale: 1.1 }))

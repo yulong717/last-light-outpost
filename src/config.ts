@@ -5,6 +5,13 @@
  */
 export const GAME_WIDTH = 640;
 export const GAME_HEIGHT = 360;
+
+/**
+ * 角色顯示倍率（P1-5）：主角／隊員／霧屍在場景裡一律放大 1.2 倍顯示，
+ * 夜晚才讀得出人形。只動顯示：碰撞框、攻擊距離、站位邏輯都照舊的邏輯尺寸算，
+ * 玩法平衡不變（霧屍判定框見 Zombie.getHitRect，用未放大的 s）。
+ */
+export const CHAR_DISPLAY = 1.2;
 /** 預設畫布下限（1280×720）；降級模式（?scale=1／自動低階）才會低於這個值 */
 export const CANVAS_MIN_WIDTH = 1280;
 export const CANVAS_MIN_HEIGHT = 720;

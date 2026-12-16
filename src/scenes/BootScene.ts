@@ -105,6 +105,12 @@ export class BootScene extends Phaser.Scene {
     // 隊員底圖：PixelLab 依主角姿勢重畫的 18 個不同的人＋部位遮罩（tools/art/make_crew_bases.py）
     this.load.image('crew_bases', 'assets/sprites/crew_bases.png');
     this.load.image('crew_bases_regions', 'assets/sprites/crew_bases_regions.png');
+    // 馬克專屬 168 素材的 64 備用版（char168 版已先排入時同 key 被 Loader 略過；
+    // ?hires=0 降級仍是同一形象，不再退回隊員 soldier 底圖）
+    this.load.image('mark_base', 'assets/sprites/mark_base.png');
+    this.load.image('mark_portrait', 'assets/sprites/mark_portrait.png');
+    this.load.spritesheet('mark_idle', 'assets/sprites/mark_idle.png', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('mark_walk', 'assets/sprites/mark_walk.png', { frameWidth: 64, frameHeight: 64 });
     // 阿凱（H3 生成，舊版形象）：無手臂 idle 4 格、walk 8 格（持槍時手與槍由 WeaponRig 畫）；
     // 持棒 idle_bat 4 格、walk_bat 8 格、揮擊 melee 6 格為 64×72，手與球棒畫在影格裡。來源 art/ai/out/akai_v4/
     this.load.spritesheet('akai_ai_idle', 'assets/sprites/akai_ai_idle.png', { frameWidth: 64, frameHeight: 64 });
@@ -138,7 +144,9 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(k, `assets/sprites/akai/${k}.png`, { frameWidth: 64, frameHeight: 64 });
       if (n === 'grip') this.load.json(`${k}_data`, `assets/sprites/akai/${k}.json`);
     }
-    // 好運姐影格與室內圖是延遲包（lucky／luckyInterior），進好運姐篇前才載
+    // 好運姐待機影格是核心包（選角立繪用，見 packPolicy）；64 備用版在這裡排，
+    // char168／128 版已先排入時同 key 會被 Loader 略過。其餘動作與室內圖是延遲包，進好運姐篇前才載
+    this.load.spritesheet('lucky_idle', 'assets/sprites/lucky/lucky_idle.png', { frameWidth: 64, frameHeight: 64 });
     // 新風格物件與路障（art/ai/out/props）：尺寸與格數同 PropArt，載入後程式就不再畫那幾個
     for (const [id, w, h] of NEW_PROPS)
       if (!packOfKey(`prop_${id}`)) this.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
@@ -245,7 +253,7 @@ export class BootScene extends Phaser.Scene {
       // 逐格補幀序列（src/art/frameAnim.ts）：幀數加倍、frameRate 等比，總時長不變
       const seqOf = (k: string): number[] =>
         k.endsWith('_idle') ? AKAI_IDLE_SEQ : k === 'akai_hit' ? AKAI_HIT_SEQ : k === 'akai_death' ? AKAI_DEATH_SEQ : AKAI_WALK_SEQ;
-      const rates: Record<string, [number, number]> = { akai_ready_idle: [12, -1], akai_ready_walk: [20, -1], akai_walk: [20, -1], akai_run: [28, -1], akai_hit: [24, 0], akai_death: [18, 0] };
+      const rates: Record<string, [number, number]> = { akai_ready_idle: [12, -1], akai_ready_walk: [16, -1], akai_walk: [16, -1], akai_run: [28, -1], akai_hit: [24, 0], akai_death: [18, 0] };
       const mk = (k: string, rate: number, repeat: number) => {
         if (!this.textures.exists(k) || this.anims.exists(k)) return;
         const total = this.textures.get(k).frameTotal - 1; // frameTotal 含 __BASE
@@ -254,12 +262,12 @@ export class BootScene extends Phaser.Scene {
       };
       for (const [k] of AKAI_NEW_SHEETS) mk(k, ...(rates[k] ?? [20, -1]));
       mk('akai_ai_idle', 12, -1);
-      mk('akai_ai_walk', 20, -1);
+      mk('akai_ai_walk', 16, -1);
       mk('akai_ai_idle_bat', 12, -1);
-      mk('akai_ai_walk_bat', 20, -1);
+      mk('akai_ai_walk_bat', 16, -1);
       for (const [id] of AKAI_WEAPON_SHEETS) {
         mk(`akai_ai_idle_${id}`, 12, -1);
-        mk(`akai_ai_walk_${id}`, 20, -1);
+        mk(`akai_ai_walk_${id}`, 16, -1);
       }
     }
     for (const key of ZOMBIE_SHEETS) {

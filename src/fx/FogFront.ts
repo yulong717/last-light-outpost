@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, GROUND_Y, LANE_TOP } from '../config';
-import { zombieBaseOf } from '../art/ZombieComposer';
+import { CHAR_DISPLAY, GAME_HEIGHT, GAME_WIDTH, GROUND_Y, LANE_TOP } from '../config';
+import { ensureZombieAnims, zombieBaseOf } from '../art/ZombieComposer';
 import { fogLooks } from '../systems/ZombieFactory';
 import { GameEvents } from '../systems/GameEvents';
 import { FX } from './FxTextures';
@@ -23,15 +23,15 @@ import type { NightLight } from './Atmosphere';
 
 export const FOG = {
   /** 霧的顏色（疊在入夜調色之上，所以要壓暗，不然像一道白牆） */
-  color: 0x5c667c,
+  color: 0x76839c, // P1-6：平滑漸層後提亮一點，霧牆才讀得出來
   /** 霧牆貼圖寬度（世界像素）；濃淡從內緣往畫面邊緣漸濃 */
   texWidth: 256,
   /** 一般夜晚：霧牆從畫面邊緣往內吃多寬 */
-  width: 170,
+  width: 185,
   /** 霧頂（比地平線高一點，蓋住遠處的街） */
   top: GROUND_Y - 72,
   /** 霧牆最濃處的不透明度 */
-  edgeAlpha: 0.9,
+  edgeAlpha: 0.92,
   /** 蓋在人影前面那層霧紗的濃度（× 霧牆） */
   veil: 0.45,
   /** 各時段的霧量：1 = 一般夜晚；屍潮時霧牆變寬變濃 */
@@ -285,7 +285,7 @@ export class FogFront {
       if (p.e > vis + 20) p.e = vis - this.texW() * 0.75 - Phaser.Math.Between(0, 40);
       const x = p.side > 0 ? view.right - p.e : view.left + p.e;
       const u = (vis - p.e) / this.texW();
-      const a = p.base * Phaser.Math.Clamp((u - 0.04) / 0.3, 0, 1) * Math.min(1, this.thick) * (0.8 + 0.2 * Math.sin(this.t * 0.9 + p.phase));
+      const a = p.base * 0.85 * Phaser.Math.Clamp((u - 0.04) / 0.42, 0, 1) // 霧團壓淡、羽化拉長，不搶霧牆的邊 * Math.min(1, this.thick) * (0.8 + 0.2 * Math.sin(this.t * 0.9 + p.phase));
       p.img.setPosition(Math.round(x), p.img.y).setAlpha(a);
     }
   }
@@ -311,18 +311,21 @@ export class FogFront {
       ? Phaser.Math.FloatBetween(FOG.farScale[0], FOG.farScale[1])
       : (0.86 + 0.18 * ((y - this.opt.lane[0]) / Math.max(1, this.opt.lane[1] - this.opt.lane[0]))) * Phaser.Math.FloatBetween(0.92, 1.08);
     const key = Phaser.Utils.Array.GetRandom(this.looks) as string;
+    // 外觀在收集後可能被貼圖預算淘汰：貼圖不在就不生這個人影（避免 __MISSING 貼圖）
+    if (!this.scene.textures.exists(key)) return;
     const base = zombieBaseOf(key);
     const spr = this.scene.add
       .sprite(x, y, key, 0)
       .setOrigin(0.5, base.foot / base.size)
-      .setScale(scale * Phaser.Math.FloatBetween(0.9, 1.15), scale)
+      .setScale(scale * CHAR_DISPLAY * Phaser.Math.FloatBetween(0.9, 1.15), scale * CHAR_DISPLAY) // 與真霧屍同顯示大小
       .setTintFill(0x07090d)
       .setDepth(FOG.depthFig + y / 10000)
       .setAlpha(0)
       // 美術朝右；往據點走（右側的往左）就翻過來
       .setFlipX(side > 0);
     const idle = Math.random() < FOG.idleChance;
-    spr.play({ key: `${key}_walk`, startFrame: Phaser.Math.Between(0, 3) });
+    // 外觀可能在收集後被貼圖預算淘汰：補註冊，補不回來就靜止站著，不跳 Missing animation
+    if (ensureZombieAnims(this.scene, key)) spr.play({ key: `${key}_walk`, startFrame: Phaser.Math.Between(0, 3) });
     spr.anims.timeScale = far ? 0.45 : 0.6;
     if (idle) spr.anims.pause();
     this.figures.push({
@@ -376,33 +379,39 @@ export class FogFront {
 }
 
 /**
- * 霧牆貼圖：由內緣（左）往外（右）漸濃，頂端是起伏的霧頂；
- * 用 4×4 有序抖色量化成幾階，保持像素風（不縮放，所以格子不會閃）。
+ * 霧牆貼圖：由內緣（左）往外（右）漸濃，頂端是起伏的霧頂。
+ * P1-6：不再用有序抖色量化（1280×720 下棋盤格與色帶邊界很明顯，看起來像一塊矩形色塊），
+ * 改成 2 倍解析度的平滑 alpha 漸層：內緣依 y 起伏（每列濃淡起點不同，沒有直線邊界）、
+ * 霧頂羽化拉長、再疊一層低頻濃淡起伏讓霧面有團塊感。
  */
 function makeBankTexture(scene: Phaser.Scene): void {
   if (scene.textures.exists(TEX)) return;
-  const W = FOG.texWidth;
-  const H = GAME_HEIGHT - FOG.top;
+  const K = 2; // 貼圖解析度倍率（顯示尺寸不變，漸層更細）
+  const W = FOG.texWidth * K;
+  const H = (GAME_HEIGHT - FOG.top) * K;
   const tex = scene.textures.createCanvas(TEX, W, H)!;
   const ctx = tex.getContext();
   const img = ctx.createImageData(W, H);
-  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  const rnd = new Phaser.Math.RandomDataGenerator(['fogbank']);
-  const LEVELS = 5;
-  for (let x = 0; x < W; x++) {
-    const u = x / W;
-    const ramp = Phaser.Math.SmoothStep(u, 0, 0.62);
-    // 霧頂起伏：越往外越高
-    const top = 30 - 22 * ramp + 7 * Math.sin(x * 0.07) + 4 * Math.sin(x * 0.19 + 1.3);
-    for (let y = 0; y < H; y++) {
-      const v = Phaser.Math.Clamp((y - top) / 46, 0, 1);
-      const d = ramp * v * (0.88 + 0.12 * rnd.frac());
-      const th = (bayer[(y % 4) * 4 + (x % 4)] + 0.5) / 16;
-      const level = Math.min(LEVELS, Math.floor(d * LEVELS + th)) / LEVELS;
-      if (level <= 0) continue;
+  for (let y = 0; y < H; y++) {
+    const ly = y / K; // 邏輯 y
+    // 內緣起伏：濃淡起點隨高度漂移 ±30 邏輯像素，邊界不再是一條直線
+    const wobble = 0.11 * Math.sin(ly * 0.045) + 0.07 * Math.sin(ly * 0.013 + 2.1) + 0.04 * Math.sin(ly * 0.11 + 0.7);
+    for (let x = 0; x < W; x++) {
+      const lx = x / K;
+      const u = lx / FOG.texWidth - wobble;
+      // 羽化拉長到貼圖 85% 寬，內側三分之一幾乎透明
+      const ramp = Math.pow(Phaser.Math.SmoothStep(u, 0, 0.72), 1.15);
+      if (ramp <= 0.003) continue;
+      // 霧頂起伏：越往外越高，羽化 64 邏輯像素
+      const top = 34 - 26 * ramp + 8 * Math.sin(lx * 0.035) + 5 * Math.sin(lx * 0.09 + 1.3);
+      const v = Phaser.Math.SmoothStep(ly, top, top + 64);
+      if (v <= 0.003) continue;
+      // 低頻團塊：濃淡成團起伏，不是均勻一片
+      const blob = 0.84 + 0.16 * Math.sin(lx * 0.021 + ly * 0.017) * Math.sin(ly * 0.026 - lx * 0.008 + 1.7);
+      const a = Math.min(1, ramp * v * blob);
       const i = (y * W + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
-      img.data[i + 3] = Math.round(level * 255);
+      img.data[i + 3] = Math.round(a * 255);
     }
   }
   ctx.putImageData(img, 0, 0);

@@ -635,6 +635,8 @@ export class SiegeScene extends Phaser.Scene {
     if (!data) {
       const want = dir ? 'akai_ready_walk' : 'akai_ready_idle';
       if (s.anims.currentAnim?.key !== want || !s.anims.isPlaying) s.play(want);
+      // 圍困移動速度 170 遠快於一般走路，步頻等比加快才不滑行
+      s.anims.timeScale = dir ? SPEED / 78 : 1;
       data = this.cache.json.get(`${want}_data`) as GripSheet | undefined;
       frame = Math.max(0, Number(s.frame.name) || 0); // 補幀交錯播放：用實際影格編號
     }

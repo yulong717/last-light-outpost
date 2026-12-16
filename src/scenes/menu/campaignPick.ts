@@ -3,7 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../../config';
 import { AudioManager } from '../../audio/AudioManager';
 import { ensureHeroTexture, heroBuild } from '../../art/HeroArt';
 import { HEROES, type HeroId } from '../../data/heroes';
-import { pixelText } from '../../utils/text';
+import { pixelText, wrapCJK } from '../../utils/text';
 import type { CampaignId } from '../../state/GameState';
 
 /** 開新遊戲時選哪一篇（docs/CAMPAIGNS.md）：阿凱篇＝主線、好運姐篇＝同一夜在夜市的獨立大關 */
@@ -46,7 +46,7 @@ const CARDS: CampaignCard[] = [
 ];
 
 const CARD_W = 196;
-const CARD_H = 250;
+const CARD_H = 258;
 const GAP = 16;
 
 /**
@@ -64,10 +64,10 @@ export function openCampaignPick(scene: Phaser.Scene, onPick: (id: CampaignId) =
 
   // 整片遮罩吃掉點擊，避免點到標題畫面本身
   add(scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070a, 0.92).setOrigin(0).setDepth(200).setInteractive());
-  add(pixelText(scene, GAME_WIDTH / 2, 34, '選擇篇章', 14, '#f5d76e').setOrigin(0.5).setDepth(201));
+  add(pixelText(scene, GAME_WIDTH / 2, 30, '選擇篇章', 14, '#f5d76e').setOrigin(0.5).setDepth(201));
 
   const x0 = (GAME_WIDTH - (CARD_W * CARDS.length + GAP * (CARDS.length - 1))) / 2;
-  const y0 = 58;
+  const y0 = 50;
   const frames = new Map<CampaignId, Phaser.GameObjects.Rectangle>();
   CARDS.forEach((c, i) => {
     const x = x0 + i * (CARD_W + GAP);
@@ -77,24 +77,24 @@ export function openCampaignPick(scene: Phaser.Scene, onPick: (id: CampaignId) =
     bg.setInteractive({ useHandCursor: true }).on('pointerdown', () => (pick === c.id ? start() : select(c.id)));
     frames.set(c.id, bg);
     add(scene.add.rectangle(x, y0, CARD_W, 3, h.color).setOrigin(0).setDepth(202));
-    // 主角立繪站在主色小聚光燈裡
+    // 主角立繪站在主色小聚光燈裡（三人皆 char168 影格表衍生，見 HeroArt／LuckyArt）
     const g = add(scene.add.graphics().setDepth(202));
-    g.fillStyle(h.color, 0.18).fillEllipse(x + CARD_W / 2, y0 + 118, 90, 14);
-    g.fillStyle(h.color, 0.07).fillRect(x + CARD_W / 2 - 50, y0 + 14, 100, 104);
+    g.fillStyle(h.color, 0.18).fillEllipse(x + CARD_W / 2, y0 + 110, 90, 14);
+    g.fillStyle(h.color, 0.07).fillRect(x + CARD_W / 2 - 50, y0 + 10, 100, 100);
     const key = ensureHeroTexture(scene, c.hero);
     if (key) {
       const b = heroBuild(c.hero);
-      add(scene.add.image(x + CARD_W / 2, y0 + 119, key, 0).setOrigin(0.5, 1).setScale(b.w * 1.5, b.h * 1.5).setDepth(203));
+      add(scene.add.image(x + CARD_W / 2, y0 + 111, key, 0).setOrigin(0.5, 1).setScale(b.w * 1.45, b.h * 1.45).setDepth(203));
     }
-    add(pixelText(scene, x + CARD_W / 2, y0 + 132, c.name, 14, '#ffffff').setOrigin(0.5, 0).setDepth(203));
-    add(pixelText(scene, x + CARD_W / 2, y0 + 152, `${h.name}・${c.sub}`, 8, color).setOrigin(0.5, 0).setDepth(203));
-    add(
-      pixelText(scene, x + 14, y0 + 172, c.desc, 8, '#c8c8c8')
-        .setWordWrapWidth(CARD_W - 28, true)
-        .setLineSpacing(3)
-        .setDepth(203),
+    add(pixelText(scene, x + CARD_W / 2, y0 + 120, c.name, 14, '#ffffff').setOrigin(0.5, 0).setDepth(203));
+    add(pixelText(scene, x + CARD_W / 2, y0 + 140, `${h.name}・${c.sub}`, 8, color).setOrigin(0.5, 0).setDepth(203));
+    // 描述用逐字換行（避頭點：句號不孤行）；綠字說明限寬換行置中，不溢出卡片、不壓描述
+    const desc = add(pixelText(scene, x + 14, y0 + 158, c.desc, 8, '#c8c8c8').setLineSpacing(2).setDepth(203));
+    wrapCJK(desc, CARD_W - 28);
+    const note = add(
+      pixelText(scene, x + CARD_W / 2, y0 + CARD_H - 8, c.note, 7, '#9ad17a').setOrigin(0.5, 1).setAlign('center').setLineSpacing(1).setDepth(203),
     );
-    add(pixelText(scene, x + CARD_W / 2, y0 + CARD_H - 12, c.note, 7, '#9ad17a').setOrigin(0.5, 1).setDepth(203));
+    wrapCJK(note, CARD_W - 24);
   });
 
   const hint = scene.sys.game.device.input.touch ? '點卡片選擇，再點一次開始' : '←→ 選擇　空白鍵／Enter 開始　Esc 返回';

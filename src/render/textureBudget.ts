@@ -10,6 +10,23 @@
  * 真正的貼圖移除在 installTextureBudget.ts（render 層，不改角色程式）。
  */
 
+/**
+ * 「邏輯上還在用、但當下沒有場景物件引用」的貼圖提供者（例如霧屍外觀池：
+ * 擲好外觀、還沒生成，或霧中人影借用的外觀）。淘汰時一併保護，
+ * 否則貼圖＋動畫被回收後，生成當下會跳 Missing animation／定格。
+ */
+const protectedProviders = new Set<() => Iterable<string>>();
+
+export function registerProtectedTextures(fn: () => Iterable<string>): void {
+  protectedProviders.add(fn);
+}
+
+export function collectProtectedTextures(): Set<string> {
+  const out = new Set<string>();
+  for (const fn of protectedProviders) for (const k of fn()) out.add(k);
+  return out;
+}
+
 /** 受預算管理的合成貼圖 key（底圖 crew_bases* 是載入素材，不在此列） */
 export function isManagedTexture(key: string): boolean {
   if (key === 'crew_bases' || key === 'crew_bases_regions') return false;

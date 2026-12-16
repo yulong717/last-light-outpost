@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { TextureBudget, isManagedTexture, textureBytes } from './textureBudget';
+import { TextureBudget, collectProtectedTextures, isManagedTexture, textureBytes } from './textureBudget';
 
 /**
  * 把 TextureBudget 接上 Phaser（render 層，不改 ZombieComposer／CrewArt）：
@@ -58,6 +58,7 @@ export function installTextureBudget(scene: Phaser.Scene): TextureBudget {
     // 剛建好的這張還沒被任何物件引用，也要保護（呼叫端馬上要用）
     const used = inUseKeys(game);
     used.add(key);
+    for (const k of collectProtectedTextures()) used.add(k);
     for (const k of used) budget.touch(k);
     for (const victim of budget.evictCandidates(used)) {
       for (const suffix of ANIM_SUFFIXES) {

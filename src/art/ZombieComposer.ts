@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
-import type { HatId, HsvShift, PantsPattern, ShirtPattern } from '../data/zombies';
+import type { HatId } from '../data/zombies';
+import { lookKey, zombieAnimSpecs, type BodyLook, type HairStyle } from './zombieLook';
+
+export { lookKey, zombieAnimSpecs, type BodyLook, type HairStyle, type ZombieAnimSpec } from './zombieLook';
 import { registerHeadFrames } from './ProceduralArt';
 import { addHiResCanvas, canvasOf, liftK, logicalSource, nativePixels, texK } from '../render/HiResPixels';
 import { HIRES, HIRES_K } from '../render/HiResAssets';
@@ -24,28 +27,6 @@ const MIN_FRAMES = 26;
 const MAX_FRAMES = 80; // 原 36 格 + 尾端逐格補幀（frameAnim.zombieSeqs）
 const OUTLINE = PALETTE.ink_warm; // 與主調色盤同步（src/art/palette.ts）
 
-export interface BodyLook {
-  skin: HsvShift;
-  shirt: number;
-  pants: number;
-  shirtPattern: ShirtPattern;
-  pantsPattern: PantsPattern;
-  /** 背包顏色；null 沒有背包 */
-  backpack: number | null;
-  /** 血跡塊數 */
-  blood: number;
-  widen: number;
-  /** 血跡位置等細節的亂數種子 */
-  seed: number;
-  /** 底圖；不填用一般霧屍 */
-  base?: ZombieBaseId;
-  /** 頭髮（女性霧屍）；null 用原圖的短髮 */
-  hair?: { style: HairStyle; color: number } | null;
-  /** 裙子顏色：褲子上半段畫成裙子、膝蓋以下露出腿；null 一般褲子 */
-  skirt?: number | null;
-}
-
-export type HairStyle = 'long' | 'ponytail' | 'bob';
 
 type Pt = { x: number; y: number };
 export type Box = { x0: number; y0: number; x1: number; y1: number };
@@ -262,10 +243,13 @@ function loadBase(scene: Phaser.Scene, spec: ZombieBaseSpec = ZOMBIE_BASES.basic
   if (!cache) baseCache.set(tm, (cache = new Map()));
   if (cache.has(spec.key)) return cache.get(spec.key)!;
   const F = spec.size;
-  // 2 倍底圖：在縮回 64 的複本上分類、合成（src/render/HiResPixels.ts）
-  const K = texK(scene, spec.key);
+  // 底圖是 char168（3 倍）：在縮回 64 的複本上分類、合成（src/render/HiResPixels.ts）。
+  // 合成輸出上限 2 倍：霧屍顯示高 56 邏輯 px、畫布 2 倍渲染下 128 影格已足夠，
+  // 3 倍輸出每組外觀約 10MiB，貼圖預算只容得下約 6 組，會不斷淘汰重合成（連動畫一起回收）。
+  const srcK = texK(scene, spec.key);
+  const K = Math.min(srcK, 2);
   // 超寬影格表被折列打包時，nativePixels／logicalSource 會還原成單列再給這裡讀
-  const img = K === 1 ? canvasOf(nativePixels(scene, spec.key)) : logicalSource(scene, spec.key);
+  const img = srcK === 1 ? canvasOf(nativePixels(scene, spec.key)) : logicalSource(scene, spec.key);
   if (!img || img.width < F * MIN_FRAMES || img.height < F) {
     cache.set(spec.key, null);
     return null;
@@ -296,7 +280,23 @@ function loadBase(scene: Phaser.Scene, spec: ZombieBaseSpec = ZOMBIE_BASES.basic
   keepEyes(region, cv.width, cv.height, F);
   const frames: FrameInfo[] = [];
   for (let f = 0; f < FRAMES; f++) frames.push(frameInfo(region, cv.width, f, spec));
-  const data: BaseData = { w: cv.width, h: cv.height, rgba, region, hsv, vRange, frames, n: FRAMES, F, spec, K, hi: K === 1 ? undefined : nativePixels(scene, spec.key) };
+  // hi：合成升回 K 倍用的原圖像素；來源比 K 高（char168 3 倍 → 輸出 2 倍）時先平滑縮到 K 倍
+  let hi: ImageData | undefined;
+  if (K > 1) {
+    const native = nativePixels(scene, spec.key);
+    if (srcK === K) hi = native;
+    else {
+      const hc = document.createElement('canvas');
+      hc.width = Math.round((native.width * K) / srcK);
+      hc.height = Math.round((native.height * K) / srcK);
+      const hx = hc.getContext('2d', { willReadFrequently: true })!;
+      hx.imageSmoothingEnabled = true;
+      hx.imageSmoothingQuality = 'high';
+      hx.drawImage(canvasOf(native), 0, 0, hc.width, hc.height);
+      hi = hx.getImageData(0, 0, hc.width, hc.height);
+    }
+  }
+  const data: BaseData = { w: cv.width, h: cv.height, rgba, region, hsv, vRange, frames, n: FRAMES, F, spec, K, hi };
   cache.set(spec.key, data);
   return data;
 }
@@ -405,23 +405,6 @@ class Rng {
   }
 }
 
-export function lookKey(l: BodyLook): string {
-  return `zb_${[
-    l.skin.join(','),
-    l.shirt.toString(16),
-    l.pants.toString(16),
-    l.shirtPattern,
-    l.pantsPattern,
-    l.backpack === null ? '-' : l.backpack.toString(16),
-    l.blood,
-    l.widen.toFixed(2),
-    l.seed,
-    l.hair ? `${l.hair.style}${l.hair.color.toString(16)}` : '-',
-    l.skirt == null ? '-' : l.skirt.toString(16),
-    ...(l.base && l.base !== 'basic' ? [l.base] : []),
-  ].join('_')}`;
-}
-
 /**
  * 合成（或從快取取出）一組外觀，回傳貼圖 key。
  * 會一併建立 `${key}_walk` / `_attack` / `_death` 動畫與爆頭用的 head_N 影格。
@@ -430,7 +413,12 @@ export function lookKey(l: BodyLook): string {
 export function composeZombie(scene: Phaser.Scene, look: BodyLook): string {
   const spec = ZOMBIE_BASES[look.base ?? 'basic'];
   const key = lookKey(look);
-  if (scene.textures.exists(key)) return key;
+  if (scene.textures.exists(key)) {
+    // 貼圖還在、動畫卻被淘汰／移除過（貼圖預算淘汰、場景清理）時補註冊，
+    // 否則之後 play(`${key}_walk`) 會跳 Missing animation 且霧屍定格
+    ensureZombieAnims(scene, key);
+    return key;
+  }
   const base = loadBase(scene, spec);
   if (!base) return spec.key;
   const F = base.F;
@@ -878,13 +866,23 @@ function lighten(c: number): number {
 }
 
 function registerAnims(scene: Phaser.Scene, key: string, n: number): void {
-  const original = n >= 69 ? 36 : n >= 51 ? 26 : 15;
-  const seqs = zombieSeqs(original);
-  const fr = (list: number[]) => list.filter((f) => f < n).map((frame) => ({ key, frame }));
-  scene.anims.create({ key: `${key}_walk`, frames: fr(seqs.walk), frameRate: 18, repeat: -1 });
-  scene.anims.create({ key: `${key}_attack`, frames: fr(seqs.attack), frameRate: 25 });
-  scene.anims.create({ key: `${key}_death`, frames: fr(seqs.death), frameRate: 30 });
-  if (n > PRONE_FRAMES.getup[2]) registerProneDeath(scene, key);
+  for (const s of zombieAnimSpecs(n)) {
+    if (scene.anims.exists(`${key}${s.suffix}`)) continue; // 重複 create 會跳 console 警告
+    scene.anims.create({ key: `${key}${s.suffix}`, frames: s.frames.map((frame) => ({ key, frame })), frameRate: s.frameRate, repeat: s.repeat });
+  }
+}
+
+/**
+ * 補註冊一張既有霧屍貼圖的動畫（貼圖在、動畫不在時）。
+ * 回傳 walk 動畫是否存在；貼圖不存在回傳 false，呼叫端自行 fallback（不播動畫）。
+ */
+export function ensureZombieAnims(scene: Phaser.Scene, key: string): boolean {
+  if (!scene.textures.exists(key)) return false;
+  if (scene.anims.exists(`${key}_walk`) && scene.anims.exists(`${key}_attack`) && scene.anims.exists(`${key}_death`)) return true;
+  const n = scene.textures.get(key).getFrameNames().filter((f) => /^\d+$/.test(f)).length;
+  if (n < 4) return false;
+  registerAnims(scene, key, n);
+  return scene.anims.exists(`${key}_walk`);
 }
 
 /** 往前撲倒的死亡：踉蹌 → 往前倒 → 臉朝下趴地（Fx.fall 依倒的方向選這個或 _death） */

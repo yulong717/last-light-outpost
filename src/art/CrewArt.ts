@@ -227,6 +227,65 @@ export function paintLookTexture(scene: Phaser.Scene, key: string, look: CrewLoo
   return true;
 }
 
+/**
+ * 馬克專屬身體影格表（168 細緻版，tools/art/make_mark168.py）。
+ * 根源修正：馬克過去共用隊員底圖 crew_bases 的 soldier 格（瘦版舊像素圖），
+ * 與阿凱／好運姐的 168 版不同世代。現在用專屬 mark_base（無手臂、本體 180px）
+ * 烘焙同一套 CREW_FRAMES（走路／受擊／倒地／射擊／近戰，幀數時機不變），
+ * 走路下半身換成 mark_walk 的真步態腿（上半身仍無手臂，武器由 WeaponRig 畫，
+ * 換槍／近戰都不衝突）。隊員 soldier 底圖保持隊員形象，不再兼任馬克。
+ */
+export const MARK_BODY_KEY = 'hero_soldier_body168';
+const MARK_ANCHORS = { cx: 32, neckY: 18, waistY: 39 };
+export const MARK_RIG_COLORS = { sleeve: 0x5c5c38, sleeveHi: 0x7d7d4e, skin: 0xd9a37c };
+
+export function ensureMarkTexture(scene: Phaser.Scene): string | null {
+  if (scene.textures.exists(MARK_BODY_KEY)) return MARK_BODY_KEY;
+  if (!scene.textures.exists('mark_base')) return null;
+  const src = scene.textures.get('mark_base').getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  const K = Math.max(1, Math.round(src.width / FRAME));
+  if (src.width !== FRAME * K || src.height !== FRAME * K) return null;
+  const base = nativePixels(scene, 'mark_base');
+  const img = expandCrewFrames(base, FRAME * K, MARK_ANCHORS, K);
+  // 走路腿：mark_walk 每格腰以下（避開步槍尖與手）蓋到烘焙走路格，先清掉剪切腿避免鬼影
+  if (scene.textures.exists('mark_walk')) {
+    const walk = nativePixels(scene, 'mark_walk');
+    const F = FRAME * K;
+    const seamY = 36 * K;
+    const clearY = 38 * K;
+    for (let i = 0; i < CREW_FRAMES.walkCount; i++) {
+      const ox = (CREW_FRAMES.walkStart + i) * F;
+      const sx = i * F;
+      if (sx + F > walk.width) break;
+      for (let y = seamY; y < F; y++) {
+        for (let x = 0; x < F; x++) {
+          const j = (y * img.width + ox + x) * 4;
+          if (y >= clearY) img.data[j + 3] = 0;
+          if (y < 40 * K && x >= 42 * K) continue; // 步槍尖不進身體圖
+          const s = (y * walk.width + sx + x) * 4;
+          if (walk.data[s + 3] === 0) continue;
+          img.data[j] = walk.data[s];
+          img.data[j + 1] = walk.data[s + 1];
+          img.data[j + 2] = walk.data[s + 2];
+          img.data[j + 3] = walk.data[s + 3];
+        }
+      }
+    }
+  }
+  const total = CREW_FRAMES.total;
+  addHiResCanvas(
+    scene,
+    MARK_BODY_KEY,
+    canvasOf(img),
+    K,
+    Array.from({ length: total }, (_, i) => [i, i * FRAME, 0, FRAME, FRAME] as [number, number, number, number, number]),
+  );
+  markArmless(MARK_BODY_KEY);
+  breathKeys.add(MARK_BODY_KEY);
+  armColors.set(MARK_BODY_KEY, MARK_RIG_COLORS);
+  return MARK_BODY_KEY;
+}
+
 /** 呼吸格：第 1、2 格各往上抬幾個 2 倍像素（第 0 格是原圖） */
 const BREATH_LIFT = [1, 2];
 /** 呼吸循環（影格、該格肩膀抬高的邏輯像素）：吸 → 停 → 吐 → 停 */

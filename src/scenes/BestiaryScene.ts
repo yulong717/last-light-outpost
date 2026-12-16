@@ -57,9 +57,10 @@ export class BestiaryScene extends Phaser.Scene {
     const mutIds = Object.keys(MUTATIONS) as MutationId[];
     ids.forEach((id, i) => {
       const x = colW * (i + 0.5);
-      const label = pixelText(this, x, 58, PROFESSIONS[id].name.replace('霧屍', ''), 8, '#ffffff').setOrigin(0.5, 0);
+      const label = pixelText(this, x, 54, PROFESSIONS[id].name.replace('霧屍', ''), 8, '#ffffff').setOrigin(0.5, 0);
       label.setData('label', true);
-      [150, 245, 340].forEach((y, row) => {
+      // 第一排下移：護理師綠十字（頭上約 19+7）不壓職業標籤
+      [162, 252, 342].forEach((y, row) => {
         const muts = row === 2 ? [mutIds[(i + Math.floor(Math.random() * mutIds.length)) % mutIds.length]] : [];
         const spec = rollZombie(this, id, 9, muts);
         const z = new Zombie(this, x, y, spec);

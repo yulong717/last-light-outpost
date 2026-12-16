@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config';
 import { GameState, carriedGuns } from '../state/GameState';
 import { GameEvents } from '../systems/GameEvents';
+import { Announcer } from './Announcer';
 import { drawPanel } from './theme';
 import { pixelText } from '../utils/text';
 
@@ -101,6 +102,8 @@ export class TutorialQueue {
     this.box?.destroy(true);
     this.box = undefined;
     this.next();
+    // 教學框收掉後，劇情字堆疊回到原本的頂端
+    if (!this.current) Announcer.of(this.scene).setTop(56);
   }
 
   private next(): void {
@@ -123,6 +126,8 @@ export class TutorialQueue {
       .setScrollFactor(0)
       .setDepth(210)
       .setAlpha(0);
+    // 劇情字（Announcer）排在教學框下方，不被教學框壓住
+    Announcer.of(s).setTop(30 + h + 6);
     s.tweens.add({ targets: this.box, alpha: 1, duration: 180 });
   }
 }

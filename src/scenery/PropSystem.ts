@@ -109,6 +109,8 @@ export class PropSystem {
   private darkLayer?: Phaser.GameObjects.Rectangle;
   private baseDark = 0;
   powerOff = false;
+  /** 白天（防守布置）：路燈關閉，不發光（P1-7）；室內日光燈不受影響 */
+  private daylight = false;
   private boarding: { prop: PropObj; t: number; bar: Phaser.GameObjects.Rectangle; bg: Phaser.GameObjects.Rectangle } | null = null;
   private time = 0;
 
@@ -167,6 +169,11 @@ export class PropSystem {
   private flicker(o: PropObj): void {
     const loop = () => {
       if (o.broken || !o.img.active) return;
+      if (this.daylight && o.def.id === 'lamppost') {
+        // 白天路燈不亮：閃爍迴圈不把它打開
+        this.scene.time.delayedCall(600, loop);
+        return;
+      }
       const off = !this.powerOff && Math.random() < 0.15;
       if (!this.powerOff) for (const g of o.glow ?? []) (g as Phaser.GameObjects.Image).setVisible(!off);
       if (!this.powerOff) o.img.setFrame(off ? 1 : 0);
@@ -545,6 +552,16 @@ export class PropSystem {
       Fx.of(this.scene)?.popText(o.x, o.y - o.h - 6, '3 秒後響！快躲', '#ffd24a');
       o.alarmUsed = true;
       this.scene.time.delayedCall(3000, () => this.startAlarm(o, true));
+    }
+  }
+
+  /** 防守白天／入夜：路燈白天關閉（光暈收起、燈頭換熄滅影格），入夜再亮（P1-7） */
+  setDaylight(day: boolean): void {
+    this.daylight = day;
+    for (const o of this.props) {
+      if (o.def.id !== 'lamppost' || o.broken) continue;
+      o.img.setFrame(day ? 1 : 0);
+      for (const g of o.glow ?? []) (g as Phaser.GameObjects.Image).setVisible(!day && !this.powerOff);
     }
   }
 

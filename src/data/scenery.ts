@@ -221,6 +221,26 @@ export const THEMES: Record<string, LocationTheme> = {
     wallInt: { locker: 1, radio: 1, gunlocker: 0.6, fusebox: 0.5 },
   },
 
+  // 鬧區（馬克篇推進、主線探索）：街道店面。以前沒這個主題、退回加油站，
+  // 畫面上是兩根巨大的空白雨棚灰柱（P1-8）
+  downtown: {
+    id: 'downtown',
+    sky: [0x161a24, 0x3a4050],
+    far: 'city',
+    facade: 'street',
+    interior: 'store',
+    floorExt: 'asphalt',
+    floorInt: 'tile',
+    wall: 0x3a3c44,
+    floor: 0x2b2f36,
+    light: 0xffe0a0,
+    decorExt: { trashbags: 2, debris: 3, cone: 1, scooter: 1.5, corpse: 1 },
+    decorInt: { boxes: 1, debris: 1 },
+    extrasExt: { barrel: 2, ...CARS, crate: 1 },
+    extrasInt: { barrel: 1, crate: 2 },
+    wallInt: { shelf: 2, fridge: 1, glasswin: 1.2 },
+  },
+
   // ── 守城據點 ──
   street: {
     id: 'street',

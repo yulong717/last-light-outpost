@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { clampFlyY, clampLaneY } from '../config';
+import { CHAR_DISPLAY, clampFlyY, clampLaneY } from '../config';
 import type { EnemyDef } from '../data/enemies';
 import { CROW, ENRAGE, GORE, HEAL_AURA, POUNCE, PRONE, type ArmorPiece } from '../data/zombies';
 import { ANIMAL_FRAMES } from '../art/AnimalArt';
@@ -9,6 +9,7 @@ import {
   HAT_ART,
   PRONE_FRAMES,
   REACT_FRAMES,
+  ensureZombieAnims,
   zombieBaseOf,
   type ZombieBaseSpec,
 } from '../art/ZombieComposer';
@@ -204,6 +205,8 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     if (spec.body === 'human') warmGore(scene, this.baseKey, true);
     this.walkKey = `${def.texture}_walk`;
     this.attackKey = `${def.texture}_attack`;
+    // 外觀貼圖在擲出後、生成前可能被貼圖預算淘汰掉動畫：生成當下補註冊（P0-3）
+    if (spec.body === 'human') ensureZombieAnims(scene, def.texture);
     // 人形的腳底列、影格大小跟著底圖（一般霧屍 64 格第 62 列、巨屍 72 格第 69 列）；動物各自的腳底列見 ANIMAL_FRAMES
     if (spec.body !== 'human') {
       const info = ANIMAL_FRAMES[spec.body];
@@ -223,7 +226,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
       const jitter = Phaser.Math.Clamp((def.scale ?? 1) / (baseScale * mutScale), 0.96, 1.04);
       def.scale = baseScale * mutScale * jitter;
     }
-    this.setScale(def.scale ?? 1);
+    this.setScale(this.displayScale); // 顯示放大 CHAR_DISPLAY 倍（P1-5）；判定框用未放大的 s
     if (spec.hat !== 'none' && scene.textures.exists(GEAR_TEXTURE)) {
       const art = HAT_ART[spec.hat];
       this.hat = scene.add.image(x, y, GEAR_TEXTURE, spec.hat);
@@ -251,7 +254,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     scene.add.existing(this);
     sync(this, 0);
     const shadowW = { human: 22, dog: 30, bear: 56, crow: 0 }[spec.body];
-    if (shadowW) Fx.of(scene)?.attachShadow(this, shadowW * this.s);
+    if (shadowW) Fx.of(scene)?.attachShadow(this, shadowW * this.displayScale);
     GameEvents.of(scene).emit('enemy:spawn', { enemyId: def.id, x, y: this.footY });
     this.once(Phaser.GameObjects.Events.DESTROY, () => {
       this.hat?.destroy();
@@ -282,8 +285,14 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     this.stunTimer = Math.max(this.stunTimer, seconds * (1 - this.spec.staggerResist));
   }
 
+  /** 邏輯尺寸倍率：判定框、攻擊站位都用這個，不隨顯示放大（玩法平衡不變） */
   get s(): number {
     return this.def.scale ?? 1;
+  }
+
+  /** 顯示倍率 = 邏輯倍率 × CHAR_DISPLAY（P1-5 場景放大）；影子、屍體、斷肢等視覺跟這個走 */
+  get displayScale(): number {
+    return this.s * CHAR_DISPLAY;
   }
 
   /**
@@ -365,7 +374,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     const Y_WEIGHT = 2;
     const dx = b.footX - a.footX;
     const dy = (b.footY - a.footY) * Y_WEIGHT;
-    const minDist = 14 * Math.max(a.s, b.s);
+    const minDist = 14 * CHAR_DISPLAY * Math.max(a.s, b.s); // 身體放大後站位間距跟著放寬，避免疊成一團
     const dist = Math.hypot(dx, dy);
     if (dist >= minDist) return;
     let nx: number;
@@ -474,7 +483,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     const facing = this.flipX ? -1 : 1;
     const y = this.legLost ? this.footY - 10 * this.s : this.footY - 32 * this.s;
     Fx.of(this.scene)?.limb(parts, 'arm', this.footX + facing * 14 * this.s, y, dir, this.footY, {
-      scale: this.s,
+      scale: this.displayScale,
       tint: this.spec.tint ?? this.def.tint,
       flipX: this.flipX,
     });
@@ -500,7 +509,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     this.setOrigin(info.cx / this.base.size, this.base.foot / this.base.size);
     const fx = Fx.of(this.scene);
     fx?.limb(parts, 'leg', this.footX, this.footY - 14 * this.s, dir, this.footY, {
-      scale: this.s,
+      scale: this.displayScale,
       tint: this.spec.tint ?? this.def.tint,
       flipX: this.flipX,
     });

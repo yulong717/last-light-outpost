@@ -50,14 +50,21 @@ function blocks(p: Painter): void {
   const BH = 34;
   for (let by = 4; by < WORLD_H; by += BH) {
     for (let bx = 4; bx < WORLD_W; bx += BW) {
-      const w = BW - 8;
-      const h = BH - 8;
-      p.rect(bx, by, w, h, WALK);
-      p.rect(bx, by, w, 1, tone(WALK, 0.15));
+      // 街區內縮隨機：建築退縮與巷寬不一，不再整片等距格子
+      const ix = p.rnd.between(2, 6);
+      const iy = p.rnd.between(2, 5);
+      const w = BW - ix - p.rnd.between(2, 6);
+      const h = BH - iy - p.rnd.between(2, 5);
+      p.rect(bx + ix - 2, by + iy - 2, w + 4, h + 4, WALK);
+      p.rect(bx + ix - 2, by + iy - 2, w + 4, 1, tone(WALK, 0.15));
       const r = p.rnd.frac();
-      if (r < 0.06) park(p, bx + 1, by + 1, w - 2, h - 2);
-      else if (r < 0.12) parking(p, bx + 1, by + 1, w - 2, h - 2);
-      else townhouses(p, bx + 1, by + 1, w - 2, h - 2);
+      if (r < 0.06) park(p, bx + ix, by + iy, w, h);
+      else if (r < 0.12) parking(p, bx + ix, by + iy, w, h);
+      else if (r < 0.16) {
+        // 空地/廢墟：碎磚與雜草，打破建築連續面
+        p.rect(bx + ix, by + iy, w, h, 0x2c2c26);
+        for (let i = 0; i < 26; i++) p.px(bx + ix + p.rnd.between(1, w - 2), by + iy + p.rnd.between(1, h - 2), p.rnd.pick([0x4a4438, 0x3a4a34, 0x5a5040]));
+      } else townhouses(p, bx + ix, by + iy, w, h);
     }
   }
 }
@@ -68,33 +75,47 @@ function townhouses(p: Painter, x: number, y: number, w: number, h: number): voi
     roofs3d(p, x, y, w, h);
     return;
   }
-  const n = Math.max(2, Math.floor(w / 6));
-  const cw = Math.floor(w / n);
-  const pal = [0x5a4a40, 0x4a4e56, 0x5c5446, 0x3e4650, 0x4e443c, 0x56504a];
-  for (let i = 0; i < n; i++) {
-    const bx = x + i * cw;
-    const c = p.rnd.pick(pal);
-    // 樓高不一：正面牆 3～6 格，頂樓跟著往上錯落
-    const z = p.rnd.between(3, 6);
-    const top = y + 6 - z;
-    const roofH = h - 6;
+  // 建築寬度隨機分割（4~9 格），不再每棟等寬
+  const widths: number[] = [];
+  for (let rest = w; rest > 0;) {
+    const cw = rest <= 9 ? rest : p.rnd.between(4, 9);
+    widths.push(cw);
+    rest -= cw;
+  }
+  const pal = [0x5a4a40, 0x4a4e56, 0x5c5446, 0x3e4650, 0x4e443c, 0x56504a, 0x60504a, 0x44505c, 0x6a5a48, 0x4c5a52];
+  let bx = x;
+  for (const cw of widths) {
+    const c = tone(p.rnd.pick(pal), p.rnd.frac() * 0.24 - 0.12);
+    // 樓高不一：正面牆 3～7 格，頂樓跟著往上錯落；屋頂深度也隨機退縮
+    const z = p.rnd.between(3, 7);
+    const top = y + 7 - z + p.rnd.between(0, 2);
+    const roofH = Math.max(8, h - 7 - p.rnd.between(0, 3));
     castShadow(p, bx, top, cw - 1, roofH + z, z);
     p.rect(bx, top, cw - 1, roofH + z, OUTLINE);
     p.rect(bx + 1, top + 1, cw - 3, roofH - 1, c);
     p.rect(bx + 1, top + 1, cw - 3, 1, tone(c, 0.3));
     facade(p, bx + 1, top + roofH, cw - 3, z - 1, c);
-    // 鐵皮加蓋（後半段，條紋）
-    if (p.rnd.frac() < 0.45) {
-      const tc = p.rnd.pick([0x6a7a8a, 0x8a5a3a, 0x5a7a6a]);
-      for (let k = 0; k < cw - 3; k += 2) p.rect(bx + 1 + k, top + 2, 1, Math.floor(roofH / 2) - 1, tc);
+    // 屋頂種類：鐵皮條紋（直/橫）、綠屋頂、太陽能板、素面
+    const roofKind = p.rnd.frac();
+    if (roofKind < 0.32) {
+      const tc = p.rnd.pick([0x6a7a8a, 0x8a5a3a, 0x5a7a6a, 0x7a6a52]);
+      if (p.rnd.frac() < 0.5) for (let k = 0; k < cw - 3; k += 2) p.rect(bx + 1 + k, top + 2, 1, Math.floor(roofH / 2) - 1, tc);
+      else for (let k = 0; k < Math.floor(roofH / 2); k += 2) p.rect(bx + 1, top + 2 + k, cw - 3, 1, tc);
+    } else if (roofKind < 0.44) {
+      p.rect(bx + 1, top + 1, cw - 3, Math.floor(roofH / 2), 0x3c4c36);
+      for (let i = 0; i < cw; i++) p.px(bx + 1 + p.rnd.between(0, Math.max(0, cw - 4)), top + 1 + p.rnd.between(0, Math.max(0, Math.floor(roofH / 2) - 1)), 0x54684a);
+    } else if (roofKind < 0.54 && cw >= 6) {
+      p.rect(bx + 2, top + 2, cw - 5, 4, 0x24384e);
+      p.rect(bx + 2, top + 2, cw - 5, 1, 0x3c5c7c);
     }
-    // 水塔
-    if (p.rnd.frac() < 0.6) {
-      const tx = bx + Math.floor(cw / 2) - 1;
+    // 水塔/冷氣位置隨機，不再每棟置中
+    if (p.rnd.frac() < 0.55 && cw >= 5) {
+      const tx = bx + p.rnd.between(2, cw - 3);
       p.px(tx, top + roofH - 3, 0x0c0e10);
       p.circle(tx, top + roofH - 5, 1, 0xa8b0b8);
       p.px(tx, top + roofH - 6, 0xd8dde2);
     }
+    bx += cw;
   }
 }
 
@@ -121,14 +142,16 @@ function facade(p: Painter, x: number, y: number, w: number, z: number, c: numbe
 /** 街區切成 1～3 棟的公寓：屋頂＋正面牆＋投影 */
 function roofs3d(p: Painter, x: number, y: number, w: number, h: number): void {
   const split = p.rnd.between(1, 3);
+  // 不等寬分割＋色調抖動，避免公寓棟棟同寬同色
+  const cuts = [0, ...Array.from({ length: split - 1 }, () => p.rnd.between(6, Math.max(7, w - 6))).sort((a, b) => a - b), w];
   for (let i = 0; i < split; i++) {
-    const bx = x + Math.floor((w / split) * i);
-    const bw = Math.floor(w / split) - 1;
+    const bx = x + cuts[i];
+    const bw = cuts[i + 1] - cuts[i] - 1;
     if (bw < 4) continue;
-    const c = p.rnd.pick([0x4a4e56, 0x56504a, 0x5a5048, 0x44505a, 0x50565e]);
-    const z = p.rnd.between(5, 9);
-    const top = y + 8 - z;
-    const roofH = h - 8;
+    const c = tone(p.rnd.pick([0x4a4e56, 0x56504a, 0x5a5048, 0x44505a, 0x50565e, 0x5e5244, 0x46524c]), p.rnd.frac() * 0.24 - 0.12);
+    const z = p.rnd.between(5, 10);
+    const top = y + 9 - z;
+    const roofH = Math.max(9, h - 9 - p.rnd.between(0, 3));
     castShadow(p, bx, top, bw, roofH + z, z);
     p.rect(bx, top, bw, roofH + z, OUTLINE);
     p.rect(bx + 1, top + 1, bw - 2, roofH - 1, c);

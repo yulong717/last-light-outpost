@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, LANE_BOTTOM, LANE_TOP, WORLD_WIDTH, clampLaneY, depthForY } from '../config';
+import { CHAR_DISPLAY, GAME_WIDTH, LANE_BOTTOM, LANE_TOP, WORLD_WIDTH, clampLaneY, depthForY } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import { CREW_SHOULDER, crewArmColors, ensureCrewTexture } from '../art/CrewArt';
 import { isArmless, stripArms } from '../art/WeaponArt';
@@ -169,8 +169,8 @@ export class RescueEvent {
     // 等比縮放到 M56（同 Companion：底圖原生高約 61，56/61 再乘個人高矮 build.h），不再非等比拉伸
     const build = m.look?.build ?? { w: 1, h: 1 };
     const hMul = Math.min(1.12, Math.max(0.9, build.h));
-    this.sprite.setScale((56 / 61) * hMul);
-    Fx.of(this.scene)?.attachShadow(this.sprite, 20);
+    this.sprite.setScale((56 / 61) * hMul * CHAR_DISPLAY); // 同 Companion 顯示放大（P1-5）
+    Fx.of(this.scene)?.attachShadow(this.sprite, 20 * CHAR_DISPLAY);
     this.arms = this.scene.add.graphics();
     this.nameTag = pixelText(this.scene, this.x, this.y - 70, '救命！', 8, '#9fe6a0').setOrigin(0.5, 1).setStroke('#000000', 3);
     this.hpBack = this.scene.add.rectangle(this.x, 0, 18, 3, 0x000000, 0.7);

@@ -8,77 +8,77 @@
     45,
     40
    ],
-   "angle": 260
+   "angle": 255
   },
   {
    "hand": [
     44,
     30
    ],
-   "angle": 211
+   "angle": 285
   },
   {
    "hand": [
     47,
     34
    ],
-   "angle": 40
+   "angle": 340
   },
   {
    "hand": [
     46,
     40
    ],
-   "angle": 55
+   "angle": 82
   },
   {
    "hand": [
-    43,
-    40
+    42,
+    41
    ],
-   "angle": 65
+   "angle": 52
   },
   {
    "hand": [
-    32,
-    43
+    40,
+    30
    ],
-   "angle": 80
+   "angle": 300
   },
   {
    "hand": [
     44,
     35
    ],
-   "angle": 235.5
+   "angle": 262
   },
   {
    "hand": [
     46,
     32
    ],
-   "angle": 125.5
+   "angle": 315
   },
   {
    "hand": [
     46,
     37
    ],
-   "angle": 47.5
+   "angle": 70
   },
   {
    "hand": [
     44,
     40
    ],
-   "angle": 60.0
+   "angle": 92
   },
   {
    "hand": [
-    37,
-    42
+    44,
+    40
    ],
-   "angle": 72.5
+   "angle": 70
   }
  ]
 }

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { GAME_HEIGHT, GAME_WIDTH, GROUND_Y } from '../config';
 import { FX } from './FxTextures';
 
 export interface AtmosphereOptions {
@@ -13,7 +13,12 @@ export interface AtmosphereOptions {
  * 夜晚氣氛：飄落的灰燼、貼地流動的霧、會閃爍的據點燈、畫面暗角。
  * 全部是程式產生的貼圖 + 補間動畫，不需要任何美術檔。
  */
-export function createAtmosphere(scene: Phaser.Scene, opt: AtmosphereOptions): void {
+export interface AtmosphereHandle {
+  /** 據點燈開關：白天關燈（P1-7），入夜再亮 */
+  setLamp(on: boolean): void;
+}
+
+export function createAtmosphere(scene: Phaser.Scene, opt: AtmosphereOptions): AtmosphereHandle {
   const width = GAME_WIDTH;
   const height = GAME_HEIGHT;
 
@@ -61,22 +66,70 @@ export function createAtmosphere(scene: Phaser.Scene, opt: AtmosphereOptions): v
     }
   }
 
-  // 據點燈：加色混合的光暈 + 隨機閃爍
+  // 據點燈：加色混合的光暈 + 隨機閃爍（白天由 setLamp(false) 關掉，燈泡變灰）
+  let lampOn = true;
+  let lampBulb: Phaser.GameObjects.Rectangle | undefined;
+  let lampGlow: Phaser.GameObjects.Image | undefined;
   if (opt.lamp) {
     const { x, y } = opt.lamp;
-    scene.add.rectangle(x, y, 4, 3, 0xffd27a).setDepth(9);
-    const glow = scene.add.image(x, y + 6, FX.glow).setBlendMode(Phaser.BlendModes.ADD).setDepth(9).setAlpha(0.8);
+    lampBulb = scene.add.rectangle(x, y, 4, 3, 0xffd27a).setDepth(9);
+    lampGlow = scene.add.image(x, y + 6, FX.glow).setBlendMode(Phaser.BlendModes.ADD).setDepth(9).setAlpha(0.8);
+    const glow = lampGlow;
     const flicker = (): void => {
-      const off = Math.random() < 0.08;
-      glow.setAlpha(off ? 0.25 : Phaser.Math.FloatBetween(0.7, 0.9));
-      glow.setScale(off ? 0.9 : Phaser.Math.FloatBetween(0.97, 1.03));
-      scene.time.delayedCall(off ? 60 : Phaser.Math.Between(80, 260), flicker);
+      if (!glow.active) return;
+      if (lampOn) {
+        const off = Math.random() < 0.08;
+        glow.setAlpha(off ? 0.25 : Phaser.Math.FloatBetween(0.7, 0.9));
+        glow.setScale(off ? 0.9 : Phaser.Math.FloatBetween(0.97, 1.03));
+      }
+      scene.time.delayedCall(Phaser.Math.Between(80, 260), flicker);
     };
     flicker();
   }
 
   // 暗角固定在鏡頭上
   scene.add.image(0, 0, FX.vignette).setOrigin(0).setScrollFactor(0).setDepth(90).setDisplaySize(width, height);
+
+  return {
+    setLamp(on: boolean): void {
+      lampOn = on;
+      lampGlow?.setVisible(on);
+      lampBulb?.setFillStyle(on ? 0xffd27a : 0x8a8f96);
+    },
+  };
+}
+
+/**
+ * 白天調色（P1-7 防守白天）：場景素材本身是夜色調，白天要換成白天的樣子。
+ * - 天空洗色：蓋在天空／遠景之上、建築立面之下的一層日光漸層，
+ *   倒塌店面的空缺處露出的是白天天空（星星、月亮被洗掉），遠景剪影還在。
+ * - 日光提亮：全畫面一層淡淡的 screen 混合，把夜色素材整體提亮偏冷，
+ *   招牌、角色在白天讀得清楚；入夜時兩層一起淡掉（flow.startNight）。
+ * 回傳要淡出銷毀的物件。
+ */
+export function dayGrade(scene: Phaser.Scene, worldW: number): Phaser.GameObjects.GameObject[] {
+  const key = 'fx_daysky';
+  if (!scene.textures.exists(key)) {
+    const tex = scene.textures.createCanvas(key, 4, GROUND_Y)!;
+    const ctx = tex.getContext();
+    const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    grad.addColorStop(0, 'rgba(122,168,204,0.92)');
+    grad.addColorStop(0.55, 'rgba(168,196,214,0.88)');
+    grad.addColorStop(1, 'rgba(216,224,216,0.82)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 4, GROUND_Y);
+    tex.refresh();
+  }
+  // 天空洗色（世界座標，蓋滿戰場寬；depth 在遠景 -90 之上、中景 -80 之下）
+  const sky = scene.add.image(0, 0, key).setOrigin(0).setDepth(-85).setDisplaySize(worldW, GROUND_Y);
+  // 日光提亮（鏡頭座標；depth 在入夜調色 55 之下，淡出時不會跳）
+  const lift = scene.add
+    .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xc4d8ea, 0.17)
+    .setOrigin(0)
+    .setScrollFactor(0)
+    .setDepth(54)
+    .setBlendMode(Phaser.BlendModes.SCREEN);
+  return [sky, lift];
 }
 
 export interface NightLight {
@@ -114,11 +167,12 @@ export function nightGrade(scene: Phaser.Scene, lights: NightLight[], follow?: P
   }
   scene.tweens.add({ targets: pools, alpha: 0.32, duration: 1800 });
   if (follow) {
-    const halo = scene.add.image(follow.x, follow.y, FX.glow).setBlendMode(Phaser.BlendModes.ADD).setTint(0x9ab0ff).setScale(1.8, 1.3).setDepth(56).setAlpha(0);
-    scene.tweens.add({ targets: halo, alpha: 0.26, duration: 1800 });
+    // 主角身邊的光圈加強（P1-5）：夜裡人形要讀得出來，不只是腳下一圈亮
+    const halo = scene.add.image(follow.x, follow.y, FX.glow).setBlendMode(Phaser.BlendModes.ADD).setTint(0xaac4ff).setScale(2.2, 1.7).setDepth(56).setAlpha(0);
+    scene.tweens.add({ targets: halo, alpha: 0.38, duration: 1800 });
     const sync = (): void => {
       if (!halo.active) return;
-      halo.setPosition(follow.x, follow.y - 18);
+      halo.setPosition(follow.x, follow.y - 26); // 對齊放大後的主角身高中心
     };
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, sync);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, sync));

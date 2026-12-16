@@ -28,7 +28,7 @@ import { Barricade } from '../entities/Barricade';
 import { Player } from '../entities/Player';
 import { Zombie } from '../entities/Zombie';
 import { attachAudio } from '../audio/AudioBridge';
-import { createAtmosphere } from '../fx/Atmosphere';
+import { createAtmosphere, type AtmosphereHandle } from '../fx/Atmosphere';
 import { FogFront } from '../fx/FogFront';
 import { Fx } from '../fx/Fx';
 import { CameraFeel } from '../feel/CameraFeel';
@@ -170,6 +170,10 @@ export class DefenseScene extends Phaser.Scene {
   outpost!: Outpost;
   build!: BuildMode;
   dusk?: Phaser.GameObjects.Rectangle;
+  /** 白天調色物件（天空洗色＋日光提亮，入夜淡出銷毀，P1-7） */
+  dayGradeObjs: Phaser.GameObjects.GameObject[] = [];
+  /** 氣氛層控制（據點燈白天關、入夜亮） */
+  atmosphere?: AtmosphereHandle;
   /** 遠方濃霧與霧中人影（src/fx/FogFront.ts） */
   fogFront!: FogFront;
   /** 今晚賺到的廢料（擊殺＋撐過的獎勵－維護費），結算畫面顯示 */
@@ -228,6 +232,7 @@ export class DefenseScene extends Phaser.Scene {
     this.headshots = 0;
     this.ended = false;
     this.phase = 'day';
+    this.dayGradeObjs = [];
     this.scrapEarned = 0;
     this.scrapFromKills = 0;
     this.scrapKillIndex = 0;
@@ -269,7 +274,7 @@ export class DefenseScene extends Phaser.Scene {
     this.fx = Fx.attach(this);
     this.camFeel = CameraFeel.attach(this);
     // 貼地霧放在地面帶中段，燈掛在據點外牆上
-    createAtmosphere(this, { groundY: LANE_TOP + 14, lamp: this.dual ? { x: DUAL.center, y: GROUND_Y - 120 } : { x: BASE_X - 6, y: GROUND_Y - 70 } });
+    this.atmosphere = createAtmosphere(this, { groundY: LANE_TOP + 14, lamp: this.dual ? { x: DUAL.center, y: GROUND_Y - 120 } : { x: BASE_X - 6, y: GROUND_Y - 70 } });
     // 霧屍來的那一側：遠方一道濃霧，入夜湧上來，霧裡有人影（多樓層據點只在一樓的街上）
     const groundBand: [number, number] = map.floors
       ? (map.floors.levels[0].band ?? [map.floors.levels[0].y - 2, map.floors.levels[0].y + 2])
@@ -358,7 +363,7 @@ export class DefenseScene extends Phaser.Scene {
       cam.setDeadzone(110, 0);
       this.uiCam = addUiCamera(this);
     }
-    this.fx.attachShadow(this.player.sprite, 22);
+    this.fx.attachShadow(this.player.sprite, 26) // 角色放大 1.2 倍，影子跟著放寬;
     this.rig = new WeaponRig(this, this.player.rigColors ?? heroRigColors(GameState.data.hero ?? 'soldier'));
     this.rig.setWeapon(carriedGuns(GameState.data.armory)[0] ?? 'm1911');
 

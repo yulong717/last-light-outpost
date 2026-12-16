@@ -75,12 +75,19 @@ export function zombieSeqs(original: number): ZombieSeqs {
   return {
     walk: inbetweenSeq(range(0, 4), n, 2, true), // 4→12
     attack: [4, 4, n + 8, n + 9, 5, 5, n + 10, n + 11, 0], // 蓄力停留→撲→收回
-    death: inbetweenSeq(range(6, 9), n + 12, 1), // 9→17
+    // 倒地 9→17 格、總時長不變：前段小幅後仰（6→9）與落地後（13→14）的補幀乾淨，保留；
+    // 中段大角度後倒（9→13，補幀 n+15..n+18）光流 morph 會出現雙影鬼影，
+    // 改成關鍵幀停留（縮短 morph 區間到零），倒下那一下反而更俐落
+    death: [6, n + 12, 7, n + 13, 8, n + 14, 9, 9, 10, 10, 11, 11, 12, 12, 13, n + 19, 14],
     hit: inbetweenSeq([15, 16, 17], n + 20, 1), // 3→5
-    getup: inbetweenSeq(range(22, 4), n + 22, 1), // 4→7
-    proneDeath: [26, n + 25, 27, 27, n + 26, 28],
+    // 爬起 4→7 格：坐起→跪起（22→24，補幀 n+22、n+23）姿勢差太大會鬼影，改關鍵幀停留；
+    // 最後半蹲→站直（24→25，補幀 n+24）幅度小，保留補幀
+    getup: [22, 22, 23, 23, 24, n + 24, 25],
+    // 往前撲倒：兩張補幀（n+25、n+26）都是大角度翻倒的鬼影，改關鍵幀停留，格數不變
+    proneDeath: [26, 26, 27, 27, 27, 28],
     crawl: inbetweenSeq(range(29, 4), n + 27, 1, true), // 4→8
-    proneGetup: inbetweenSeq(range(33, 3), n + 31, 1), // 3→5
+    // 趴姿起身 3→5 格：撐起上身（33→34，補幀 n+31）有鬼影改停留，跪起→半蹲（n+32）保留
+    proneGetup: [33, 33, 34, n + 32, 35],
   };
 }
 

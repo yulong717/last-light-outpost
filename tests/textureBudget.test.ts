@@ -79,7 +79,9 @@ describe('packOfKey 分包規則', () => {
   });
 
   it('延遲包各自歸位', () => {
-    expect(packOfKey('lucky_idle')).toBe('lucky');
+    // lucky_idle 是核心包例外（選角立繪），其餘好運姐影格延遲
+    expect(packOfKey('lucky_idle')).toBeNull();
+    expect(packOfKey('lucky_walk')).toBe('lucky');
     expect(packOfKey('prop_lt_safe')).toBe('lucky');
     expect(packOfKey('scenery_lt_shop_lit')).toBe('luckyInterior');
     expect(packOfKey('comic_door_s1')).toBe('exploreArt');

@@ -185,6 +185,24 @@ export class Terrain {
     g.fillStyle(tone(c.front, 0.15), 1).fillRect(d.x0, d.y1 - h, w, 1);
     g.fillStyle(tone(c.front, 0.18), 1).fillRect(d.x0, d.y1 - h, 2, h);
     g.fillStyle(tone(c.front, -0.3), 1).fillRect(d.x1 - 2, d.y1 - h, 2, h);
+    // 頂面紋理（P1-7 灰色空白塊補材質）：碎塊、裂縫、污漬，讓大面積頂面不是一整片灰
+    for (let i = 0; i < Math.max(10, w / 3); i++) {
+      const tx = d.x0 + rnd.between(1, Math.max(2, w - 8));
+      const ty = d.y0 - h + rnd.between(1, Math.max(2, depth - 5));
+      g.fillStyle(rnd.pick([tone(c.top, 0.16), tone(c.top, -0.14), tone(c.top, -0.26)]), 0.9).fillRect(tx, ty, rnd.between(3, 9), rnd.between(2, 4));
+    }
+    for (let i = 0; i < 4; i++) {
+      const cx0 = d.x0 + rnd.between(4, Math.max(5, w - 16));
+      const cy0 = d.y0 - h + rnd.between(3, Math.max(4, depth - 8));
+      g.lineStyle(1, tone(c.top, -0.38), 0.85).lineBetween(cx0, cy0, cx0 + rnd.between(8, 18), cy0 + rnd.between(-3, 5));
+      g.lineBetween(cx0 + 6, cy0 + 1, cx0 + rnd.between(8, 14), cy0 + rnd.between(4, 9));
+    }
+    // 正面紋理：水平分層線＋水漬，讓正面有材質而不是平塗
+    for (let y = d.y1 - h + 7; y < d.y1 - 3; y += 8) g.fillStyle(tone(c.front, -0.18), 0.7).fillRect(d.x0 + 2, y, w - 4, 1);
+    for (let i = 0; i < Math.max(4, w / 12); i++) {
+      const sx = d.x0 + rnd.between(3, Math.max(4, w - 6));
+      g.fillStyle(tone(c.front, -0.3), 0.55).fillRect(sx, d.y1 - h + rnd.between(2, 6), rnd.between(2, 4), rnd.between(8, Math.max(9, h - 8)));
+    }
     switch (style) {
       case 'brick':
         for (let y = d.y1 - h + 4; y < d.y1; y += 5) {
@@ -195,20 +213,51 @@ export class Terrain {
         // 牆頂的水泥蓋
         g.fillStyle(0xb8b4ac, 1).fillRect(d.x0 - 1, d.y0 - h - 2, w + 2, 3);
         break;
-      case 'rubble':
-        // 崩塌的樓板與露出的鋼筋
-        for (let i = 0; i < 14; i++) {
-          const rx = d.x0 + rnd.between(0, w - 10);
-          const ry = d.y0 - h + rnd.between(-6, depth - 2);
-          g.fillStyle(rnd.pick([0x9a968e, 0x6e6a64, 0x7e7a72]), 1).fillRect(rx, ry, rnd.between(6, 16), rnd.between(3, 7));
+      case 'rubble': {
+        // 崩塌的樓板與露出的鋼筋：碎塊要有明暗對比與描邊，讀得出是瓦礫堆不是灰板
+        for (let i = 0; i < 26; i++) {
+          const rx = d.x0 + rnd.between(-2, Math.max(0, w - 12));
+          const ry = d.y0 - h + rnd.between(-7, Math.max(0, depth - 3));
+          const rw = rnd.between(6, 17);
+          const rh = rnd.between(3, 8);
+          g.fillStyle(0x2e2a28, 1).fillRect(rx - 1, ry - 1, rw + 2, rh + 2);
+          g.fillStyle(rnd.pick([0xa8a29a, 0x8a857e, 0x6e6a64, 0x9a8a76]), 1).fillRect(rx, ry, rw, rh);
+          g.fillStyle(0xc4beb4, 0.9).fillRect(rx, ry, rw, 1);
         }
-        for (let i = 0; i < 4; i++) g.lineStyle(1, 0x6a3a22, 1).lineBetween(d.x0 + 8 + i * (w / 4), d.y1 - h + 4, d.x0 + 4 + i * (w / 4), d.y1 - h - 10 - i * 3);
-        for (let x = d.x0 + 4; x < d.x1 - 4; x += 9) g.fillStyle(c.line, 1).fillRect(x, d.y1 - h + 6 + rnd.between(0, h - 12), 5, 1);
+        for (let i = 0; i < 5; i++) g.lineStyle(1, 0x7a4026, 1).lineBetween(d.x0 + 8 + i * (w / 4), d.y1 - h + 4, d.x0 + 3 + i * (w / 4), d.y1 - h - 11 - i * 3);
+        for (let x = d.x0 + 4; x < d.x1 - 4; x += 9) g.fillStyle(c.line, 1).fillRect(x, d.y1 - h + 6 + rnd.between(0, Math.max(1, h - 12)), 5, 1);
+        // 正面斜靠的斷裂樓板＋歪掉的警示牌（招牌感，P1-7）
+        g.lineStyle(2, 0x4a4642, 1).lineBetween(d.x0 + 4, d.y1 - 3, d.x0 + w * 0.55, d.y1 - h + 3);
+        g.lineStyle(1, 0x8a857e, 1).lineBetween(d.x0 + 5, d.y1 - 4, d.x0 + w * 0.55, d.y1 - h + 2);
+        const signX = d.x0 + w * 0.62;
+        const signY = d.y1 - h + 5;
+        g.fillStyle(0x2a2a2a, 1).fillRect(signX - 1, signY - 1, 20, 13);
+        g.fillStyle(0xd8b030, 1).fillRect(signX, signY, 18, 11);
+        g.fillStyle(0x2a2a2a, 1).fillTriangle(signX + 9, signY + 2, signX + 4, signY + 9, signX + 14, signY + 9);
+        g.fillStyle(0xd8b030, 1).fillRect(signX + 8, signY + 5, 2, 3);
+        // 底部黑黃警示斜紋
+        for (let x = d.x0 + 2; x < d.x1 - 6; x += 10) {
+          g.fillStyle(0xd8b030, 0.85).fillTriangle(x, d.y1 - 1, x + 5, d.y1 - 1, x + 9, d.y1 - 6);
+          g.fillStyle(0x242424, 0.85).fillTriangle(x + 5, d.y1 - 1, x + 10, d.y1 - 1, x + 9, d.y1 - 6);
+        }
         break;
-      case 'concrete':
+      }
+      case 'concrete': {
         for (let x = d.x0 + 12; x < d.x1; x += 24) g.fillStyle(c.line, 1).fillRect(x, d.y1 - h + 2, 1, h - 3);
         g.fillStyle(0xd8b030, 1).fillRect(d.x0, d.y1 - h + 4, w, 2);
+        // 模板孔、裂縫與褪色告示牌，讓水泥塊有材質
+        for (let x = d.x0 + 8; x < d.x1 - 4; x += 16) for (let y = d.y1 - h + 9; y < d.y1 - 4; y += 9) g.fillStyle(tone(c.front, -0.32), 0.9).fillRect(x, y, 2, 2);
+        for (let i = 0; i < 3; i++) {
+          const cx0 = d.x0 + rnd.between(6, Math.max(7, w - 20));
+          g.lineStyle(1, tone(c.front, -0.4), 0.9).lineBetween(cx0, d.y1 - h + 3, cx0 + rnd.between(-4, 8), d.y1 - 4);
+        }
+        const px = d.x0 + w * 0.4;
+        g.fillStyle(0x3a3a3a, 1).fillRect(px - 1, d.y1 - h + 8, 24, 12);
+        g.fillStyle(0xb8b4a8, 1).fillRect(px, d.y1 - h + 9, 22, 10);
+        g.fillStyle(0x8a2a22, 0.9).fillRect(px + 2, d.y1 - h + 11, 18, 3);
+        g.fillStyle(0x5a5a52, 0.9).fillRect(px + 2, d.y1 - h + 16, 13, 2);
         break;
+      }
       case 'planter':
         // 花台：水泥盆＋枯掉的灌木
         for (let i = 0; i < 10; i++) g.fillStyle(rnd.pick([0x3a5a2a, 0x5a6a3a, 0x6a5a3a]), 1).fillEllipse(d.x0 + rnd.between(4, w - 4), d.y0 - h + rnd.between(0, depth), rnd.between(6, 12), rnd.between(4, 8));

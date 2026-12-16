@@ -96,8 +96,8 @@ export function setupRoom(self: ExploreFieldScene): void {
   for (const l of room.luck ?? []) if (run.isUsed(`luck:${l.id}`)) drawLuckWreck(self, l, run.mem().wrecks?.[l.id] ?? l.stopX);
   self.light = roomLight(self);
   applyLights(self);
-  // 房名漆在牆上
-  pixelText(self, 30, self.groundY - 17, room.name, 10, '#d8d0b8').setOrigin(0, 0.5).setDepth(-50).setAlpha(0.5);
+  // 房名漆在牆上（抬高到牆面中段：不與主角頭上的「燈光下！／隱蔽中」提示重疊）
+  pixelText(self, 30, self.groundY - 64, room.name, 10, '#d8d0b8').setOrigin(0, 0.5).setDepth(-50).setAlpha(0.65).setStroke('#000000', 3);
   if (room.enterText && !run.isUsed('_enter')) {
     run.use('_enter');
     Announcer.of(self).show([{ text: room.enterText, size: 8, color: '#e8e0c8' }], { key: 'room', hold: 4500 });

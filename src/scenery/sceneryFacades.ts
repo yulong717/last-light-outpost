@@ -134,8 +134,14 @@ export function facadeImages(scene: Phaser.Scene, style: FacadeStyle, W: number,
   const mods = FAC_MODULES[base];
   if (!mods || !mods.every((m) => scene.textures.exists(`scenery_fac_${m.name}`))) return false;
   const by = (n: string): FacModule => mods.find((m) => m.name === n)!;
+  // 重複模組做變化：翻面（有招牌牌面的不翻，字會反）＋色調輪替，避免整排同圖
+  const TINTS = [0xffffff, 0xf2ece2, 0xe6edf2, 0xe8ece4, 0xf0e6e8];
+  let putCount = 0;
   const put = (m: FacModule, x: number): void => {
-    scene.add.image(x, 0, `scenery_fac_${m.name}`).setOrigin(0).setScrollFactor(1, 1).setDepth(-70);
+    const i = putCount++;
+    const img = scene.add.image(x, 0, `scenery_fac_${m.name}`).setOrigin(0).setScrollFactor(1, 1).setDepth(-70);
+    if (i % 2 === 1 && !m.plates?.length) img.setFlipX(true);
+    img.setTint(TINTS[i % TINTS.length]);
     for (const pl of m.plates ?? []) {
       let text = pl.text;
       if (text === 'class') text = `${rnd.between(1, 6)}年${rnd.between(1, 5)}班`;
@@ -211,7 +217,8 @@ export function facadeImages(scene: Phaser.Scene, style: FacadeStyle, W: number,
     case 'rooftop': {
       // 女兒牆一路排過去，水塔、冷氣主機穿插；最右邊是樓梯間
       const hut = by('roof_hut');
-      const seq = ['roof_tank', 'roof_rail', 'roof_ac', 'roof_rail', 'roof_rail'];
+      // 間距不規則：冷氣機組之間隔 2~3 段欄杆，避免等距複製感
+      const seq = ['roof_tank', 'roof_rail', 'roof_ac', 'roof_rail', 'roof_rail', 'roof_rail', 'roof_ac', 'roof_rail', 'roof_rail', 'roof_ac', 'roof_rail'];
       let x = 0;
       for (let i = 0; x < W - hut.w; i++) {
         const m = by(seq[i % seq.length]);

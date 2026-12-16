@@ -49,7 +49,9 @@ export class MenuScene extends Phaser.Scene {
     const hint = touch
       ? '左下搖桿移動　右上 ❚❚ 暫停・操作一覽'
       : 'A／D 或方向鍵移動　Esc 暫停・操作一覽　M 靜音';
-    pixelText(this, cx, 154, hint, 8, '#c8c8c8').setOrigin(0.5);
+    // 操作說明壓在據點火焰正前方：加一條半透明暗底，字不被火光吃掉
+    this.add.rectangle(cx, 154, 300, 16, 0x05070a, 0.62).setStrokeStyle(1, 0xf5d76e, 0.25);
+    pixelText(this, cx, 154, hint, 8, '#e8e8e8').setOrigin(0.5).setStroke('#000000', 3);
 
     AudioManager.setMood('menu');
     this.buildVolumeControls();
@@ -109,9 +111,10 @@ export class MenuScene extends Phaser.Scene {
           ? `馬克篇・${save.chapterTitle}`
           : `阿凱篇・第 ${save.day} 天・${save.chapterTitle}`;
       const where = { prologue: '序章', exploreMap: '大地圖', defenseDay: '據點布置', interior: '室內關卡', assault: '進攻' }[save.resume.scene];
-      menuButtons.push(...this.menuButton(cx, 268, 280, 30, '繼續遊戲', goContinue, 0x2e4a2a));
-      menuButtons.push(pixelText(this, cx, 290, `${summary}（${where}）`, 8, '#c8c8c8').setOrigin(0.5).setStroke('#000000', 3));
-      menuButtons.push(...this.menuButton(cx, 314, 180, 22, '開新遊戲', goNew, 0x3a2a22));
+      // 按鈕上移到據點牆面區，不蓋住畫面下方中央的阿凱（頭頂約 y=272）
+      menuButtons.push(...this.menuButton(cx, 214, 280, 28, '繼續遊戲', goContinue, 0x2e4a2a));
+      menuButtons.push(pixelText(this, cx, 236, `${summary}（${where}）`, 8, '#c8c8c8').setOrigin(0.5).setStroke('#000000', 3));
+      menuButtons.push(...this.menuButton(cx, 256, 180, 20, '開新遊戲', goNew, 0x3a2a22));
       this.input.keyboard?.on('keydown-SPACE', goContinue);
       this.input.keyboard?.on('keydown-ENTER', goContinue);
       this.input.keyboard?.on('keydown-N', goNew);

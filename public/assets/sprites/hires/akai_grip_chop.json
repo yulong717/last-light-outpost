@@ -9,77 +9,77 @@
     90,
     80
    ],
-   "angle": 260
+   "angle": 255
   },
   {
    "hand": [
     89,
     61
    ],
-   "angle": 211
+   "angle": 285
   },
   {
    "hand": [
     94,
     69
    ],
-   "angle": 40
+   "angle": 340
   },
   {
    "hand": [
     92,
     80
    ],
-   "angle": 55
+   "angle": 82
   },
   {
    "hand": [
-    86,
-    81
+    83,
+    82
    ],
-   "angle": 65
+   "angle": 52
   },
   {
    "hand": [
-    63,
-    86
+    81,
+    60
    ],
-   "angle": 80
+   "angle": 300
   },
   {
    "hand": [
     89,
     70
    ],
-   "angle": 235.5
+   "angle": 262
   },
   {
    "hand": [
     91,
     65
    ],
-   "angle": 125.5
+   "angle": 315
   },
   {
    "hand": [
     93,
     74
    ],
-   "angle": 47.5
+   "angle": 70
   },
   {
    "hand": [
     89,
     80
    ],
-   "angle": 60.0
+   "angle": 92
   },
   {
    "hand": [
-    74,
-    84
+    87,
+    81
    ],
-   "angle": 72.5
+   "angle": 70
   }
  ],
  "_notes": {

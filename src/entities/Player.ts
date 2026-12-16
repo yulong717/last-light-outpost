@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { clampLaneY, depthForY } from '../config';
+import { CHAR_DISPLAY, clampLaneY, depthForY } from '../config';
 import { FEEL } from '../feel/FeelConfig';
 import { Fx } from '../fx/Fx';
 import { GameEvents } from '../systems/GameEvents';
@@ -287,7 +287,9 @@ export class Player {
     this.armlessBody = !this.framed && heroBody !== null && isArmless(heroBody);
     this.crewFramed = !this.framed && hasCrewFrames(scene, heroBody);
     // 等比縮放到體型表目標高（阿凱／好運姐 M56、馬克 L60），逐格影格也一樣，不再非等比拉伸
-    this.build = heroBody ? heroBuild(hero) : { w: 1, h: 1 };
+    // 場景顯示放大 CHAR_DISPLAY 倍（P1-5）；選角／主選單立繪仍用 heroBuild 原倍率
+    const hb = heroBody ? heroBuild(hero) : { w: 1, h: 1 };
+    this.build = { w: hb.w * CHAR_DISPLAY, h: hb.h * CHAR_DISPLAY };
     const body = heroBody !== null || scene.textures.exists('player_body');
     this.sprite = scene.add.sprite(x, this.footY, heroBody ?? (body ? 'player_body' : 'player'), 0);
     // 影格腳底在 64 格中的第 63 列（AI 影格在第 61 列）
@@ -303,6 +305,11 @@ export class Player {
 
   get invulnerable(): boolean {
     return this.hurtCooldown > 0;
+  }
+
+  /** 走路動畫速率：跟實際速度成正比，起步/煞車/倒退時腳不滑行 */
+  private get walkTimeScale(): number {
+    return Phaser.Math.Clamp(Math.hypot(this.vx, this.vy) / FEEL.move.speedX, 0.55, 1.15);
   }
 
   /** 0..1：目前移動速度佔最高速度的比例（散射懲罰、腳步用） */
@@ -556,8 +563,8 @@ export class Player {
       s.setTexture(this.gripUse.key, this.gripUse.frame);
     } else if (this.gripReady) {
       if (s.anims.currentAnim?.key !== this.gripReady || !s.anims.isPlaying) s.play(this.gripReady);
-      // 衝刺時步伐加快
-      s.anims.timeScale = this.dashing ? 1.6 : 1;
+      // 步頻跟實際速度走（加速/煞車/倒退不滑行），衝刺再加快
+      s.anims.timeScale = this.dashing ? 1.6 : this.walkTimeScale;
     } else if (this.aiAnim && this.aiMeleeFrame >= 0 && this.aiMeleeFrame < 99) {
       s.anims.stop();
       s.setTexture(this.aiMeleeKey, this.aiMeleeFrame);
@@ -565,12 +572,13 @@ export class Player {
       const bat = this.aiMeleeFrame === 99;
       const want = (this.walkPhase > 0 ? 'akai_ai_walk' : 'akai_ai_idle') + (bat ? this.aiHoldSuffix : '');
       if (s.anims.currentAnim?.key !== want || !s.anims.isPlaying) s.play(want);
+      s.anims.timeScale = this.walkPhase > 0 ? (this.dashing ? 1.6 : this.walkTimeScale) : 1;
     }
     // 64×64 影格腳底在第 61 列，持棒／揮擊的 64×72 影格腳底在第 69 列
     // 高舉武器的招用 64×80（腳底第 77 列）：一律是「從底部往上第 3 列」
     if (this.gripUse) s.setOrigin(0.5, (this.gripUse.data.footRow + 1) / this.gripUse.data.frameHeight);
     else if (this.aiAnim) s.setOrigin(0.5, s.height > 64 ? (s.height - 2) / s.height : 63 / 64);
-    if (!this.gripReady) s.anims.timeScale = 1;
+    if (!this.gripReady && !this.aiAnim) s.anims.timeScale = 1;
     // AI 影格本身有上下起伏，不再疊加程式顛簸
     const bob = this.walkPhase > 0 && !this.framed ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
     s.x = this.footX - this.recoil * this.facing;

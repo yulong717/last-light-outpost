@@ -2,6 +2,9 @@ import Phaser from 'phaser';
 import type { RigColors } from '../entities/WeaponRig';
 import { addHiResCanvas, texK } from '../render/HiResPixels';
 import { LUCKY_SEQS } from './frameAnim';
+import { cleanPortraitSpecks } from './portraitSpecks';
+
+export { cleanPortraitSpecks } from './portraitSpecks';
 
 /**
  * 好運姐 128 動作（2026-12-08 定案 A1，見 docs/ai-art/LUCKY128.md）。
@@ -113,7 +116,7 @@ export function hasLuckyArt(scene: Phaser.Scene): boolean {
 export const LUCKY_RIG_COLORS: RigColors = { sleeve: 0x6a4e3c, sleeveHi: 0x976b4d, skin: 0xdaa37e };
 
 /**
- * 好運姐的立繪：待機第 1 格裁成單張貼圖（選角卡、劇情登場格用，它們不指定影格）。
+ * 好運姐的立繪：待機第 1 格（char168 影格表）裁成單張貼圖（選角卡、劇情登場格用，它們不指定影格）。
  * 和阿凱的立繪一樣保留 64 邏輯格的底邊，上緣與左右裁到內容。
  */
 export function ensureLuckyPortrait(scene: Phaser.Scene): string | null {
@@ -130,7 +133,10 @@ export function ensureLuckyPortrait(scene: Phaser.Scene): string | null {
   const ctx = tmp.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(scene.textures.get(base).getSourceImage() as CanvasImageSource, f0.cutX, f0.cutY, S, S, 0, 0, S, S);
-  const px = ctx.getImageData(0, 0, S, S).data;
+  const img = ctx.getImageData(0, 0, S, S);
+  cleanPortraitSpecks(img.data, S, S);
+  ctx.putImageData(img, 0, 0);
+  const px = img.data;
   let top = S;
   let ext = 0;
   for (let y = 0; y < S; y++)

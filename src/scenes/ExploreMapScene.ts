@@ -51,9 +51,9 @@ const WT = 1 / ZREF;
 const K_MIN = 0.42;
 const K_MAX = 2.4;
 /** 框住相鄰地點時留的邊（螢幕像素）：左右留名字寬度，上面讓開 STAGE 標題，下面留名字與探索度 */
-const PAD_X = 46;
-const PAD_TOP = 50;
-const PAD_BOTTOM = 32;
+const PAD_X = 64;
+const PAD_TOP = 58;
+const PAD_BOTTOM = 36;
 
 export interface ExploreMapData {
   /** 剛逃出學校：還沒有據點可回（序章結束時帶入） */
@@ -89,6 +89,8 @@ export class ExploreMapScene extends Phaser.Scene {
   private viewDirty = true;
   /** 螢幕上要維持固定大小的物件（標記、文字）與它在設計倍率下的縮放 */
   private sized: { o: Phaser.GameObjects.Components.Transform; s: number }[] = [];
+  /** 未開放段的段名標籤：鏡頭移動時夾回地圖框內，不被框邊截斷 */
+  private stageLabels: { c: Phaser.GameObjects.Container; x: number; y: number; rect: [number, number, number, number] }[] = [];
 
   constructor() {
     super('ExploreMap');
@@ -103,6 +105,7 @@ export class ExploreMapScene extends Phaser.Scene {
     this.squad = [];
     this.markers.clear();
     this.sized = [];
+    this.stageLabels = [];
     this.viewDirty = true;
     AudioManager.setMood('day'); // 大地圖是白天行程
     const st = GameState.data;
@@ -144,6 +147,16 @@ export class ExploreMapScene extends Phaser.Scene {
     // 剛好算出和上一幀同一個整數時會被當成沒改（例如 Phaser 版 scrollX 正好是 0）
     this.cameras.main.centerOn(x + 0.001, y + 0.001);
     for (const { o, s } of this.sized) o.setScale((s * ZREF) / k);
+    // 段名標籤：該段與視窗相交才顯示，並夾回地圖框內（邊距換算成世界座標：螢幕像素 ÷ k）；
+    // 遠段標籤不夾進來，免得全部疊在框邊
+    for (const l of this.stageLabels) {
+      const [rx, ry, rw, rh] = l.rect;
+      const visible = rx < x + MAP_W / 2 / k && rx + rw > x - MAP_W / 2 / k && ry < y + MAP_H / 2 / k && ry + rh > y - MAP_H / 2 / k;
+      l.c.setVisible(visible);
+      if (!visible) continue;
+      l.c.x = Phaser.Math.Clamp(l.x, x - MAP_W / 2 / k + 74 / k, x + MAP_W / 2 / k - 74 / k);
+      l.c.y = Phaser.Math.Clamp(l.y, y - MAP_H / 2 / k + 26 / k, y + MAP_H / 2 / k - 26 / k);
+    }
   }
 
   private get route() {
@@ -178,9 +191,8 @@ export class ExploreMapScene extends Phaser.Scene {
 
   /** 剛好框住這個地點與所有相鄰地點的倍率（地點本身在正中間） */
   private fitZoom(n: RouteNode): number {
-    const all = neighbors(n.id).map((x) => x.node);
-    const open = all.filter((m) => !this.locked(m));
-    const pts = open.length ? open : all;
+    // 未開放的相鄰地點也框進來：只框開放的會讓鎖定地點的標記被地圖框截斷
+    const pts = neighbors(n.id).map((x) => x.node);
     if (!pts.length) return ZREF;
     let k = K_MAX;
     for (const m of pts) {
@@ -279,7 +291,9 @@ export class ExploreMapScene extends Phaser.Scene {
       }
       this.add.rectangle(x, y, w, h, 0x0b0d12, 0.78).setOrigin(0).setDepth(5);
       for (let k = 0; k < 3; k++) this.add.rectangle(x - 4 - k * 4, y - 4 - k * 4, w + 8 + k * 8, h + 8 + k * 8, 0x0b0d12, 0.12).setOrigin(0).setDepth(5);
-      const t = this.keepSize(this.add.container(x + w / 2, y + h / 2).setDepth(6));
+      // 段名放矩形上緣置中：放正中央會壓住該段地點的標記圖示；update 時再夾回地圖框內
+      const t = this.keepSize(this.add.container(x + w / 2, y + 16).setDepth(11));
+      this.stageLabels.push({ c: t, x: x + w / 2, y: y + 16, rect: [x, y, w, h] });
       t.add(pixelText(this, 0, -6, `STAGE ${i + 1}  ${s.name}`, 9, '#6b7280').setOrigin(0.5).setScale(WT));
       t.add(pixelText(this, 0, 4, `主線第 ${s.afterChapters} 章完成後開放`, 7, '#565c66').setOrigin(0.5).setScale(WT));
     });
@@ -381,15 +395,17 @@ export class ExploreMapScene extends Phaser.Scene {
         this.tweens.add({ targets: bang, y: bang.y - 1.5, duration: 500, yoyo: true, repeat: -1 });
       }
       if (GameState.isStoryZone(z.id) && !doneToday) {
-        const flag = pixelText(this, -7, -14, '★主線', 8, '#f5d76e').setOrigin(1, 0).setScale(WT);
+        // 主線標籤置於標記正上方置中，不往左伸去壓鄰近地點的標籤
+        const flag = pixelText(this, 0, -24, '★主線', 8, '#f5d76e').setOrigin(0.5, 0).setScale(WT).setStroke('#000000', 3);
         c.add(flag);
         this.tweens.add({ targets: flag, alpha: 0.4, duration: 600, yoyo: true, repeat: -1 });
       }
     }
-    const color = locked ? '#6b7280' : n.kind === 'outpost' ? '#9ad17a' : doneToday ? '#8a8f99' : '#ffffff';
-    const name = pixelText(this, 0, 8, n.name, 7, color).setOrigin(0.5, 0).setScale(WT);
-    c.add([this.add.rectangle(0, 8, name.displayWidth + 3, name.displayHeight + 1, 0x000000, 0.65).setOrigin(0.5, 0), name]);
+    // 未開放段的地點不秀名字：霧裡只看得到剪影，名字會與 STAGE 霧字重疊、被地圖框截斷
     if (!locked) {
+      const color = n.kind === 'outpost' ? '#9ad17a' : doneToday ? '#8a8f99' : '#ffffff';
+      const name = pixelText(this, 0, 8, n.name, 7, color).setOrigin(0.5, 0).setScale(WT);
+      c.add([this.add.rectangle(0, 8, name.displayWidth + 3, name.displayHeight + 1, 0x000000, 0.65).setOrigin(0.5, 0), name]);
       // 探索度與還沒拿到的特殊物品（✦）
       const left = pendingSpecials(z.id).length;
       const pct = progress >= 1 ? '探索完成' : `${Math.round(progress * 100)}%${left ? `  ✦${left}` : ''}`;

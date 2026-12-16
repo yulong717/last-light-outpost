@@ -51,12 +51,15 @@ export function syncGear(self: Zombie): void {
     if (hp) {
       const ox = self.hat.getData('ox') as number;
       const oy = self.hat.getData('oy') as number;
+      // char168 新頭較小（4.5 頭身）：帽子縮到 0.78 寬、往臉側挪 1.5、抬高 2，
+      // 不再像蘑菇蓋住整顆頭（舊錨點是照 3.5 頭身舊底圖量的）
+      const facing = self.flipX ? -1 : 1;
       self.hat
         .setVisible(true)
         .setFlipX(self.flipX)
         .setOrigin(self.flipX ? 1 - ox : ox, oy)
-        .setPosition(hp.x, hp.y)
-        .setScale(self.scaleX, self.scaleY)
+        .setPosition(hp.x + facing * 1.5 * self.s, hp.y - 2 * self.s)
+        .setScale(self.scaleX * 0.78, self.scaleY * 0.85)
         .setRotation(self.rotation)
         .setDepth(self.depth + 0.001);
     } else self.hat.setVisible(false);
@@ -65,7 +68,7 @@ export function syncGear(self: Zombie): void {
     // 綠十字壓在頭飾／變異標記上方，輕輕脈動；趴著時貼回身體上方
     const bob = Math.sin(self.scene.time.now / 280) * 1.5;
     const px = hp ? hp.x : self.footX;
-    const py = (hp ? hp.y - (self.hat ? 24 : 18) * self.s : self.footY - 26 * self.s) + bob;
+    const py = (hp ? hp.y - (self.hat ? 19 : 15) * self.s : self.footY - 26 * self.s) + bob;
     const pulse = 1 + 0.12 * Math.sin(self.scene.time.now / 280);
     self.healMark.setPosition(px, py).setScale(pulse).setDepth(self.depth + 0.003).setVisible(!self.dead);
   }
@@ -73,7 +76,7 @@ export function syncGear(self: Zombie): void {
     const bob = Math.sin(self.walkPhase * 0.7) * 1;
     const pulse = self.spec.burst === 'small' ? 1 + 0.25 * Math.abs(Math.sin(self.scene.time.now / 160)) : 1;
     self.mark
-      .setPosition(hp.x, hp.y - (self.hat ? 12 : 7) * self.s + bob)
+      .setPosition(hp.x, hp.y - (self.hat ? 10 : 7) * self.s + bob)
       .setScale(pulse)
       .setDepth(self.depth + 0.002);
   }
@@ -284,7 +287,7 @@ export function knockOffHat(self: Zombie, dir: number, power = 1): void {
   const hp = headPoint(self) ?? { x: self.footX, y: self.footY - 50 * self.s };
   if (fx) {
     fx.fling(GEAR_TEXTURE, self.spec.hat, hp.x, hp.y - 2, dir, self.footY + Phaser.Math.Between(-3, 3), {
-      scale: self.s,
+      scale: self.displayScale,
       tint: self.spec.hatTint,
       flipX: self.flipX,
       power,
@@ -340,7 +343,7 @@ export function takeDamage(self: Zombie, amount: number, knockback: number, info
     self.y = self.footY;
     if (fx && self.spec.body === 'crow') {
       // 屍鴉：從空中墜落，落地躺著
-      fx.fling(self.texture.key, '6', self.x, self.y, dir, self.footY, { scale: self.s, flipX: self.flipX, power: 0.25 });
+      fx.fling(self.texture.key, '6', self.x, self.y, dir, self.footY, { scale: self.displayScale, flipX: self.flipX, power: 0.25 });
       fx.blood(self.x, self.y, dir, self.footY, 6, 0.6);
       self.destroy();
     } else if (fx && self.spec.body !== 'human') {
@@ -412,7 +415,7 @@ export function takeDamage(self: Zombie, amount: number, knockback: number, info
   self.setTint(0xff7a6a);
   self.hat?.setTint(0xff7a6a);
   self.scene.time.delayedCall(140, () => self.active && !self.dead && restoreTint(self));
-  fx?.squash(self, self.s, info.headshot ? 1.4 : 1, self.s); // 受擊 squash 是短暫演出，基準寬 = 等比縮放
+  fx?.squash(self, self.displayScale, info.headshot ? 1.4 : 1, self.displayScale); // 受擊 squash 是短暫演出，基準寬 = 等比縮放
   if (self.hasReact && !self.airborne && !self.downed) self.hitT = REACT.hit;
   if (!self.airborne && !self.downed) self.hitLean = (info.headshot ? 12 : 7) * Math.sign(info.dirX ?? 1) * (1 - self.spec.knockbackResist * 0.5) * (self.hasReact ? 0 : 1);
   return false;

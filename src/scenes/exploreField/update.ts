@@ -217,12 +217,15 @@ export function updateFollowers(self: ExploreFieldScene, dt: number): void {
   const p = self.player;
   for (const f of self.followers) {
     if (f.down) continue;
-    const tx = self.squadHold && f.holdX !== undefined ? f.holdX : p.footX + f.ox * p.facing;
+    // 世界左緣附近隊形先壓縮（不被畫面切掉），主角往前走就自然拉開
+    const tx = Math.max(32, self.squadHold && f.holdX !== undefined ? f.holdX : p.footX + f.ox * p.facing);
     const ty = clampLaneY(self.squadHold && f.holdY !== undefined ? f.holdY : p.footY + f.oy);
     f.x += (tx - f.x) * Math.min(1, dt * 3);
     f.y += (ty - f.y) * Math.min(1, dt * 3);
     const bob = Math.abs(Math.sin(self.elapsed * 8 + f.ox)) * Math.min(1, Math.abs(tx - f.x) / 10) * 1.5;
-    f.img.setPosition(Math.round(f.x), Math.round(f.y - bob)).setDepth(depthForY(f.y));
+    // 單軸：邏輯 y 夾在同一條線，畫面用 oy 錯開縱深，隊員不疊在一起（P1-8）
+    const vy = self.single ? f.y + f.oy * 0.55 : f.y;
+    f.img.setPosition(Math.round(f.x), Math.round(vy - bob)).setDepth(depthForY(vy));
     if (!self.alerted || self.spec.meleeOnly) {
       f.img.setFlipX(p.facing < 0);
       continue;

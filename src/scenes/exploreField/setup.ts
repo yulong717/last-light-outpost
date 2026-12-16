@@ -1,6 +1,7 @@
 // 探索關卡布置：背景前景、序章關卡、隊員與霧屍生成、提示、行走／戰鬥關。
 import Phaser from 'phaser';
 import {
+  CHAR_DISPLAY,
   GAME_HEIGHT,
   GAME_WIDTH,
   GROUND_Y,
@@ -153,17 +154,23 @@ export function protectPiece(self: ExploreFieldScene): PlacedProp | undefined {
 }
 
 export function spawnFollowers(self: ExploreFieldScene): void {
+  // 出生錯開站位（P1-8）：兩名隊員一前一後錯開 36px、上下錯開，不再疊在主角身後同一點。
+  // 單軸模式 y 會被夾回同一條線，oy 改當視覺縱深偏移（updateFollowers 處理），
+  // 邏輯位置（被打、開槍距離）仍在線上，玩法不變。
   const offsets = [
-    { ox: -22, oy: -16 },
-    { ox: -30, oy: 14 },
+    { ox: -38, oy: -15 },
+    { ox: -74, oy: 13 },
   ];
   self.exp.squad.forEach((m, i) => {
     if ((self.exp.crewHp.get(m.id) ?? 0) <= 0) return;
     const key = ensureCrewTexture(self, m) ?? 'player';
     const o = offsets[i % offsets.length];
-    const x = self.player.footX + o.ox;
+    const x = Math.max(32, self.player.footX + o.ox);
     const y = clampLaneY(self.player.footY + o.oy);
     const img = self.add.image(x, y, key, 0).setOrigin(0.5, 63 / 64);
+    // 同 Companion 顯示放大（P1-5）：56/61 × 個人高矮 × CHAR_DISPLAY
+    const hMul = Math.min(1.12, Math.max(0.9, m.look?.build.h ?? 1));
+    img.setScale((56 / 61) * hMul * CHAR_DISPLAY);
     if (key === 'player') img.setTint(COMPANION_ROLES[m.role].tint);
     self.followers.push({ m, img, ox: o.ox, oy: o.oy, x, y, cd: 1 + i * 0.4, down: false });
   });

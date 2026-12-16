@@ -7,6 +7,9 @@ export const CHAR168_IMAGES: string[] = [
   'crew_bases',
   'crew_bases_regions', // 無損 WebP：遮罩色精確
   'player_regions', // 無損 WebP：遮罩色精確
+  // 馬克專屬 168 素材（不再共用隊員 soldier 底圖）：無手臂身體＋完整立繪
+  'mark_base',
+  'mark_portrait',
 ];
 /** [key, 邏輯格寬, 邏輯格高, 有握把 json, 格狀 atlas 每列幀數（0/省略=單列）] */
 export const CHAR168_SHEETS: [string, number, number, boolean, number?][] = [
@@ -61,4 +64,7 @@ export const CHAR168_SHEETS: [string, number, number, boolean, number?][] = [
   ['lucky_walk', 64, 64, false],
   ['player', 64, 64, false],
   ['player_reload', 64, 64, false],
+  // 馬克持步槍影格（走路下半身接入身體影格表，見 CrewArt.ensureMarkTexture）
+  ['mark_idle', 64, 64, false],
+  ['mark_walk', 64, 64, false],
 ];

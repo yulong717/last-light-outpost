@@ -12,6 +12,7 @@ import { outpostScenery } from '../../scenery/locations';
 import type { DefenseScene } from '../DefenseScene';
 import { onBurst } from './field';
 import { BASE_X } from './shared';
+import { pixelText } from '../../utils/text';
 
 /** 戰場：依選擇的據點地圖畫出街口／加油站／校園，再擺上油桶、車、木箱 */
 export function drawBackdrop(self: DefenseScene): void {
@@ -31,10 +32,37 @@ export function drawBackdrop(self: DefenseScene): void {
     return;
   }
   // 據點外牆與射擊平台（整條地面帶都被外牆擋住）
-  self.add.rectangle(0, GROUND_Y - 84, BASE_X, GAME_HEIGHT - GROUND_Y + 84, 0x3d4450).setOrigin(0);
-  self.add.rectangle(0, GROUND_Y - 84, BASE_X, 3, 0x6a7280).setOrigin(0);
-  for (let y = GROUND_Y - 78; y < GAME_HEIGHT; y += 10) self.add.rectangle(0, y, BASE_X, 1, 0x2e333c).setOrigin(0);
-  self.add.rectangle(BASE_X, GROUND_Y, 6, GAME_HEIGHT - GROUND_Y, 0x555d6b).setOrigin(0);
+  // P1-7：補材質與招牌——磚紋、鐵捲門、直式「據點」招牌、塗鴉與污漬，不是一整片灰
+  const wall = self.add.graphics().setDepth(2);
+  const top = GROUND_Y - 84;
+  wall.fillStyle(0x454c58, 1).fillRect(0, top, BASE_X, GAME_HEIGHT - top);
+  // 磚紋：橫縫＋錯開的直縫，右側壓暗（左上光）
+  for (let y = top + 8; y < GAME_HEIGHT; y += 8) {
+    wall.fillStyle(0x333a44, 0.9).fillRect(0, y, BASE_X, 1);
+    const off = ((y - top) / 8) % 2 ? 6 : 14;
+    for (let x = off; x < BASE_X; x += 16) wall.fillStyle(0x333a44, 0.7).fillRect(x, y - 7, 1, 7);
+  }
+  wall.fillStyle(0x59626f, 1).fillRect(0, top, BASE_X, 3); // 牆頂壓條
+  wall.fillStyle(0x7d8794, 1).fillRect(0, top, BASE_X, 1);
+  wall.fillStyle(0x2c323c, 0.85).fillRect(BASE_X - 7, top, 7, GAME_HEIGHT - top); // 右側陰影欄
+  // 鐵捲門（下半）：橫條紋＋門框＋把手
+  const doorY = GROUND_Y + 34;
+  wall.fillStyle(0x22262e, 1).fillRect(3, doorY - 2, BASE_X - 13, GAME_HEIGHT - doorY + 2);
+  for (let y = doorY; y < GAME_HEIGHT - 4; y += 5) {
+    wall.fillStyle(0x4c545f, 1).fillRect(5, y, BASE_X - 17, 3);
+    wall.fillStyle(0x646e7a, 1).fillRect(5, y, BASE_X - 17, 1);
+  }
+  wall.fillStyle(0x191d24, 1).fillRect(12, GAME_HEIGHT - 26, 10, 3); // 門把
+  // 塗鴉與污漬
+  wall.fillStyle(0xb8402e, 0.75).fillRect(4, top + 52, 16, 3).fillRect(4, top + 57, 10, 3);
+  wall.fillStyle(0x2c323c, 0.5).fillRect(26, top + 30, 5, 34).fillRect(8, top + 96, 4, 26);
+  // 直式招牌：紅底白字「據點」
+  wall.fillStyle(0x1c1c1c, 1).fillRect(6, top + 8, 20, 40);
+  wall.fillStyle(0xa02824, 1).fillRect(7, top + 9, 18, 38);
+  wall.fillStyle(0xd84a3a, 1).fillRect(7, top + 9, 18, 2);
+  pixelText(self, 16, top + 28, '據\n點', 11, '#f4ecd8').setOrigin(0.5).setDepth(3).setLineSpacing(2);
+  self.add.rectangle(BASE_X, GROUND_Y, 6, GAME_HEIGHT - GROUND_Y, 0x555d6b).setOrigin(0).setDepth(2);
+  self.add.rectangle(BASE_X, GROUND_Y, 2, GAME_HEIGHT - GROUND_Y, 0x78828e).setOrigin(0).setDepth(2);
 }
 
 /** 主角的武器姿勢：從肩膀指向瞄準點，角度限制在面向的前方 ±70° */

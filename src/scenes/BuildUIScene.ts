@@ -98,10 +98,11 @@ export class BuildUIScene extends Phaser.Scene {
     bottom(182, H - 21, 56, 18, `隊伍 ${GameState.data.crew.length}`, true, () => this.toggleRoster());
 
     // 操作提示只在第一次進布置出現；看過就記旗標存檔，之後不再跳
+    // 提示排在主線目標（y 23）下一行置中，不與目標文字同行重疊
     this.hint = pixelText(
       this,
       GAME_WIDTH / 2,
-      26,
+      40,
       touch ? '點地上的槽位建造　點路障或外牆修理／強化' : '點地上的槽位建造　點路障或外牆修理／強化　右鍵或 Esc 取消　Enter 開始夜晚',
       8,
       '#c8c8c8',

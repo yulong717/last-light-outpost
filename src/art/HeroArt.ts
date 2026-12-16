@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
 import type { HeroId } from '../data/heroes';
 import type { CrewLook, Ramp } from '../data/crewLooks';
-import { paintLookTexture, paintedArmColors } from './CrewArt';
+import { MARK_RIG_COLORS, ensureMarkTexture, paintLookTexture, paintedArmColors } from './CrewArt';
 import { Part, type Decorator } from './crewPaint';
 import { stripArms } from './WeaponArt';
 import type { RigColors } from '../entities/WeaponRig';
 import { rotatedWeapon, rotFrame, type GripSheet } from './MeleeGrip';
 import { addHiResCanvas, texK } from '../render/HiResPixels';
-import { ensureLuckyPortrait } from './LuckyArt';
+import { cleanPortraitSpecks, ensureLuckyPortrait } from './LuckyArt';
 
 /**
  * 三位主角各自的像素形象（不再共用同一張圖染色）。
@@ -178,6 +178,7 @@ export const heroTextureKey = (id: HeroId): string => `hero_${id}`;
 /** 畫好三位主角（BootScene 呼叫一次） */
 export function createHeroTextures(scene: Phaser.Scene): void {
   for (const id of Object.keys(HERO_LOOKS) as HeroId[]) ensurePaintedHero(scene, id);
+  ensureMarkTexture(scene); // 馬克專屬 168 身體影格表先烘好
 }
 
 /** 舊版程式畫的主角圖（隊員底圖＋主角細節）：新風格素材缺的時候才用 */
@@ -274,14 +275,14 @@ export function ensureHeroTexture(scene: Phaser.Scene, id: HeroId): string | nul
 }
 
 /**
- * 馬克的立繪：和阿凱、好運姐同法——取遊戲內實際用的身體圖（hero_soldier，逐格影格的第 0 格站姿）
- * 裁成單張，選角卡、主選單、劇情登場格與遊戲內同一套圖；舊的整張隊員底圖只在缺圖時退回。
- * 保留 64 邏輯格的底邊（腳底位置不變），上緣與左右裁到內容。
+ * 馬克的立繪：專屬 168 完整形象 mark_portrait（含步槍、本體 180px），
+ * 選角卡、主選單、劇情登場格與遊戲內同一世代。素材缺時才退回舊隊員底圖裁切。
  */
 function ensureSoldierPortrait(scene: Phaser.Scene): string | null {
+  if (scene.textures.exists('mark_portrait')) return 'mark_portrait';
   const key = 'hero_soldier_new';
   if (scene.textures.exists(key)) return key;
-  const base = heroBodyTexture(scene, 'soldier');
+  const base = ensurePaintedHero(scene, 'soldier');
   if (!base || !scene.textures.exists(base)) return null;
   const K = texK(scene, base);
   const f0 = scene.textures.get(base).get(0);
@@ -292,7 +293,10 @@ function ensureSoldierPortrait(scene: Phaser.Scene): string | null {
   const ctx = tmp.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(scene.textures.get(base).getSourceImage() as CanvasImageSource, f0.cutX, f0.cutY, S, S, 0, 0, S, S);
-  const px = ctx.getImageData(0, 0, S, S).data;
+  const img = ctx.getImageData(0, 0, S, S);
+  cleanPortraitSpecks(img.data, S, S);
+  ctx.putImageData(img, 0, 0);
+  const px = img.data;
   let top = S;
   let ext = 0;
   for (let y = 0; y < S; y++)
@@ -318,12 +322,18 @@ function ensureSoldierPortrait(scene: Phaser.Scene): string | null {
 
 /** 主角的身體圖（新風格底圖本來就沒手臂；舊圖擦掉手臂），手與武器由 WeaponRig 畫 */
 export function heroBodyTexture(scene: Phaser.Scene, id: HeroId): string | null {
+  // 馬克：專屬 168 身體影格表（不再共用隊員 soldier 底圖）
+  if (id === 'soldier') {
+    const mark = ensureMarkTexture(scene);
+    if (mark) return mark;
+  }
   const key = ensurePaintedHero(scene, id);
   return key ? stripArms(scene, key) : null;
 }
 
 /** 主角手臂的袖子與膚色 */
 export function heroRigColors(id: HeroId): RigColors | undefined {
+  if (id === 'soldier') return MARK_RIG_COLORS;
   return paintedArmColors(heroTextureKey(id));
 }
 

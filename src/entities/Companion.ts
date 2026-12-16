@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH_FX, clampLaneY, depthForY } from '../config';
+import { CHAR_DISPLAY, DEPTH_FX, clampLaneY, depthForY } from '../config';
 import { CREW_SHOULDER, crewArmColors, crewBreath, crewShootAnim, ensureCrewTexture, hasCrewFrames } from '../art/CrewArt';
 import { CREW_FRAMES, CREW_MELEE_POSES, crewMeleeFrame } from '../art/frameAnim';
 import type { CompanionRoleDef, CrewMember } from '../data/companions';
@@ -136,7 +136,7 @@ export class Companion {
     // 瘦小約 53、標準 56、精實約 58、巨漢約 62 = XL）；胖瘦靠底圖像素加寬（widen），不再非等比拉伸
     const build = member.look?.build ?? { w: 1, h: 1 };
     const hMul = Math.min(1.12, Math.max(0.9, build.h));
-    this.baseScale = (56 / 61) * hMul;
+    this.baseScale = (56 / 61) * hMul * CHAR_DISPLAY; // 場景顯示放大（P1-5），站位邏輯不動
     const nativeH = member.look?.base ? 63 - (CREW_BASE_ANCHORS[member.look.base]?.top ?? 2) : 61;
     this.displayH = nativeH * this.baseScale;
     this.sprite.setScale(this.baseScale);
@@ -144,7 +144,7 @@ export class Companion {
     this.mark = scene.add.rectangle(x, 0, 5, 5, def.markColor).setStrokeStyle(1, 0x000000);
     this.hpBack = scene.add.rectangle(x, 0, 16, 3, 0x000000, 0.7);
     this.hpBar = scene.add.rectangle(x, 0, 14, 1, 0x81c784).setOrigin(0, 0.5);
-    Fx.of(scene)?.attachShadow(this.sprite, 20);
+    Fx.of(scene)?.attachShadow(this.sprite, 20 * CHAR_DISPLAY);
     this.sync();
     this.updateRig(0, null);
   }

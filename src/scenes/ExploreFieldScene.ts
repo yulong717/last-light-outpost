@@ -226,7 +226,7 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.player = new Player(this, this.room?.run.x ?? this.stage?.startX ?? 60, this.single ? SINGLE_LANE_Y : (LANE_TOP + LANE_BOTTOM) / 2, GameState.hero.maxHp);
     // 序章每一層都從滿血開始（樓梯間喘口氣）
     this.player.hp = this.room ? Math.max(1, this.room.run.hp || this.player.maxHp) : this.stage ? this.player.maxHp : Math.max(1, exp.hp);
-    this.fx.attachShadow(this.player.sprite, 22);
+    this.fx.attachShadow(this.player.sprite, 26) // 角色放大 1.2 倍，影子跟著放寬;
     this.rig = new WeaponRig(this, this.player.rigColors ?? heroRigColors(GameState.data.hero ?? 'soldier'));
     this.rig.setWeapon(carriedGuns(GameState.data.armory)[0] ?? 'm1911');
     const cam = this.cameras.main;

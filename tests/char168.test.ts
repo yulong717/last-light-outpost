@@ -29,6 +29,13 @@ describe('角色 168 素材清單', () => {
     expect(CHAR168_SHEETS.length + CHAR168_IMAGES.length).toBeGreaterThan(0);
   });
 
+  it('馬克專屬素材在清單內（不再共用隊員 soldier 底圖）且有 64 備用版', () => {
+    for (const k of ['mark_base', 'mark_portrait']) expect(CHAR168_IMAGES, k).toContain(k);
+    for (const k of ['mark_idle', 'mark_walk']) expect(CHAR168_SHEETS.map((s) => s[0]), k).toContain(k);
+    for (const k of ['mark_base', 'mark_portrait', 'mark_idle', 'mark_walk'])
+      expect(existsSync(join(process.cwd(), 'public/assets/sprites', `${k}.png`)), `${k} 備用版`).toBe(true);
+  });
+
   it('單圖檔案存在且邊長 ≤4096', () => {
     for (const k of CHAR168_IMAGES) {
       const p = join(DIR, `${k}.webp`);

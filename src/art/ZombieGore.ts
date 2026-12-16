@@ -242,20 +242,23 @@ function armMask(base: GoreBase, f: number): Uint8Array | null {
 
 function registerAnims(scene: Phaser.Scene, key: string, crawl: boolean): void {
   const fr = (list: number[]) => list.map((frame) => ({ key, frame }));
-  if (scene.anims.exists(`${key}_walk`)) return;
+  // 逐招補註冊：只擋 walk 會在 attack／death 已存在時重複 create 跳 console 警告
+  const mk = (suffix: string, frames: { key: string; frame: number }[], frameRate: number, repeat = 0) => {
+    if (!scene.anims.exists(`${key}${suffix}`) && frames.length) scene.anims.create({ key: `${key}${suffix}`, frames, frameRate, repeat });
+  };
   if (crawl) {
     const total = scene.textures.get(key).frameTotal - 1;
     const seq = total >= 8 ? [0, 1, 2, 3, 4, 5, 6, 7] : total >= 4 ? [0, 1, 2, 3] : [0, 1];
-    scene.anims.create({ key: `${key}_walk`, frames: fr(seq), frameRate: total >= 8 ? 10 : total >= 4 ? 5 : 3, repeat: -1 });
-    scene.anims.create({ key: `${key}_attack`, frames: fr(total >= 8 ? [1, 0, 1, 2] : [1, 0, 1]), frameRate: 10 });
+    mk('_walk', fr(seq), total >= 8 ? 10 : total >= 4 ? 5 : 3, -1);
+    mk('_attack', fr(total >= 8 ? [1, 0, 1, 2] : [1, 0, 1]), 10);
     return;
   }
   const total = scene.textures.get(key).frameTotal - 1;
   const seqs = zombieSeqs(total >= 69 ? 36 : 26);
   const ok = (list: number[]) => fr(list.filter((f) => f < total));
-  scene.anims.create({ key: `${key}_walk`, frames: ok(seqs.walk), frameRate: 18, repeat: -1 });
-  scene.anims.create({ key: `${key}_attack`, frames: ok(seqs.attack), frameRate: 25 });
-  scene.anims.create({ key: `${key}_death`, frames: ok(seqs.death), frameRate: 30 });
+  mk('_walk', ok(seqs.walk), 18, -1);
+  mk('_attack', ok(seqs.attack), 25);
+  mk('_death', ok(seqs.death), 30);
 }
 
 /** 挖掉的像素旁邊還在的像素塗成斷口的暗紅 */

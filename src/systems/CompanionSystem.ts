@@ -60,10 +60,11 @@ type Patient = { x: number; y: number; ratio: number; heal: (a: number) => numbe
 /** 固守時各自站的 y，錯開避免疊在一起（主角預設在中間） */
 const HOLD_Y = [LANE_TOP + 22, LANE_BOTTOM - 18, LANE_TOP + 52];
 /** 跟隨時相對主角的位置（在主角左後方，靠據點那側） */
+// 角色顯示放大 1.2 倍後跟隨間距跟著放寬，身體不疊在一起（P1-5 站位連動）
 const FOLLOW_OFFSET = [
-  { x: -26, y: -18 },
-  { x: -28, y: 18 },
-  { x: -50, y: 0 },
+  { x: -34, y: -20 },
+  { x: -38, y: 20 },
+  { x: -66, y: 0 },
 ];
 
 /**

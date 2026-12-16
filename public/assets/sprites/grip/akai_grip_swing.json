@@ -15,28 +15,28 @@
     24,
     22
    ],
-   "angle": 210
+   "angle": 325
   },
   {
    "hand": [
     36,
     35
    ],
-   "angle": 15
+   "angle": 45
   },
   {
    "hand": [
     38,
     42
    ],
-   "angle": 45
+   "angle": 75
   },
   {
    "hand": [
     40,
     41
    ],
-   "angle": 60
+   "angle": 70
   },
   {
    "hand": [
@@ -50,35 +50,35 @@
     28,
     28
    ],
-   "angle": 225.0
+   "angle": 215
   },
   {
    "hand": [
     30,
     28
    ],
-   "angle": 292.5
+   "angle": 10
   },
   {
    "hand": [
     37,
     38
    ],
-   "angle": 30.0
+   "angle": 65
   },
   {
    "hand": [
     39,
     41
    ],
-   "angle": 52.5
+   "angle": 80
   },
   {
    "hand": [
     42,
     41
    ],
-   "angle": 65.0
+   "angle": 55
   }
  ]
 }

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { composeZombie, type BodyLook } from '../art/ZombieComposer';
+import { registerProtectedTextures } from '../render/textureBudget';
 import { warmGore } from '../art/ZombieGore';
 import { ANIMAL_PALETTES, composeAnimal } from '../art/AnimalArt';
 import { Zombie } from '../entities/Zombie';
@@ -65,10 +66,26 @@ export interface ZombieSpec {
 
 /**
  * 每個職業最多保留幾組合成好的外觀；超過就從既有的裡面挑，
- * 避免一路玩下去貼圖無限增加（每組約 250KB）。頭飾、變異色調不佔名額。
+ * 避免一路玩下去貼圖無限增加。char168（3 倍）下一組 zb_ 貼圖約 10MiB，
+ * 池子太大會讓貼圖預算不斷淘汰又重合成（連動畫一起回收），故每職業 3 組。
+ * 頭飾、變異色調不佔名額。
  */
-const LOOKS_PER_PROFESSION = 6;
+const LOOKS_PER_PROFESSION = 3;
 const lookPool = new Map<string, string[]>();
+
+// 剛擲好的外觀限時受預算保護：擲出到生成之間不被淘汰（P0-3）。
+// 不能保護整個外觀池（每組約 4.7MiB，池子全保護會遠超預算）；
+// 過期被淘汰的外觀，rollLook 會照 alive 檢查重新合成。
+const recentLooks = new Map<string, number>();
+registerProtectedTextures(() => {
+  const now = performance.now();
+  for (const [k, exp] of recentLooks) if (exp < now) recentLooks.delete(k);
+  return recentLooks.keys();
+});
+const protectLook = (key: string): string => {
+  recentLooks.set(key, performance.now() + 4000);
+  return key;
+};
 
 const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
@@ -93,7 +110,7 @@ function rollLook(scene: Phaser.Scene, p: ProfessionDef, female = false): string
   lookPool.set(poolKey, pool);
   // 有效的貼圖才重用（場景重開後 TextureManager 仍保留，通常都在）
   const alive = pool.filter((k) => scene.textures.exists(k));
-  if (alive.length >= LOOKS_PER_PROFESSION) return pick(alive);
+  if (alive.length >= LOOKS_PER_PROFESSION) return protectLook(pick(alive));
   const [b0, b1] = p.look.blood ?? [0, 2];
   const look: BodyLook = {
     skin: pick(p.look.skins ?? SKINS),
@@ -116,7 +133,7 @@ function rollLook(scene: Phaser.Scene, p: ProfessionDef, female = false): string
   }
   const key = composeZombie(scene, look);
   if (!key.startsWith('zombie_')) pool.push(key);
-  return key;
+  return protectLook(key);
 }
 
 /**

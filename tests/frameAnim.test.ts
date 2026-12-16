@@ -97,6 +97,22 @@ describe('霧屍序列不超界', () => {
     const seqs = zombieSeqs(15);
     for (const name of ['walk', 'attack', 'death'] as const) expectWithin(seqs[name], 35, `runner.${name}`);
   });
+  it('倒地／起身／撲倒不用鬼影補幀，格數與補幀版相同（時長不變）', () => {
+    for (const n of [36, 26, 15]) {
+      const seqs = zombieSeqs(n);
+      // 倒地大角度段補幀 n+15..n+18 不進序列；乾淨的小幅補幀保留
+      for (const ghost of [n + 15, n + 16, n + 17, n + 18]) expect(seqs.death).not.toContain(ghost);
+      expect(seqs.death).toEqual([6, n + 12, 7, n + 13, 8, n + 14, 9, 9, 10, 10, 11, 11, 12, 12, 13, n + 19, 14]);
+      expect(seqs.death.length).toBe(17);
+    }
+    const seqs = zombieSeqs(36);
+    for (const ghost of [58, 59]) expect(seqs.getup).not.toContain(ghost); // 爬起鬼影
+    expect(seqs.getup).toEqual([22, 22, 23, 23, 24, 60, 25]);
+    for (const ghost of [61, 62]) expect(seqs.proneDeath).not.toContain(ghost); // 撲倒鬼影
+    expect(seqs.proneDeath).toEqual([26, 26, 27, 27, 27, 28]);
+    expect(seqs.proneGetup).not.toContain(67);
+    expect(seqs.proneGetup).toEqual([33, 33, 34, 68, 35]);
+  });
   it('攻擊序列回到站姿、命中格是原第 5 格', () => {
     const attack = zombieSeqs(36).attack;
     expect(attack[attack.length - 1]).toBe(0);

@@ -32,6 +32,9 @@ export const ASSET_PACKS: AssetPack[] = [
 /** 這個貼圖 key 屬於哪個延遲包；null = 核心包（開機就載） */
 export function packOfKey(key: string): AssetPack | null {
   if (/^scenery_lt_/.test(key)) return 'luckyInterior';
+  // lucky_idle 是核心包：主選單「選擇篇章」的好運姐立繪由它衍生（同阿凱 akai_ready_idle），
+  // 延遲載入會讓選角先退回舊龐克底圖。其餘好運姐動作影格仍是延遲包。
+  if (key === 'lucky_idle') return null;
   if (/^lucky_/.test(key) || /^prop_lt_/.test(key)) return 'lucky';
   if (/^(comic_|evart_|qte_)/.test(key)) return 'exploreArt';
   if (/^stage(bn)?_/.test(key)) return 'stageArt';
