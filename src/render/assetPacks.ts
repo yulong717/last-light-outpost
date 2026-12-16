@@ -3,9 +3,11 @@ import { createLuckyAnims, loadLuckySheets } from '../art/LuckyArt';
 import { ILLUS_ASSETS } from '../art/illusAssets';
 import { STAGE_ART } from '../data/route';
 import { facModuleFiles } from '../scenery/FacadeModules';
-import { applyHiResAssets, loadHiRes, shrinkTexture } from './HiResAssets';
+import { HIRES, applyHiResAssets, loadHiRes, shrinkTexture } from './HiResAssets';
 import { showLoading } from './loadingUi';
 import { packOfKey, type AssetPack } from './packPolicy';
+import { GameState } from '../state/GameState';
+import { actionKey } from '../art/HeroActionArt';
 
 export { packOfKey, type AssetPack } from './packPolicy';
 
@@ -44,8 +46,11 @@ const SIEGE_NAMES = ['siege_street', 'siege_bus', 'siege_store'];
 export function queueAssetPacks(scene: Phaser.Scene, packs: AssetPack[]): number {
   const before = scene.load.list.size;
   const want = new Set(packs);
+  // 動作影格表只載當前主角那張（每張 GPU 約 6MB，三張全載太吃貼圖預算）
+  const heroAct = actionKey(GameState.data.hero);
   loadHiRes(scene.load, (key) => {
     const pack = packOfKey(key);
+    if (pack === 'heroAction') return want.has(pack) && key === heroAct;
     return pack !== null && want.has(pack);
   });
   for (const pack of packs) {
@@ -89,6 +94,12 @@ export function queueAssetPacks(scene: Phaser.Scene, packs: AssetPack[]): number
             scene.load.spritesheet(`akai_ai_melee_${id}_${st}`, `assets/sprites/akai_ai_melee_${id}_${st}.png`, { frameWidth: 64, frameHeight: h });
           }
         }
+        break;
+      case 'heroAction':
+        // 168 版由上面 loadHiRes 排入（格狀 atlas 以 image 載入，型別不同不會被 Loader 去重，
+        // 所以 HIRES 時不能再排 1 倍表，否則 Texture key already in use）；?hires=0 才走 1 倍單列
+        if (!HIRES && heroAct)
+          scene.load.spritesheet(heroAct, `assets/sprites/${heroAct}.png`, { frameWidth: 96, frameHeight: 72 });
         break;
       case 'armoryDisplay':
         for (const id of [...GUN_IDS, ...MELEE_IDS])

@@ -73,6 +73,18 @@ export class CameraFeel {
     this.kickY -= Math.sin(angle) * px * 0.5;
   }
 
+  private hitstopUntil = 0;
+  private hitstopPx = 0;
+
+  /** 頓幀震屏：ms 毫秒內 ±px 抖動（真實時間，頓幀期間照震；取最長／最大不疊加） */
+  hitstopShake(px: number, ms: number): void {
+    const end = this.scene.game.loop.time + ms;
+    if (end >= this.hitstopUntil) {
+      this.hitstopUntil = end;
+      this.hitstopPx = px;
+    } else if (px > this.hitstopPx) this.hitstopPx = px;
+  }
+
   /** 重擊推鏡：瞬間放大到 peak，ms 毫秒內彈回（真實時間，卡肉時也在動） */
   punch(peak: number, ms: number): void {
     this.zoomPeak = Math.max(peak, this.zoomK);
@@ -94,8 +106,13 @@ export class CameraFeel {
     if (Math.abs(this.kickY) < 0.05) this.kickY = 0;
 
     const shake = c.maxShake * this.trauma * this.trauma;
-    const sx = shake * noise(this.t * 31, 0);
-    const sy = shake * noise(this.t * 31, 7.3);
+    let sx = shake * noise(this.t * 31, 0);
+    let sy = shake * noise(this.t * 31, 7.3);
+    // 頓幀震屏：高頻小幅抖動，幅度就是參數表的 px（1–3）
+    if (this.scene.game.loop.time < this.hitstopUntil && this.hitstopPx > 0) {
+      sx += this.hitstopPx * noise(this.t * 90, 3.1);
+      sy += this.hitstopPx * 0.6 * noise(this.t * 90, 9.7);
+    }
     // 鏡頭往左移＝畫面內容往右移，所以取負號
     this.offX = -(this.kickX + sx);
     this.offY = -(this.kickY + sy);

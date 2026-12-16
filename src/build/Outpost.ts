@@ -71,7 +71,12 @@ export class Outpost {
    * 霧屍在 (x, y) 時，前方最近、還站著的沙包牆。
    * minFront：已經有的擋路線（路障或外牆），比它更後面的沙包不用管。
    */
-  blockerFor(x: number, y: number, minFront: number, side: number = 1): { blockX: number; hit: (d: number, y: number) => void } | null {
+  blockerFor(
+    x: number,
+    y: number,
+    minFront: number,
+    side: number = 1,
+  ): { blockX: number; hit: (d: number, y: number) => boolean; body: Building } | null {
     let best: Building | null = null;
     for (const b of this.buildings.values()) {
       if (b.kind !== 'sandbag' || !b.working || b.dir !== side) continue;
@@ -82,7 +87,15 @@ export class Outpost {
     }
     if (!best) return null;
     const target = best;
-    return { blockX: target.frontX, hit: (d, hy) => target.takeDamage(d, hy) };
+    return {
+      blockX: target.frontX,
+      body: target,
+      hit: (d, hy) => {
+        if (!target.working) return false;
+        target.takeDamage(d, hy);
+        return true;
+      },
+    };
   }
 
   speedMul(x: number, y: number): number {

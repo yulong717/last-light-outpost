@@ -135,7 +135,13 @@ export class CompanionSystem {
   targets(): ZombieTarget[] {
     return this.companions
       .filter((c) => c.alive)
-      .map((c) => ({ x: c.footX, y: c.footY, alive: true, hit: (d: number) => this.hit(c, d) }));
+      .map((c) => ({
+        x: c.footX,
+        y: c.footY,
+        alive: true,
+        body: c,
+        hit: (d: number, fromX: number, fromY: number) => this.hit(c, d, fromX, fromY),
+      }));
   }
 
   /** 這位隊員守哪一側：1 = 右、-1 = 左（只有雙面據點會是 -1） */
@@ -350,14 +356,17 @@ export class CompanionSystem {
     }));
   }
 
-  private hit(c: Companion, damage: number): void {
-    if (c.takeDamage(damage)) {
+  /** 回傳 true = 真的打中（閃避／無敵中回傳 false，霧屍不觸發命中頓幀） */
+  private hit(c: Companion, damage: number, fromX?: number, fromY?: number): boolean {
+    const before = c.lastHurtAt;
+    if (c.takeDamage(damage, fromX, fromY)) {
       // 永久陣亡：從隊伍除名（下次存檔就不會再出現）
       GameState.removeCrew(c.member.id);
       Fx.of(this.scene)?.popText(c.footX, c.footY - 60, `${c.member.name} 陣亡`, '#ff8a80');
       this.scene.cameras.main.shake(80, 0.004);
       if (this.companions.every((o) => !o.alive)) this.order = 'hold';
     }
+    return c.lastHurtAt !== before;
   }
 
   /** 近戰隊員要站的位置 */

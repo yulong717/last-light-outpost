@@ -9,7 +9,8 @@ import { canDismember, crawlInfoOf, goreParts } from '../art/ZombieGore';
 import { GameEvents } from '../systems/GameEvents';
 import { armorAfter } from '../combat/Damage';
 import type { HitInfo, Zombie } from './Zombie';
-import { ATTACK, KNOCK_SLIDE_DECAY, LAUNCH, REACT } from './zombieTuning';
+import { KNOCK_SLIDE_DECAY, LAUNCH, REACT } from './zombieTuning';
+import { ZOMBIE_WINDUP_POSE } from './zombieAttackFeel';
 import { cancelWindup} from './zombieAI';
 
 export function restoreTint(self: Zombie): void {
@@ -87,8 +88,13 @@ export function syncGear(self: Zombie): void {
  * 再疊上被打中的後仰。有影格動畫時只留很小的搖晃，避免和步伐打架。
  */
 export function sync(self: Zombie, walking: number, dt = 0): void {
-  // 攻擊前搖：往後拉一點
-  self.x = self.footX + self.lunge - self.atkDir * ATTACK.pull * self.atkPose;
+  // 攻擊前搖蓄力：往後拉（幅度依體型，巨屍拉最遠）＋停頓段抖動
+  const pose = ZOMBIE_WINDUP_POSE[self.attackKind];
+  self.x = self.footX + self.lunge - self.atkDir * pose.pull * self.atkPose * self.s;
+  if (self.atkPose > 0 && self.atkTremble > 0) {
+    const now = self.scene.game.loop.time;
+    self.x += (Math.floor(now / 30) % 2 ? 1 : -1) * self.atkTremble;
+  }
   if (self.spec.body === 'crow') {
     // 飛行：位置在空中，地上留一個隨高度變小的影子；畫在地面角色之上
     self.y = self.footY - self.alt + Math.sin(self.walkPhase * 2) * 1.5;
@@ -122,10 +128,10 @@ export function sync(self: Zombie, walking: number, dt = 0): void {
     self.y = self.footY;
     self.angle = Math.sin((self.walkPhase += dt * 3)) * 0.8 + self.hitLean;
   }
-  // 前搖後仰（疊在其他姿勢上；受擊影格會蓋掉，那時本來就被打斷）
+  // 前搖後仰＋蹲低蓄力（疊在其他姿勢上；受擊影格會蓋掉，那時本來就被打斷）
   if (self.atkPose > 0) {
-    self.angle -= self.atkDir * ATTACK.lean * self.atkPose;
-    self.y -= ATTACK.lift * self.atkPose;
+    self.angle -= self.atkDir * pose.lean * self.atkPose;
+    self.y += pose.crouch * self.atkPose * self.s;
   }
   self.setDepth(depthForY(self.footY));
   applyReactFrame(self);
@@ -410,11 +416,9 @@ export function takeDamage(self: Zombie, amount: number, knockback: number, info
   }
   // 狂奔屍蓄力中被爆頭或重創：硬直，衝刺被打斷
   if (self.dashState === 'windup' && (info.headshot || info.heavy || dealt >= self.maxHp * 0.3)) self.stagger(0.5);
-  // 受擊：閃白 → 轉紅 → 回正 + 擠壓 + 往後一仰
-  // 受擊只染紅一下（整隻閃白太搶眼、會擋畫面）
-  self.setTint(0xff7a6a);
-  self.hat?.setTint(0xff7a6a);
-  self.scene.time.delayedCall(140, () => self.active && !self.dead && restoreTint(self));
+  // 受擊閃白一致化（批次3）：白閃 45ms → 轉紅 → 回正，與主角／隊員同一套；
+  // 武器命中頓幀會把白閃延長到頓幀時長（flashHit 取 max，不疊加）
+  self.flashHit(45);
   fx?.squash(self, self.displayScale, info.headshot ? 1.4 : 1, self.displayScale); // 受擊 squash 是短暫演出，基準寬 = 等比縮放
   if (self.hasReact && !self.airborne && !self.downed) self.hitT = REACT.hit;
   if (!self.airborne && !self.downed) self.hitLean = (info.headshot ? 12 : 7) * Math.sign(info.dirX ?? 1) * (1 - self.spec.knockbackResist * 0.5) * (self.hasReact ? 0 : 1);

@@ -7,6 +7,7 @@ import type { Zombie } from '../entities/Zombie';
 import { rumble } from '../feel/Haptics';
 import type { InputState } from '../input/InputManager';
 import { Fx } from '../fx/Fx';
+import { hitstopSpec, meleeHitstopKind } from '../feel/Hitstop';
 import { GameEvents } from './GameEvents';
 
 type Phase = 'idle' | 'windup' | 'active' | 'recovery';
@@ -36,9 +37,7 @@ const SWING_MOVE = { light: 0.8, heavy: 0.35 };
 /** 收招長度倍率：打中變短，揮空變長；打中後收招進行到 cancel 就能直接接下一下 */
 const HIT_RECOVERY = { hit: 0.75, whiff: 1.15, cancel: 0.5 };
 /** 重擊打飛（收尾、處決）：起飛速度 px/s、水平距離 px、多停幾毫秒、鏡頭放大 */
-const LAUNCH_HIT = { power: 230, dist: 48, extraStop: 20, zoom: 1.04, zoomMs: 100 };
-/** 卡肉上限（毫秒） */
-const HIT_STOP_MAX = 110;
+const LAUNCH_HIT = { power: 230, dist: 48 };
 /** 卡肉期間被打的那隻左右抖幾 px */
 const VICTIM_SHAKE = { light: 1, mid: 3, heavy: 4 };
 
@@ -113,6 +112,11 @@ export class MeleeSystem {
   private chargeMul = 1;
   private chargeAim?: number;
   private chargeFx?: Phaser.GameObjects.Graphics;
+  /** 頓幀期間定格的姿勢（接觸格）；phase 計時照真實時間走，不延長冷卻 */
+  private frozenPose: { phase: 'windup' | 'active' | 'recovery'; k: number } | null = null;
+  private frozenUntil = 0;
+  /** 這一刀是否已觸發頓幀（多目標取最長不疊加，同一刀只觸發一次） */
+  private swingHitstopDone = false;
 
   constructor(
     private scene: Phaser.Scene,
@@ -148,10 +152,15 @@ export class MeleeSystem {
     if (this.phase === 'idle' && this.charging) return { phase: 'windup', k: this.chargeRatio, dir: 1, thrust: false, contact: false, step: 1, weapon, dash: false };
     if (this.phase === 'idle') return this.stance ? { phase: 'ready', k: 0, dir: this.dir, thrust: false, contact: false, step: 0, weapon, dash: false } : null;
     const len = this.phaseLen(this.phase);
-    // 打中之後判定段停在「打到」那一格，卡肉時看得到球棒壓在對方身上
+    // 打中之後判定段停在「打到」那一格，頓幀時看得到球棒壓在對方身上
     const contact = this.phase === 'active' && this.hitCount > 0;
     const st = this.step;
     const thrust = st ? !!st.thrust : this.finisher;
+    // 頓幀定格：姿勢停在接觸格，phase 計時照走，結束後跟隨幀快速過衝（不延長冷卻）
+    if (this.frozenPose && this.scene.game.loop.time < this.frozenUntil) {
+      return { phase: this.frozenPose.phase, k: this.frozenPose.k, dir: this.dir, thrust, contact: true, step: this.dashSwing ? 1 : this.chainIdx, weapon, dash: this.dashSwing };
+    }
+    this.frozenPose = null;
     return { phase: this.phase, k: Math.min(1, this.t / Math.max(0.001, len)), dir: this.dir, thrust, contact, step: this.dashSwing ? 1 : this.chainIdx, weapon, dash: this.dashSwing };
   }
 
@@ -324,6 +333,8 @@ export class MeleeSystem {
     this.queuedAim = undefined;
     this.phase = 'windup';
     this.t = 0;
+    this.swingHitstopDone = false;
+    this.frozenPose = null;
     this.hitSet.clear();
     this.hitCount = 0;
     // 連段第一下固定由上往下，之後左右來回（橫掃、回掃）
@@ -529,9 +540,6 @@ export class MeleeSystem {
     const heavy = d.swing === 'heavy';
     const fin = this.finisher;
     let hitsNow = 0;
-    let killsNow = 0;
-    let execNow = false;
-    let launchNow = false;
     const victims: { z: Zombie; tier: 'light' | 'mid' | 'heavy' }[] = [];
     for (const { z, dist } of cands) {
       if (this.hitCount >= maxTargets) break;
@@ -569,7 +577,6 @@ export class MeleeSystem {
       if (!killed) {
         if (tier === 'heavy' && (blunt || heavy)) {
           z.launch(away, LAUNCH_HIT.power * (slam ? 0.8 : 1), LAUNCH_HIT.dist * (slam ? 0.6 : 1));
-          launchNow = true;
         }
         victims.push({ z, tier });
       }
@@ -577,9 +584,7 @@ export class MeleeSystem {
       hitsNow++;
       if (killed) {
         res.kills++;
-        killsNow++;
       }
-      if (execute) execNow = true;
       bus.emit('enemy:hit', { enemyId: z.def.id, x: hx, y: hy, damage: info.amount, headshot: false, killed, armored: z.lastArmorRatio });
       bus.emit('player:melee-hit', { weaponId: d.id, x: hx, y: hy, type: d.damageType, killed, execute, combo: this.chainIdx, finisher: fin });
       // 處決、衝撞不跳字：處決多噴一大片血霧，衝撞讓被撞的腳下揚塵（卡肉也會多頓一拍）
@@ -588,22 +593,27 @@ export class MeleeSystem {
         fx?.mist(hx, hy, away, 0.5, 1.1);
       } else if (b.damageMul > 1) fx?.dust(z.footX, z.footY, 4);
     }
-    if (hitsNow > 0) {
-      // 打中才卡肉、震鏡頭：重武器頓得更久，打越多隻越重；收尾重擊多頓一拍
-      // 上限 110 ms：以前疊到 170 ms，手機上幀率一低，玩家感覺是「打下去卡住」而不是重量感
-      const extra = (hitsNow - 1) * 6 + (killsNow > 0 ? 10 : 0) + (fin && !st ? 30 : 0) + (execNow ? 15 : 0) + (launchNow ? LAUNCH_HIT.extraStop : 0);
-      const stop = Math.min(HIT_STOP_MAX, (st ? st.hitStop : d.hitStop) + extra);
-      fx?.freeze(stop);
-      // 卡肉時只有被打的那隻在抖，攻擊者定格
+    if (hitsNow > 0 && !this.swingHitstopDone) {
+      // 頓幀：參數表時長（刀60／球棒80／開山刀斧90），多目標取最長不疊加，同一刀只觸發一次。
+      // 只凍攻擊者與受擊者；背景、UI、特效、震屏不停；不延長冷卻（phase 計時照走）。
+      this.swingHitstopDone = true;
+      const spec = hitstopSpec(meleeHitstopKind(d.id));
+      const stop = fx ? fx.hitstop(spec, [player, ...victims.map((v) => v.z)], false, victims.map((v) => v.z)) : spec.ms;
+      this.frozenPose = { phase: 'active', k: Math.min(1, this.t / Math.max(0.001, this.phaseLen('active'))) };
+      this.frozenUntil = this.scene.game.loop.time + stop;
+      // 衝擊特效＋被打的那隻閃白抖動（閃白由 Zombie.setHitstop 處理）
+      const v0 = victims[0]?.z;
+      if (v0) fx?.impactBurst(v0.footX - 4 * this.facing, v0.footY - 30 * (v0.def.scale ?? 1), this.facing, heavy || fin ? 1.3 : 1);
       for (const v of victims) if (v.z.scene) v.z.hitShake(stop + 20, VICTIM_SHAKE[v.tier]);
-      // 鏡頭不晃、不推、不放大（全畫面晃動刺眼又暈），力道全靠卡肉、被打的那隻抖和身體反應
-      // 攻擊者也吃到反作用力：身體壓扁一下（卡肉時定格在壓扁的樣子）
+      // 攻擊者也吃到反作用力：身體壓扁一下（頓幀時定格在壓扁的樣子）
       player.impact(heavy || fin ? 1 : 0.6);
       // 被打的腳下揚塵，看得出力道傳到地上
       for (const v of victims) if (v.tier !== 'light' && v.z.scene) fx?.dust(v.z.footX, v.z.footY, v.tier === 'heavy' ? 6 : 3);
       rumble(heavy ? 45 : fin ? 35 : 14, heavy ? 0.85 : fin ? 0.6 : 0.3);
       // 鈍器打在肉上會反震：人往後頓一點
       if (blunt) player.push(-this.facing * 30);
+    }
+    if (hitsNow > 0) {
       this.streak += hitsNow;
       this.streakT = STREAK_WINDOW;
     }
@@ -699,7 +709,8 @@ export class MeleeSystem {
       const half = Math.min(150, st ? st.arc : d.arc) / 2;
       arc(-half * this.dir * deg, half * this.dir * deg, r, 1, 0.55);
     }
-    this.scene.tweens.add({ targets: g, alpha: 0, duration: 80, onComplete: () => g.destroy() });
+    // 弧光拖尾在頓幀期間停留：淡出時間涵蓋頓幀時長
+    this.scene.tweens.add({ targets: g, alpha: 0, duration: 80 + hitstopSpec(meleeHitstopKind(d.id)).ms, onComplete: () => g.destroy() });
   }
 
 }

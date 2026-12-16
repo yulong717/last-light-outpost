@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { pixelText } from '../utils/text';
 import { FX, SPLAT_FRAMES } from './FxTextures';
+import { HitstopCore, type HitstopSpec } from '../feel/Hitstop';
+import { CameraFeel } from '../feel/CameraFeel';
 
 /**
  * 「打擊感」特效總管，每個遊戲場景一個：Fx.attach(scene)，其他地方用 Fx.of(scene) 取得。
@@ -68,7 +70,8 @@ export class Fx {
   private decals: Phaser.GameObjects.RenderTexture;
   private shadows = new Map<Phaser.GameObjects.Sprite, Phaser.GameObjects.Image>();
   private corpses: Phaser.GameObjects.Sprite[] = [];
-  private freezeUntil = 0;
+  /** 頓幀核心：只凍攻擊者與受擊者，背景／UI／特效／震屏不停（src/feel/Hitstop.ts） */
+  readonly hitstopCore = new HitstopCore();
   private squashTweens = new WeakMap<Phaser.GameObjects.Sprite, Phaser.Tweens.Tween>();
   private textPool = new Map<string, Phaser.GameObjects.Text[]>();
   /** 最近跳出的字（位置與時間），同一處連跳時往上錯開，不疊在一起 */
@@ -102,19 +105,70 @@ export class Fx {
       this.corpses = [];
       this.textPool.clear();
       this.puffPool = [];
-      scene.tweens.timeScale = 1;
     });
   }
 
-  /** 卡肉（hit-stop）時為 0，遊戲邏輯的 dt 乘上它就會停頓 */
-  get timeScale(): number {
-    return this.scene.game.loop.time < this.freezeUntil ? 0 : 1;
+  /**
+   * 頓幀（hitstop）：命中瞬間只凍結攻擊者與受擊者（動畫＋移動），
+   * 背景、UI、特效、震屏照常。targets 需實作 setHitstop(ms, flashMs)
+   * （Player／Companion／Zombie／Barricade／Building），沒有的物件只記在
+   * 核心裡（isFrozen 可查）。不延長任何冷卻。
+   * flashTargets 是受擊者：只有他們閃白（flashMs），攻擊者只凍結不閃白
+   * （批次3一致化：閃白是「被打到」的訊號，不是出手的訊號）。
+   * 回傳實際生效時長（連射夾到 40ms 上限）。
+   */
+  hitstop(spec: HitstopSpec, targets: readonly object[], rapid = false, flashTargets: readonly object[] = []): number {
+    const now = this.scene.game.loop.time;
+    const ms = this.hitstopCore.trigger(now, spec, targets, rapid);
+    if (ms <= 0) return 0;
+    const flash = new Set(flashTargets);
+    for (const t of targets) {
+      const f = (t as { setHitstop?: (ms: number, flashMs: number) => void }).setHitstop;
+      if (typeof f === 'function') f.call(t, ms, flash.has(t) ? spec.flashMs : 0);
+    }
+    if (spec.shakePx > 0) CameraFeel.of(this.scene)?.hitstopShake(spec.shakePx, ms);
+    return ms;
   }
 
-  /** 卡肉：整個畫面停住幾十毫秒，讓爆頭、重擊有「打到了」的重量感 */
-  freeze(ms: number): void {
-    this.freezeUntil = Math.max(this.freezeUntil, this.scene.game.loop.time + ms);
-    this.scene.tweens.timeScale = 0;
+  /** 這個參與者現在是不是被頓幀凍住 */
+  isFrozen(target: object): boolean {
+    return this.hitstopCore.isFrozen(target, this.scene.game.loop.time);
+  }
+
+  /**
+   * 舊版全場卡肉的相容入口：不再凍全場，只凍給定的參與者（沒給就不凍任何人，
+   * 只剩震屏）。新程式請直接用 hitstop()＋參數表。
+   */
+  freeze(ms: number, targets: readonly object[] = [], flashTargets?: readonly object[]): void {
+    // 預設慣例：targets[0] 是攻擊者／自己，其餘是受擊者（閃白）；單一目標只凍不閃
+    const flash = flashTargets ?? (targets.length > 1 ? targets.slice(1) : []);
+    this.hitstop({ ms, shakePx: ms >= 70 ? 2 : 1, flashMs: ms }, targets, false, flash);
+  }
+
+  /** 衝擊特效：命中點的放射短線＋小衝擊環（頓幀期間照播，強調「打到了」） */
+  impactBurst(x: number, y: number, dirX: number, strength = 1): void {
+    const sc = this.scene;
+    const g = sc.add.graphics().setDepth(DEPTH_BURST + 1);
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.4;
+      const r0 = 3 * strength;
+      const r1 = (8 + (i % 2) * 4) * strength;
+      g.lineStyle(1, i % 2 ? 0xffd9a0 : 0xffffff, 0.85);
+      g.lineBetween(Math.cos(a) * r0, Math.sin(a) * r0 * 0.7, Math.cos(a) * r1 + dirX * 2, Math.sin(a) * r1 * 0.7);
+    }
+    g.lineStyle(1, 0xffe6b8, 0.5);
+    g.strokeEllipse(0, 0, 10 * strength, 7 * strength);
+    sc.tweens.add({
+      targets: g,
+      alpha: 0,
+      scaleX: 1.6,
+      scaleY: 1.6,
+      duration: 140,
+      ease: 'Quad.easeOut',
+      onComplete: () => g.destroy(),
+    });
+    g.setPosition(x, y);
   }
 
   // ───────────────────── 角色上的程式化動態 ─────────────────────
@@ -602,7 +656,7 @@ export class Fx {
    * 近戰命中（寫實、收斂：不畫星芒、衝擊環、白色斬線，也不在肉上冒火花）：
    * - slash／heavy-slash：沿著刀的方向噴出一道細細的血（刀類是「劃開」），重的多一點
    * - blunt：打在肉上的悶擊，一小團血霧＋少量血滴往打擊方向噴，腳下一點揚塵
-   * 卡肉期間 tween 也停，所以頓住的那一拍看得到血剛噴出來的樣子。
+   * 頓幀期間特效照播，血噴出來、衝擊線散開，攻受雙方定格。
    */
   meleeImpact(x: number, y: number, dirX: number, kind: 'slash' | 'heavy-slash' | 'blunt', floorY: number): void {
     if (kind === 'blunt') {
@@ -746,8 +800,9 @@ export class Fx {
 
   private update(_t: number, deltaMs: number): void {
     const now = this.scene.game.loop.time;
-    if (now >= this.freezeUntil && this.scene.tweens.timeScale === 0) this.scene.tweens.timeScale = 1;
-    const dt = Math.min(deltaMs / 1000, 0.05) * this.timeScale;
+    this.hitstopCore.prune(now);
+    // 特效不停：碎片照真實時間飛（頓幀只凍攻受雙方）
+    const dt = Math.min(deltaMs / 1000, 0.05);
 
     for (const [sprite, sh] of this.shadows) {
       if (!sprite.active) {

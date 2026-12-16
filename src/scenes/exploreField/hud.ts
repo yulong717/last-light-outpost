@@ -228,7 +228,7 @@ export function wireFeedback(self: ExploreFieldScene): void {
     const strength = Math.min(1, e.amount / 15);
     self.camFeel.addTrauma(h.trauma * (0.6 + 0.4 * strength));
     self.screenFx.hurt(strength);
-    self.fx.freeze(h.hitStop);
+    self.fx.freeze(h.hitStop, [self.player]); // 受擊頓幀只凍玩家，背景／敵人照常
     rumble(90, 0.5 + 0.5 * strength);
   });
   // 腫脹霧屍爆開：波及主角與其他霧屍
@@ -263,7 +263,9 @@ export function updateRig(self: ExploreFieldScene, dt: number, aimX: number, aim
   if (p.facing > 0) a = Phaser.Math.Clamp(a, -lim, lim);
   else a = Math.PI + Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(a - Math.PI), -lim, lim);
   self.rig.setVisible(p.alive && !self.weapons?.unarmed && !p.holstered);
-  p.syncGun(self.rig, !self.weapons?.unarmed);
+  p.syncGun(self.rig, !self.weapons?.unarmed, self.weapons?.active.def.cls, a);
+  // 頓幀：攻擊者定格（姿勢＋火光停留），不更新 rig；背景／UI／特效照常
+  if (p.frozen) return;
   self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, leanX: p.meleeLeanX, depth: p.sprite.depth, shoulder: p.shoulderLift });
 }
 

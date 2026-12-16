@@ -212,6 +212,11 @@ export class WeaponRig {
   /** 角色影格自己畫了手和槍（好運姐持槍格）：這裡不畫手臂與槍，槍口、火光改用影格量好的位置 */
   framed: { x: number; y: number } | null = null;
 
+  /** 火光停留：命中頓幀期間火光至少停 ms 毫秒（場景在頓幀期間不呼叫 update，衰減自然暫停） */
+  holdFlash(ms: number): void {
+    this.flashLeft = Math.max(this.flashLeft, ms / 1000);
+  }
+
   /** 剛開槍（後座還沒退完）：持槍影格換成手臂上揚那格 */
   get kicking(): boolean {
     return this.kick > 0.6;

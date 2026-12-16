@@ -13,6 +13,9 @@ import { isArmless, stripArms } from '../art/WeaponArt';
 import { CLOTH, SKIN_TONES } from '../data/crewLooks';
 import { CREW_BASE_ANCHORS } from '../data/crewBaseAnchors';
 import { WeaponRig } from './WeaponRig';
+import { ensureCrewActionSheet, type CrewActionSheet } from '../art/CrewActionArt';
+import { CREW_ACTION_ORIGIN, crewFireHoldMs, crewGunFrame, crewHoldFrame, crewMeleeActionFrame } from '../art/crewActionPose';
+import { firearmHitstopKind, hitstopSpec, meleeHitstopKind } from '../feel/Hitstop';
 import { GameEvents } from '../systems/GameEvents';
 import type { Zombie } from './Zombie';
 
@@ -98,6 +101,19 @@ export class Companion {
   private swingHit = new Set<Zombie>();
   /** 近戰身體影格（相對索引 0–7，-1 = 沒在近戰姿勢）；手臂肩膀偏移也依它算 */
   private meleeBody = -1;
+  /** 批次2 動作影格表（整個人連武器烘焙）；null = 退回 WeaponRig 拼接（降級） */
+  private actionSheet: CrewActionSheet | null = null;
+  private armColors: { sleeve: number; sleeveHi: number; skin: number } | null = null;
+  /** 開火格停留（後座短停）、換彈計時（兩格非等速輪替） */
+  private fireHoldT = 0;
+  private reloadT = 0;
+  private hasTargetNow = false;
+  private aimSteep = false;
+  private swingK = 0;
+  /** 頓幀凍結到何時（真實時間 ms）：期間移動與換格停住，冷卻／換彈／揮擊 phase 照真實時間 */
+  private hitstopUntil = 0;
+  private heldFrame = -1;
+  private heldUntil = 0;
 
   constructor(private scene: Phaser.Scene, member: CrewMember, def: CompanionRoleDef, x: number, y: number) {
     this.member = member;
@@ -123,11 +139,14 @@ export class Companion {
       const cloth = CLOTH[look?.jacket ?? 0]?.ramp ?? CLOTH[0].ramp;
       const skin = SKIN_TONES[look?.skin ?? 0] ?? SKIN_TONES[0];
       const arm = crewArmColors(member) ?? { sleeve: cloth[1], sleeveHi: cloth[2], skin: skin[2] };
+      this.armColors = arm;
       this.rig = new WeaponRig(scene, arm);
       this.rig.setWeapon(this.visualWeapon);
       this.shootAnim = null;
     }
     this.bodyKey = body;
+    // 批次2：上場才烘這個人這把武器的動作影格表（只載入場上隊員，見 CrewActionArt）
+    this.refreshActionSheet();
     this.sprite = scene.add.sprite(x, this.footY, body ?? key ?? 'player', 0);
     if (this.tint !== null) this.sprite.setTint(this.tint);
     this.sprite.setOrigin(0.5, scene.anims.exists('player_shoot') || key ? 63 / 64 : 1);
@@ -153,6 +172,75 @@ export class Companion {
     return this.hp > 0;
   }
 
+  get frozen(): boolean {
+    return this.scene.game.loop.time < this.hitstopUntil;
+  }
+
+  private flashWhiteUntil = 0;
+  private flashGen = 0;
+  /** 受擊擊退滑行速度（px/s，指數衰減；頓幀期間凍結，與主角／霧屍一致） */
+  private pushVX = 0;
+  private pushVY = 0;
+  /** 上次真的被打中的真實時間（ms）：CompanionSystem 用它判斷這下有沒有命中 */
+  lastHurtAt = -1;
+
+  /**
+   * 頓幀：凍結移動與換格 ms 毫秒（取最長不疊加）；flashMs > 0 才閃白
+   * （受擊者閃、攻擊者不閃）。冷卻／換彈／phase 計時不受影響。
+   */
+  setHitstop(ms: number, flashMs = 0): void {
+    this.hitstopUntil = Math.max(this.hitstopUntil, this.scene.game.loop.time + ms);
+    if (flashMs > 0) this.flashHit(flashMs);
+  }
+
+  /**
+   * 受擊閃白一致化（批次3）：白閃 whiteMs → 轉紅 75ms → 回復原色，
+   * 與主角／霧屍同一套節奏；重複受擊取 max 不疊加，舊計時器失效。
+   */
+  flashHit(whiteMs: number): void {
+    if (!this.alive) return;
+    const now = this.scene.game.loop.time;
+    this.flashWhiteUntil = Math.max(this.flashWhiteUntil, now + whiteMs);
+    this.sprite.setTintFill(0xffffff);
+    const gen = ++this.flashGen;
+    this.scene.time.delayedCall(this.flashWhiteUntil - now, () => {
+      if (!this.sprite.active || !this.alive || gen !== this.flashGen) return;
+      if (this.scene.game.loop.time < this.flashWhiteUntil) return;
+      this.sprite.setTintFill(0xff5252);
+      this.scene.time.delayedCall(75, () => {
+        if (!this.sprite.active || !this.alive || gen !== this.flashGen) return;
+        if (this.tint === null) this.sprite.clearTint();
+        else this.sprite.setTint(this.tint);
+      });
+    });
+  }
+
+  /** 命中頓幀時把命中／開火格保持到頓幀結束（視覺定格，不延長冷卻） */
+  private holdActionFrame(frame: number, ms: number): void {
+    this.heldFrame = frame;
+    this.heldUntil = Math.max(this.heldUntil, this.scene.game.loop.time + ms);
+  }
+
+  /** 烘（或換）目前武器的動作影格表；烘不出來就退回 WeaponRig */
+  private refreshActionSheet(): void {
+    this.actionSheet =
+      this.bodyKey && this.armColors
+        ? ensureCrewActionSheet(this.scene, `crew_${this.member.id}_act_${this.visualWeapon}`, this.bodyKey, this.armColors, this.visualWeapon)
+        : null;
+  }
+
+  /** 現在是不是用動作影格表呈現（受擊／瞄準太陡時退回身體圖＋WeaponRig） */
+  private get actionFramed(): boolean {
+    return !!this.actionSheet && this.alive && this.hurtT <= 0 && !this.aimSteep;
+  }
+
+  /** 動作影格表槍口的世界座標（面向左鏡射）；沒表回傳 null */
+  private actionMuzzle(): { x: number; y: number } | null {
+    const mz = this.actionSheet?.muzzle;
+    if (!mz || !this.actionFramed) return null;
+    return { x: this.footX + this.facing * mz[0] * this.baseScale, y: this.footY + mz[1] * this.baseScale };
+  }
+
   /** 白天直接擺到某個位置（雙面據點換守的那一側）；facing 是要面向的方向 */
   placeAt(x: number, y: number, facing?: number): void {
     this.footX = x;
@@ -165,6 +253,7 @@ export class Companion {
   /** 白天不跑 update：只更新待機呼吸（身體影格和手臂高度） */
   idle(): void {
     if (!this.alive) return;
+    this.hasTargetNow = false;
     this.sync();
     this.updateRig(0, null);
   }
@@ -182,12 +271,16 @@ export class Companion {
   }
 
   update(dt: number, intent: CompanionIntent): CompanionShot | null {
+    // 頓幀只凍移動與換格：所有冷卻／換彈／受擊計時照真實時間推進，不延長攻擊間隔
+    const frozen = this.frozen;
     this.hurtCooldown = Math.max(0, this.hurtCooldown - dt);
     this.hurtT = Math.max(0, this.hurtT - dt);
     this.shootBodyT = Math.max(0, this.shootBodyT - dt);
+    if (!frozen) this.fireHoldT = Math.max(0, this.fireHoldT - dt);
     if (!this.alive) return null;
     this.cooldown = Math.max(0, this.cooldown - dt);
     if (this.reloadLeft > 0) {
+      this.reloadT += dt;
       this.reloadLeft -= dt;
       if (this.reloadLeft <= 0) {
         this.reloadLeft = 0;
@@ -197,11 +290,21 @@ export class Companion {
     }
 
     // 移動：走向想去的位置，到了就停（小死區避免抖動）
+    // 受擊擊退滑行（頓幀凍結時不滑，定格在受擊姿勢；結束後才滑出去）
+    if (!frozen && (this.pushVX !== 0 || this.pushVY !== 0)) {
+      this.footX += this.pushVX * dt;
+      this.footY = clampLaneY(this.footY + this.pushVY * dt);
+      const decay = Math.exp(-10 * dt);
+      this.pushVX *= decay;
+      this.pushVY *= decay;
+      if (Math.abs(this.pushVX) < 4) this.pushVX = 0;
+      if (Math.abs(this.pushVY) < 4) this.pushVY = 0;
+    }
     const dx = intent.moveX - this.footX;
     const dy = intent.moveY - this.footY;
     const dist = Math.hypot(dx, dy);
     let moving = false;
-    if (dist > 3) {
+    if (!frozen && dist > 3) {
       const step = Math.min(dist, this.stats.speed * dt);
       this.footX += (dx / dist) * step;
       this.footY += (dy / dist) * step * 0.7;
@@ -216,6 +319,8 @@ export class Companion {
 
     // 近戰型：貼近就揮
     if (this.stats.melee) {
+      this.hasTargetNow = true;
+      this.aimSteep = false;
       const shot = this.updateMelee(dt, intent);
       this.sync(moving);
       this.updateRig(dt, null);
@@ -225,14 +330,17 @@ export class Companion {
     // 自動瞄準：射程內最近的霧屍
     let shot: CompanionShot | null = null;
     const target = this.nearestZombie(intent.zombies);
-    if (target) this.facing = target.footX >= this.footX ? 1 : -1;
+    this.hasTargetNow = !!target;
+    if (target && !frozen) this.facing = target.footX >= this.footX ? 1 : -1;
+    // 瞄準太陡（>50°）水平動作格不合，退回 WeaponRig（同主角）
+    this.aimSteep = !!target && Math.abs(Math.atan2(target.footY - 30 - (this.footY - 40), Math.abs(target.footX - this.footX))) > Phaser.Math.DegToRad(50);
     if (target !== this.lastTarget) {
       this.lastTarget = target;
       this.aimDelay = this.stats.aimDelay;
     }
     this.aimDelay = Math.max(0, this.aimDelay - dt);
     this.panicking = this.closestDistance(intent.zombies) < TRAIT_TUNING.skittishRange;
-    if (target && intent.canShoot && !this.reloading && this.cooldown <= 0 && this.aimDelay <= 0) {
+    if (target && !frozen && intent.canShoot && !this.reloading && this.cooldown <= 0 && this.aimDelay <= 0) {
       shot = this.fire(target, intent.zombies, intent.fireRateMult ?? 1);
     }
     this.sync(moving);
@@ -289,6 +397,7 @@ export class Companion {
     this.ammo = this.stats.melee ? 0 : this.stats.gun.magazine;
     this.visualWeapon = this.stats.weaponId;
     this.rig?.setWeapon(this.visualWeapon);
+    this.refreshActionSheet();
     if (!first) Fx.of(this.scene)?.popText(this.footX, this.footY - 62, `${AMMO[fd.ammo].name}打光了`, '#ffcc80');
   }
 
@@ -304,7 +413,7 @@ export class Companion {
     this.swingT += dt;
     switch (this.swing) {
       case 'idle':
-        if (near && intent.canShoot && this.cooldown <= 0) {
+        if (near && !this.frozen && intent.canShoot && this.cooldown <= 0) {
           this.swing = 'windup';
           this.swingT = 0;
           this.swingDir = -this.swingDir;
@@ -336,6 +445,7 @@ export class Companion {
     const dur = this.swing === 'windup' ? ms.windup * speed : this.swing === 'active' ? ms.active : ms.recovery * speed;
     const k = this.swing === 'idle' ? 0 : Math.min(1, this.swingT / Math.max(0.01, dur));
     const phase = this.swing === 'idle' ? 'ready' : this.swing;
+    this.swingK = k;
     // 身體跟著揮：蓄力後扭、打擊幀前壓（crewMeleeFrame 與手臂同階段挑格）
     this.meleeBody = crewMeleeFrame(phase, k, this.swingDir);
     if (this.rig) this.rig.setMelee({ id: ms.id, phase, k, dir: this.swingDir });
@@ -373,7 +483,9 @@ export class Companion {
     cands.sort((a, b) => a.d - b.d);
     const fx = Fx.of(this.scene);
     const bus = GameEvents.of(this.scene);
+    const victims: Zombie[] = [];
     for (const { z } of cands.slice(0, ms.maxTargets)) {
+      victims.push(z);
       this.swingHit.add(z);
       const info: DamageInfo = {
         amount: ms.damage * (rage ? TRAIT_TUNING.lastStandDamage : 1),
@@ -392,6 +504,16 @@ export class Companion {
       const killed = z.takeHit(info);
       if (killed) res.kills++;
       bus.emit('enemy:hit', { enemyId: z.def.id, x: hx, y: hy, damage: info.amount, headshot: false, killed, armored: z.lastArmorRatio });
+    }
+    // 頓幀（批次2）：命中才觸發，參數照批次1；多目標／多隊員同時命中取最長不疊加
+    // （Fx.hitstop 核心 max 語意），不延長揮擊 phase 與冷卻（計時照走，命中格定格保持）
+    if (victims.length && fx) {
+      const spec = hitstopSpec(meleeHitstopKind(ms.id));
+      const stop = fx.hitstop(spec, [this, ...victims], false, victims);
+      this.holdActionFrame(crewMeleeActionFrame('active', 0), stop);
+      const v0 = victims[0];
+      fx.impactBurst(v0.footX - 4 * this.facing, v0.footY - 30 * (v0.def.scale ?? 1), this.facing, ms.swing === 'heavy' ? 1.3 : 1);
+      for (const z of victims) z.hitShake(stop + 20, ms.swing === 'heavy' ? 1.6 : 1);
     }
   }
 
@@ -431,16 +553,18 @@ export class Companion {
     this.cooldown = 1 / (g.fireRate * rateMult * (rage ? TRAIT_TUNING.lastStandFireRate : 1));
     if (this.ammo <= 0) {
       this.reloadLeft = g.reloadTime;
+      this.reloadT = 0;
       this.scene.time.delayedCall(250, () => this.alive && this.rig?.startReload(Math.max(0.3, g.reloadTime - 0.25), true, true));
     }
 
     const r = target.getHitRect();
     const aimHead = Math.random() < g.headChance;
     const aimY = aimHead ? r.y + r.height * 0.12 : r.y + r.height * Phaser.Math.FloatBetween(0.35, 0.7);
-    // 有手持武器就從真正的槍口射出
+    // 從真正的槍口射出：動作影格表量好的槍口優先，退回 WeaponRig 槍口
     this.aim = Math.atan2(aimY - (this.footY - 35), target.footX - this.footX);
-    const fromX = this.rig ? this.rig.muzzle.x : this.gunX + 5 * this.facing;
-    const fromY = this.rig ? this.rig.muzzle.y : this.gunY;
+    const amz = this.actionMuzzle();
+    const fromX = amz ? amz.x : this.rig ? this.rig.muzzle.x : this.gunX + 5 * this.facing;
+    const fromY = amz ? amz.y : this.rig ? this.rig.muzzle.y : this.gunY;
     const angle =
       Math.atan2(aimY - fromY, target.footX - fromX) +
       Phaser.Math.DegToRad(Phaser.Math.FloatBetween(-1, 1) * g.spread * this.panicSpread);
@@ -475,6 +599,16 @@ export class Companion {
     }
     GameEvents.of(this.scene).emit('ally:shoot', { role: this.def.role, x: fromX, y: fromY, angle, weaponId: g.weaponId ?? this.visualWeapon });
     this.shootBodyT = 0.18;
+    // 開火格停留（後座短停，依武器類別 timing）；命中頓幀另外把開火格保持到頓幀結束
+    const fd = getFirearm(this.visualWeapon);
+    this.fireHoldT = crewFireHoldMs(fd?.cls) / 1000;
+    if (hit && fx) {
+      const spec = hitstopSpec(firearmHitstopKind(fd?.cls ?? 'pistol'));
+      const stop = fx.hitstop(spec, [this, hit.z], fd?.action === 'auto', [hit.z]);
+      this.holdActionFrame(crewGunFrame({ firing: true, reloading: false, walking: false, hasTarget: true, walkPhase: 0, reloadT: 0 }), stop);
+      this.rig?.holdFlash(stop);
+      fx.impactBurst(hit.x, hit.y, Math.sign(dirX) || 1, fd?.cls === 'shotgun' || fd?.cls === 'sniper' ? 1.3 : 0.8);
+    }
     if (this.rig) this.rig.fire();
     else if (this.shootAnim) this.sprite.play(this.shootAnim);
     else {
@@ -492,8 +626,11 @@ export class Companion {
     return this.hp - before;
   }
 
-  /** 回傳 true 代表這一下讓夥伴陣亡 */
-  takeDamage(amount: number): boolean {
+  /**
+   * 回傳 true 代表這一下讓夥伴陣亡。fromX/fromY 是攻擊者位置（擊退方向）；
+   * 閃避或無敵中沒打中時 lastHurtAt 不更新，呼叫端據此決定要不要頓幀。
+   */
+  takeDamage(amount: number, fromX = this.footX - this.facing, fromY = this.footY): boolean {
     if (!this.alive || this.hurtCooldown > 0) return false;
     const fx = Fx.of(this.scene);
     // 閃避：體格（瘦小難打中）＋身手矯健
@@ -505,6 +642,16 @@ export class Companion {
     this.hp = Math.max(0, this.hp - amount);
     this.hurtCooldown = 0.35;
     this.hurtT = 0.3;
+    this.lastHurtAt = this.scene.game.loop.time;
+    // 擊退一致化（批次3）：往攻擊者反方向滑開，和主角同速（FEEL.hurt.knockback），
+    // 以前隊員被咬完全不動、只有閃紅。數值只影響站位呈現，不改傷害。
+    {
+      const dx = this.footX - fromX;
+      const dy = this.footY - fromY;
+      const d = Math.hypot(dx, dy * 2) || 1;
+      this.pushVX += (dx / d) * 150;
+      this.pushVY += ((dy * 2) / d) * 150 * 0.35;
+    }
     // 命硬：每晚一次，致命傷改為剩 1 血
     if (this.hp <= 0 && this.stats.hooks.has('secondWind') && !this.secondWindUsed) {
       this.secondWindUsed = true;
@@ -521,12 +668,8 @@ export class Companion {
       x: this.footX,
       y: this.footY,
     });
-    this.sprite.setTintFill(0xff5252);
-    this.scene.time.delayedCall(70, () => {
-      if (!this.sprite.active || !this.alive) return;
-      if (this.tint === null) this.sprite.clearTint();
-      else this.sprite.setTint(this.tint);
-    });
+    // 閃白一致化：白閃 45ms → 轉紅 → 回復（霧屍命中頓幀會延長白閃）
+    this.flashHit(45);
     if (this.alive) {
       this.sync();
       return false;
@@ -536,6 +679,9 @@ export class Companion {
     GameEvents.of(this.scene).emit('ally:death', { name: this.member.name, role: this.def.role, x: this.footX, y: this.footY });
     this.sprite.stop();
     this.sprite.setTint(0x555555);
+    if (this.bodyKey && this.sprite.texture.key !== this.bodyKey) {
+      this.sprite.setTexture(this.bodyKey, 0).setOrigin(0.5, 63 / 64);
+    }
     const deathAnim = `${this.bodyKey}_death`;
     this.rig?.destroy();
     this.rig = null;
@@ -555,6 +701,26 @@ export class Companion {
   /** 手上的武器：有目標時指著目標（限制在前方 ±70°），沒目標就平舉 */
   private updateRig(dt: number, target: Zombie | null): void {
     if (!this.rig) return;
+    // 動作影格表呈現時：手與武器畫在影格裡，WeaponRig 只負責槍口火光（framed 模式）
+    if (this.actionFramed && this.actionSheet) {
+      const mz = this.actionMuzzle();
+      this.rig.bodyDrawsArms = this.actionSheet.kind === 'melee';
+      this.rig.framed = mz;
+      if (this.actionSheet.kind === 'melee') this.rig.setMelee(null);
+      this.rig.update(this.frozen ? 0 : dt, {
+        footX: this.footX,
+        footY: this.footY,
+        facing: this.facing,
+        aim: this.facing > 0 ? 0 : Math.PI,
+        bob: 0,
+        depth: this.sprite.depth,
+        shoulder: this.shoulder,
+        scale: this.sprite.scaleY,
+      });
+      return;
+    }
+    this.rig.bodyDrawsArms = false;
+    this.rig.framed = null;
     if (!target) this.aim = this.facing > 0 ? 0.12 : Math.PI - 0.12;
     const lim = Phaser.Math.DegToRad(70);
     let a = this.aim;
@@ -576,6 +742,47 @@ export class Companion {
 
   private sync(moving = false): void {
     if (!this.alive) return;
+    // 批次2 動作影格表：整個人連武器換格（頓幀期間保持命中／開火格）
+    if (this.actionFramed && this.actionSheet) {
+      const phase = this.swing === 'idle' ? 'ready' : this.swing;
+      let frame =
+        this.actionSheet.kind === 'melee'
+          ? crewMeleeActionFrame(phase, this.swingK)
+          : crewGunFrame({
+              firing: this.fireHoldT > 0,
+              reloading: this.reloading,
+              walking: moving,
+              hasTarget: this.hasTargetNow,
+              walkPhase: this.walkPhase,
+              reloadT: this.reloadT,
+            });
+      if (this.heldFrame >= 0) frame = crewHoldFrame(this.scene.game.loop.time, this.heldUntil, this.heldFrame, frame);
+      if (this.sprite.texture.key !== this.actionSheet.key) this.sprite.setTexture(this.actionSheet.key, frame);
+      else this.sprite.setFrame(frame);
+      this.sprite.setOrigin(CREW_ACTION_ORIGIN.x, CREW_ACTION_ORIGIN.y);
+      this.bob = 0;
+      this.breathLift = 0;
+      this.sprite.x = this.footX;
+      this.sprite.y = this.footY;
+      this.sprite.setFlipX(this.facing < 0);
+      const depth = depthForY(this.footY);
+      this.sprite.setDepth(depth);
+      const top = this.footY - this.displayH;
+      this.mark.setPosition(this.footX, top - 4).setDepth(depth);
+      const ratio = this.hp / this.stats.maxHp;
+      const showHp = ratio < 1;
+      this.hpBack.setPosition(this.footX, top + 1).setDepth(depth).setVisible(showHp);
+      this.hpBar
+        .setPosition(this.footX - 7, top + 1)
+        .setDepth(depth)
+        .setVisible(showHp)
+        .setFillStyle(ratio > 0.5 ? 0x81c784 : ratio > 0.25 ? 0xffd54f : 0xe57373);
+      this.hpBar.width = 14 * ratio;
+      return;
+    }
+    if (this.bodyKey && this.sprite.texture.key !== this.bodyKey) {
+      this.sprite.setTexture(this.bodyKey, 0).setOrigin(0.5, 63 / 64);
+    }
     const framed = hasCrewFrames(this.scene, this.bodyKey) && this.sprite.texture.key === this.bodyKey;
     // 有逐格影格時身體起伏畫在影格裡，不再疊程式浮動；bob 只給手臂跟隨
     const bob = framed ? (moving ? Math.abs(Math.sin(this.walkPhase)) : 0) : moving ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;

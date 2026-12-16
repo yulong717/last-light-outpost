@@ -234,12 +234,13 @@ export class RescueEvent {
     this.host.onJoin(m, this.x, this.y);
   }
 
-  private hit(damage: number, fromX: number): void {
-    if (this.state !== 'run') return;
+  private hit(damage: number, fromX: number): boolean {
+    if (this.state !== 'run') return false;
     this.hp -= damage;
     this.hurtFlash = 0.15;
     Fx.of(this.scene)?.blood(this.x, this.y - 30, Math.sign(this.x - fromX) || 1, this.y, 4);
     if (this.hp <= 0) this.goDown();
+    return true;
   }
 
   private goDown(): void {

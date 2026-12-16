@@ -176,8 +176,8 @@ export class ExploreFieldScene extends Phaser.Scene {
 
   preload(): void {
     // 好運姐室內房間載室內包；一般探索／序章載後期據點與室內牆包（已載過會直接跳過）
-    if (this.room) preloadAssetPacks(this, ['lucky', 'luckyInterior', 'interiorArt'], '進入室內…');
-    else preloadAssetPacks(this, ['outpostArt', 'interiorArt', 'animal', 'akaiWeapons'], '進入探索…');
+    if (this.room) preloadAssetPacks(this, ['lucky', 'luckyInterior', 'interiorArt', 'heroAction'], '進入室內…');
+    else preloadAssetPacks(this, ['outpostArt', 'interiorArt', 'animal', 'akaiWeapons', 'heroAction'], '進入探索…');
   }
 
   init(data: ExploreFieldData): void {

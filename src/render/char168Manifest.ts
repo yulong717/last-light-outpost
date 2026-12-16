@@ -328,6 +328,10 @@ export const CHAR168_SHEETS: [string, number, number, boolean, number?][] = [
   // 馬克持步槍影格（走路下半身接入身體影格表，見 CrewArt.ensureMarkTexture）
   ['mark_idle', 64, 64, false],
   ['mark_walk', 64, 64, false],
+  // 主角武器動作影格表（批次1，tools/art/make_hero_action_sheets.py）：24 格、96x72 邏輯、6 欄格狀 atlas
+  ['act_akai', 96, 72, false, 6],
+  ['act_mark', 96, 72, false, 6],
+  ['act_lucky', 96, 72, false, 6],
   // NPC 168 重繪（批次1，tools/art/make_npc168.py）：商人（防毒面具拾荒者）／傷者（靠牆坐）
   ['prop_trader', 32, 56, false],
   ['prop_wounded', 43, 34, false],

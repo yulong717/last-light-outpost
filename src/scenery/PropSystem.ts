@@ -227,7 +227,7 @@ export class PropSystem {
       this.damage(o, heavy ? 30 : 18, hx, hy, p.facing, 'melee');
       // 打在硬物上也要有手感：卡肉、手震回來、道具晃（鏡頭不晃）
       const fx = Fx.of(this.scene);
-      fx?.freeze(heavy ? 70 : 50);
+      fx?.freeze(heavy ? 70 : 50, [p]);
       fx?.meleeImpact(hx, hy, p.facing, 'blunt', o.y);
       rumble(heavy ? 40 : 20, heavy ? 0.7 : 0.4);
       p.impact(heavy ? 1 : 0.6);
@@ -426,6 +426,7 @@ export class PropSystem {
         this.shake(o);
         Fx.of(this.scene)?.sparks(o.x, o.y - 12, 1, o.y, 2);
         if (o.hp <= 0) this.wreckCar(o);
+        return true;
       },
     };
     o.tag = pixelText(this.scene, o.x, o.y - o.h - 6, '((( 警報 )))', 7, '#ffd24a').setOrigin(0.5).setDepth(70).setStroke('#000000', 3);

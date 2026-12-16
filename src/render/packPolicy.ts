@@ -14,7 +14,8 @@ export type AssetPack =
   | 'siegeArt' // 圍困救援背景
   | 'animal' // 屍犬／屍鴉／屍熊（只有 128 版，64 模式由 AnimalArt 程式畫）
   | 'armoryDisplay' // 軍械庫武器展示圖
-  | 'akaiWeapons'; // 阿凱刀／開山刀影格（168 版約 1MiB，進防守／探索前載）
+  | 'akaiWeapons' // 阿凱刀／開山刀影格（168 版約 1MiB，進防守／探索前載）
+  | 'heroAction'; // 主角武器動作影格表 act_*（168 版約 660KB，進防守／探索前載）
 
 export const ASSET_PACKS: AssetPack[] = [
   'lucky',
@@ -27,6 +28,7 @@ export const ASSET_PACKS: AssetPack[] = [
   'animal',
   'armoryDisplay',
   'akaiWeapons',
+  'heroAction',
 ];
 
 /** 這個貼圖 key 屬於哪個延遲包；null = 核心包（開機就載） */
@@ -44,5 +46,6 @@ export function packOfKey(key: string): AssetPack | null {
   if (/^animal_/.test(key)) return 'animal';
   if (/^wpn_.+_(disp|big)$/.test(key)) return 'armoryDisplay';
   if (/^akai_ai_(idle|walk|melee)_(knife|machete)/.test(key)) return 'akaiWeapons';
+  if (/^act_(akai|mark|lucky)$/.test(key)) return 'heroAction';
   return null;
 }

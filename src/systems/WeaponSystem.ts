@@ -5,6 +5,8 @@ import type { Zombie } from '../entities/Zombie';
 import { DEPTH_FX, PLACEHOLDER_COLORS } from '../config';
 import { Fx } from '../fx/Fx';
 import { FEEL } from '../feel/FeelConfig';
+import { firearmHitstopKind, hitstopSpec } from '../feel/Hitstop';
+import type { Player } from '../entities/Player';
 import { GameEvents } from './GameEvents';
 
 export interface WeaponRuntime {
@@ -22,6 +24,8 @@ export interface ShotResult {
   spread: number;
   /** 這一槍實際射出的角度（含槍口上揚），弧度 */
   angle: number;
+  /** 這一槍觸發的頓幀時長（毫秒；沒命中 = 0）。場景拿來讓火光停留同樣久 */
+  hitstopMs: number;
 }
 
 /** 可回收的彈藥（十字弓的箭）落在哪裡：插在霧屍身上（z）或掉在地上 */
@@ -52,11 +56,6 @@ interface ReloadState {
 
 /** 按扳機的緩衝：冷卻快結束時先按，冷卻一好就射出去（半自動連點不會吃鍵） */
 const FIRE_BUFFER = 0.14;
-/**
- * 槍械擊殺的卡肉：只給爆頭擊殺，而且有冷卻。
- * 以前每殺一隻全場凍 25 ms（爆頭 55 ms），全自動掃屍潮時畫面一頓一頓、射速也被拖慢。
- */
-const KILL_STOP = { ms: 30, cooldown: 220 };
 
 /**
  * 槍械系統：即時命中（hitscan）射擊。
@@ -78,7 +77,9 @@ export class WeaponSystem {
   private rl: ReloadState | null = null;
   /** 栓動／泵動槍打斷換彈後，下一發前要先上膛 */
   private needsRack = false;
-  private lastKillStop = -1e9;
+  /** 這一槍打中的霧屍（頓幀參與者；tryFire 期間收集） */
+  private shotVictims: Zombie[] = [];
+  private shotHitPoint: { x: number; y: number } | null = null;
   /** 開鏡中（巴雷特）：場景的 ScopeView 每幀設定 */
   scoped = false;
   /** 可回收的彈藥落地時通知（BoltPickups 會接） */
@@ -302,6 +303,7 @@ export class WeaponSystem {
     pressed: boolean,
     zombies: Zombie[],
     moveFactor = 0,
+    attacker?: Player,
   ): ShotResult | null {
     if (this.unarmed) return null;
     const w = this.active;
@@ -348,7 +350,9 @@ export class WeaponSystem {
     const up = Math.cos(aim) >= 0 ? -1 : 1;
     const base = aim + Phaser.Math.DegToRad(up * this.climb + Phaser.Math.FloatBetween(-d.yawJitter, d.yawJitter));
     const spread = this.spreadNow(moveFactor);
-    const result: ShotResult = { hits: 0, kills: 0, headshots: 0, spread, angle: base };
+    const result: ShotResult = { hits: 0, kills: 0, headshots: 0, spread, angle: base, hitstopMs: 0 };
+    this.shotVictims = [];
+    this.shotHitPoint = null;
 
     for (let i = 0; i < d.pellets; i++) {
       // 霰彈：彈丸平均分布在扇形裡再加一點亂數，不會全部擠在中間
@@ -358,6 +362,16 @@ export class WeaponSystem {
       this.castRay(fromX, fromY, angle, d, zombies, result);
     }
 
+    // 頓幀：命中才觸發，只凍攻擊者與受擊者；多彈丸／多目標取最長不疊加（整槍只觸發一次），
+    // 連射（全自動）微頓上限 40ms。不改冷卻（cooldown 上面已照射速設定）／傷害／擊退。
+    if (result.hits > 0) {
+      const spec = hitstopSpec(firearmHitstopKind(d.cls));
+      const targets: object[] = [...(attacker ? [attacker] : []), ...this.shotVictims];
+      const fx = Fx.of(this.scene);
+      result.hitstopMs = fx ? fx.hitstop(spec, targets, d.action === 'auto', this.shotVictims) : spec.ms;
+      const hp = this.shotHitPoint as { x: number; y: number } | null;
+      if (fx && hp) fx.impactBurst(hp.x, hp.y, Math.sign(Math.cos(base)) || 1, d.cls === 'shotgun' || d.cls === 'sniper' ? 1.3 : 0.8);
+    }
     this.bloom = Math.min(d.bloomMax, this.bloom + d.bloomPerShot);
     this.climb = Math.min(d.climbMax, this.climb + d.climbPerShot);
     bus.emit('player:shoot', {
@@ -441,15 +455,11 @@ export class WeaponSystem {
       fx?.bulletHit(h.x, h.y, dirX, h.z.footY, head);
       const stopped = h.z.stopsBullet(info);
       const killed = h.z.takeHit(info);
+      if (!this.shotVictims.includes(h.z)) this.shotVictims.push(h.z);
+      if (!this.shotHitPoint) this.shotHitPoint = { x: h.x, y: h.y };
       if (killed) {
         result.kills++;
         rayKills++;
-        // 只有爆頭擊殺輕輕頓一下（有冷卻）；一般擊殺靠倒地、噴血和命中 ✕，不凍全場
-        const now = this.scene.game.loop.time;
-        if (head && now - this.lastKillStop >= KILL_STOP.cooldown) {
-          this.lastKillStop = now;
-          fx?.freeze(KILL_STOP.ms);
-        }
       }
       GameEvents.of(this.scene).emit('enemy:hit', { enemyId: h.z.def.id, x: h.x, y: h.y, damage: info.amount, headshot: head, killed, armored: h.z.lastArmorRatio });
       if (!fx) this.spawnHitSpark(h.x, h.y, head);

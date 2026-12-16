@@ -220,7 +220,7 @@ export class DefenseScene extends Phaser.Scene {
   preload(): void {
     // 後期據點建築模組與動物霧屍延遲載入（街口據點用核心包的街道圖，不必等）
     const map = getOutpostMap(GameState.data.outpostMap);
-    preloadAssetPacks(this, map.id === 'street' ? ['animal', 'akaiWeapons'] : ['outpostArt', 'animal', 'akaiWeapons'], '前往據點…');
+    preloadAssetPacks(this, map.id === 'street' ? ['animal', 'akaiWeapons', 'heroAction'] : ['outpostArt', 'animal', 'akaiWeapons', 'heroAction'], '前往據點…');
   }
 
   create(data: DefenseSceneData = {}): void {

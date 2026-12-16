@@ -80,7 +80,9 @@ export function updateRig(self: DefenseScene, dt: number, aimX: number, aimY: nu
   // 沒有槍（阿凱開局）就不畫槍，近戰武器照樣畫
   const armed = self.weapons ? !self.weapons.unarmed : carriedGuns(GameState.data.armory).length > 0;
   self.rig.setVisible(p.alive && armed && !p.holstered);
-  p.syncGun(self.rig, armed);
+  p.syncGun(self.rig, armed, self.weapons?.active.def.cls, a);
+  // 頓幀：攻擊者定格（姿勢＋火光停留），不更新 rig；背景／UI／特效照常
+  if (p.frozen) return;
   self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, leanX: p.meleeLeanX, depth: p.sprite.depth, shoulder: p.shoulderLift });
 }
 
@@ -119,7 +121,7 @@ export function wireFeedback(self: DefenseScene): void {
     const strength = Math.min(1, e.amount / 15);
     self.camFeel.addTrauma(h.trauma * (0.6 + 0.4 * strength));
     self.screenFx.hurt(strength);
-    self.fx.freeze(h.hitStop);
+    self.fx.freeze(h.hitStop, [self.player]); // 受擊頓幀只凍玩家，背景／敵人照常
     rumble(90, 0.5 + 0.5 * strength);
   });
   bus.on('player:death', () => {

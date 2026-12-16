@@ -19,6 +19,13 @@ import { armorAfter, type DamageInfo } from '../combat/Damage';
 import type { ZombieSpec } from '../systems/ZombieFactory';
 import { cancelDash, cancelWindup, update, updateAbilities } from './zombieAI';
 import { ATTACK, KNOCK_SLIDE_DECAY, LAUNCH } from './zombieTuning';
+import {
+  ZOMBIE_LUNGE_PEAK,
+  classifyZombieAttack,
+  zombieFollowCurve,
+  zombieFollowDur,
+  type ZombieAttackKind,
+} from './zombieAttackFeel';
 import { knockOffHat, restoreTint, swapTexture, sync, takeDamage } from './zombieBody';
 
 /** 受擊資訊：給程式化動畫決定怎麼反應 */
@@ -45,15 +52,24 @@ export interface HitInfo {
 export interface ZombieContext {
   /** 擋路的那條線（路障或據點外牆）的 x；霧屍不能越過 */
   blockX: number;
-  /** 撞到擋路線時的攻擊；y 是攻擊者的腳底 y，讓特效出現在對的那一段 */
-  hitBlock: (damage: number, y: number) => void;
-  player: { x: number; y: number; alive: boolean };
-  /** 打到主角；fromX/fromY 是霧屍腳底，用來決定擊退方向；src 是出手的霧屍（糾纏用） */
-  hitPlayer: (damage: number, fromX: number, fromY: number, src?: Zombie) => void;
+  /**
+   * 撞到擋路線時的攻擊；y 是攻擊者的腳底 y，讓特效出現在對的那一段。
+   * 回傳 false = 沒打到東西（擋路線已破／不存在），不觸發命中頓幀；
+   * 回傳 true 或不回傳 = 打到了。blockBody 是受擊的路障／建築本體
+   * （頓幀閃白用，沒有就不閃、只凍攻擊者）。
+   */
+  hitBlock: (damage: number, y: number) => boolean | void;
+  blockBody?: HitstopBody;
+  player: { x: number; y: number; alive: boolean; body?: HitstopBody };
+  /**
+   * 打到主角；fromX/fromY 是霧屍腳底，用來決定擊退方向；src 是出手的霧屍（糾纏用）。
+   * 回傳 false = 沒真的打中（無敵、閃身步閃開），不觸發命中頓幀。
+   */
+  hitPlayer: (damage: number, fromX: number, fromY: number, src?: Zombie) => boolean | void;
   /**
    * 據點建築的阻擋（沙包牆等）：依霧屍位置回傳比 blockX 更前面的擋路線，沒有就回傳 null。
    */
-  blockerFor?: (x: number, y: number) => { blockX: number; hit: (damage: number, y: number) => void } | null;
+  blockerFor?: (x: number, y: number) => { blockX: number; hit: (damage: number, y: number) => boolean | void; body?: HitstopBody } | null;
   /** 地面效果的速度倍率（陷阱、照明燈），1 代表不影響 */
   speedMul?: (x: number, y: number) => number;
   /** 其他可被盯上的目標（NPC 夥伴）；和主角一樣，只有站在擋路線外側才會被追 */
@@ -64,12 +80,19 @@ export interface ZombieContext {
   aggroRange?: number;
 }
 
+/** 能被頓幀凍結／閃白的受擊者本體（Player／Companion／Barricade／Building） */
+export interface HitstopBody {
+  setHitstop(ms: number, flashMs?: number): void;
+}
+
 export interface ZombieTarget {
   x: number;
   y: number;
   alive: boolean;
-  /** fromX/fromY 是霧屍腳底；src 是出手的霧屍 */
-  hit: (damage: number, fromX: number, fromY: number, src?: Zombie) => void;
+  /** 受擊者本體（頓幀凍結＋閃白用）；誘餌車、倖存者等沒有實體的目標不填 */
+  body?: HitstopBody;
+  /** fromX/fromY 是霧屍腳底；src 是出手的霧屍。回傳 false = 沒打中（閃避／無敵），不觸發頓幀 */
+  hit: (damage: number, fromX: number, fromY: number, src?: Zombie) => boolean | void;
   /** 誘餌（響警報的車）：距離乘上這個值，越小越吸引霧屍；預設 1 */
   lure?: number;
 }
@@ -103,8 +126,14 @@ export class Zombie extends Phaser.GameObjects.Sprite {
   hitLean = 0;
   /** 被鈍器打飛的滑行速度（像素／秒） */
   knockVX = 0;
-  /** 攻擊時往前撲的位移 */
+  /** 攻擊時往前撲的位移（跟隨收招曲線算出，見 zombieAttackFeel） */
   lunge = 0;
+  /** 跟隨收招剩餘／總長（秒）與方向：命中後過衝停住、再緩出收回 */
+  atkFollowT = 0;
+  atkFollowDur = 0.3;
+  atkFollowDir = 1;
+  /** 蓄力抖動幅度（px，zombieAI 每幀依前搖進度設定，sync 套用） */
+  atkTremble = 0;
   /** 攻擊前搖剩幾秒（> 0 代表正在蓄力，這段不移動） */
   atkWind = 0;
   /** 前搖往後仰的程度 0..1 與方向 */
@@ -113,6 +142,75 @@ export class Zombie extends Phaser.GameObjects.Sprite {
   /** 卡肉抖動：到這個時間（真實時間 ms）前原地左右抖，幅度 px */
   shakeUntil = 0;
   shakeAmp = 0;
+  /** 頓幀凍結到何時（真實時間 ms）：期間 AI／移動／動畫停住，閃白與抖動照常 */
+  hitstopUntil = 0;
+  private flashWhiteUntil = 0;
+  private flashGen = 0;
+
+  get frozen(): boolean {
+    return !!this.scene && this.scene.game.loop.time < this.hitstopUntil;
+  }
+
+  /** 這隻的攻擊分類（一般／跑屍／巨屍／動物）：頓幀、蓄力、跟隨參數都依它 */
+  get attackKind(): ZombieAttackKind {
+    return classifyZombieAttack(this.spec.body, this.spec.profession.id, this.spec.profession.base);
+  }
+
+  /**
+   * 頓幀：凍結 ms 毫秒（取最長不疊加）。flashMs > 0 才閃白——
+   * 受擊者閃白、攻擊者不閃（Fx.hitstop 的 flashTargets 決定）。
+   */
+  setHitstop(ms: number, flashMs = 0): void {
+    if (!this.scene || this.dead) return;
+    const now = this.scene.game.loop.time;
+    this.hitstopUntil = Math.max(this.hitstopUntil, now + ms);
+    if (this.anims.isPlaying) this.anims.pause();
+    if (flashMs > 0) this.flashHit(flashMs);
+  }
+
+  /**
+   * 受擊閃白一致化（批次3）：白閃 whiteMs → 轉紅 80ms → 回復原色，
+   * 主角／隊員／霧屍同一套節奏。重複受擊只把白閃結束時間取 max，
+   * 不疊加；舊計時器用世代編號失效，不會把新閃白提前關掉。
+   */
+  flashHit(whiteMs: number): void {
+    if (!this.scene || this.dead) return;
+    const now = this.scene.game.loop.time;
+    this.flashWhiteUntil = Math.max(this.flashWhiteUntil, now + whiteMs);
+    this.setTintFill(0xffffff);
+    this.hat?.setTintFill(0xffffff);
+    const gen = ++this.flashGen;
+    const wait = this.flashWhiteUntil - now;
+    this.scene.time.delayedCall(wait, () => {
+      if (!this.scene || this.dead || gen !== this.flashGen) return;
+      if (this.scene.game.loop.time < this.flashWhiteUntil) return;
+      this.setTint(0xff7a6a);
+      this.hat?.setTint(0xff7a6a);
+      this.scene.time.delayedCall(80, () => {
+        if (!this.scene || this.dead || gen !== this.flashGen) return;
+        restoreTint(this);
+      });
+    });
+  }
+
+  /** 命中後開始跟隨收招：過衝 → 停住（頓幀期間計時凍結）→ 緩出收回 */
+  startFollow(dir: number): void {
+    this.atkFollowDur = zombieFollowDur(this.attackIntervalNow);
+    // 命中瞬間身體已撲到過衝峰值（曲線 k=0.2）：頓幀就定格在這個姿勢，
+    // 頓幀結束後才從峰值微沉、緩出收回
+    this.atkFollowT = this.atkFollowDur * 0.8;
+    this.atkFollowDir = dir;
+    this.lunge = dir * ZOMBIE_LUNGE_PEAK[this.attackKind] * this.s;
+  }
+
+  /** 跟隨收招推進（頓幀凍結時不呼叫，畫面定格在過衝姿勢） */
+  private tickFollow(dt: number): void {
+    if (this.atkFollowT <= 0) return;
+    this.atkFollowT = Math.max(0, this.atkFollowT - dt);
+    const k = 1 - this.atkFollowT / Math.max(0.01, this.atkFollowDur);
+    this.lunge = this.atkFollowDir * ZOMBIE_LUNGE_PEAK[this.attackKind] * zombieFollowCurve(k) * this.s;
+    if (this.atkFollowT <= 0) this.lunge = 0;
+  }
   /** 擊飛：離地高度、垂直速度、還能彈幾次、這次撞倒了誰 */
   lift = 0;
   liftVy = 0;
@@ -336,6 +434,15 @@ export class Zombie extends Phaser.GameObjects.Sprite {
   }
 
   update(dt: number, ctx: ZombieContext): void {
+    // 同一幀先被隊員／砲塔打死：sprite 已銷毀、anims 不存在，陣列要到幀尾才清掉
+    if (this.dead || !this.scene) return;
+    if (this.frozen) {
+      // 頓幀：AI、移動、受擊計時全停；只同步位置讓閃白／抖動（真實時間）看得到
+      sync(this, 0, 0);
+      return;
+    }
+    if (this.anims.isPaused) this.anims.resume();
+    this.tickFollow(dt);
     update(this, dt, ctx);
   }
 
@@ -430,6 +537,8 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     this.hitLean = 0;
     this.stunTimer = 0;
     this.attackTimer = 0;
+    this.atkFollowT = 0;
+    this.lunge = 0;
     this.knockVX = (Math.sign(dir) || 1) * slide;
     this.proneState = 'fall';
     this.proneT = this.proneLen = PRONE.fall;

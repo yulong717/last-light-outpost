@@ -88,9 +88,10 @@ export class HeroSystem {
    * 霧屍打到主角（交給 ZombieContext.hitPlayer）。
    * 依主角決定：閃開、硬吃、大難不死；吃到了就被抓住。
    */
-  hitPlayer(damage: number, fromX: number, fromY: number, src?: Zombie): void {
+  /** 回傳 true = 真的打中（霧屍命中頓幀用）；無敵／閃身步閃開回傳 false */
+  hitPlayer(damage: number, fromX: number, fromY: number, src?: Zombie): boolean {
     const p = this.player;
-    if (!p.alive || p.invulnerable) return;
+    if (!p.alive || p.invulnerable) return false;
     const fx = Fx.of(this.scene);
 
     // 阿凱：閃身步
@@ -102,7 +103,7 @@ export class HeroSystem {
       fx?.footDust(p.footX, p.footY, -away);
       this.flash(0x80d8ff);
       GameEvents.of(this.scene).emit('player:dodge', { x: p.footX, y: p.footY });
-      return;
+      return false;
     }
 
     // 好運姐：大難不死（每晚／每場一次）
@@ -112,7 +113,7 @@ export class HeroSystem {
       if (damage > 0) p.takeDamage(damage, fromX, fromY);
       p.grantIframes(LUCK.lastStandIframes);
       this.shockwave();
-      return;
+      return true;
     }
 
     const hurt = p.takeDamage(damage, fromX, fromY);
@@ -132,6 +133,7 @@ export class HeroSystem {
       fx?.popText(p.footX, p.footY - 62, this.grabbers.size > 1 ? '被纏住了！' : '被抓住！', '#ff6b6b');
       GameEvents.of(this.scene).emit('player:grabbed', { count: this.grabbers.size });
     }
+    return hurt;
   }
 
   /**
@@ -245,7 +247,7 @@ export class HeroSystem {
     const hy = target.footY - 30 * (target.def.scale ?? 1);
     fx?.blood(hx, hy, dir, target.footY, 9, 1.2);
     fx?.mist(hx, hy, dir, 0.5, 1);
-    fx?.freeze(elite ? 70 : 90);
+    fx?.freeze(elite ? 70 : 90, [p, target]);
     let killed: boolean;
     if (elite) {
       target.stagger(TAKEDOWN.eliteStagger);
@@ -272,7 +274,7 @@ export class HeroSystem {
     }
     this.grabbers.clear();
     this.flash(0xffd54f);
-    Fx.of(this.scene)?.freeze(120);
+    Fx.of(this.scene)?.freeze(120, [p, ...this.zombies().filter((z) => !z.dead)]);
   }
 
   private flash(color: number): void {

@@ -103,6 +103,21 @@ export class Building {
     else this.sprite.clearTint();
   }
 
+  private flashGen = 0;
+
+  /**
+   * 霧屍命中頓幀（批次3）：沙包牆不移動，呈現在整體閃白 flashMs 後回復
+   * （與角色受擊閃白同一節奏）；攻擊者那邊真的凍結。
+   */
+  setHitstop(_ms: number, flashMs = 0): void {
+    if (flashMs <= 0 || !this.working) return;
+    this.sprite.setTintFill(0xffffff);
+    const gen = ++this.flashGen;
+    this.scene.time.delayedCall(flashMs, () => {
+      if (gen === this.flashGen && this.sprite.active) this.sprite.clearTint();
+    });
+  }
+
   /** 被霧屍攻擊（只有沙包牆會被打） */
   takeDamage(amount: number, hitY: number): void {
     if (!this.working) return;

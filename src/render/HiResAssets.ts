@@ -103,6 +103,10 @@ const SHEETS: [string, number, number, boolean][] = [
   ['akai_ai_melee_machete_2', 64, 72, false],
   ['akai_ai_melee_machete_dash', 64, 72, false],
   ['akai_ai_melee_machete_3', 64, 80, false],
+  // 主角武器動作影格表（批次1）：168 版優先，這裡是 2 倍備用清單
+  ['act_akai', 96, 72, false],
+  ['act_mark', 96, 72, false],
+  ['act_lucky', 96, 72, false],
 ];
 
 const ALL_IMAGES = [...IMAGES, ...HIRES_GEN_IMAGES];

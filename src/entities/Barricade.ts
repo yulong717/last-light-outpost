@@ -12,6 +12,9 @@ export class Barricade {
   hp: number;
   maxHp: number;
   private segments: Phaser.GameObjects.Image[] = [];
+  /** 最近被打的那一段（頓幀閃白用）與閃白世代 */
+  private lastSeg: Phaser.GameObjects.Image | null = null;
+  private flashGen = 0;
   /** 背後的堆疊剪影（斜撐、沙包）：讓整道看起來是堆起來的障礙物，不是梯子 */
   private backing?: Phaser.GameObjects.Graphics;
   private backing2?: Phaser.GameObjects.Graphics;
@@ -117,6 +120,7 @@ export class Barricade {
     this.bar.setAlpha(1);
     this.scene.tweens.add({ targets: this.bar, alpha: 0.55, delay: 1800, duration: 600 });
     const seg = this.segmentNear(hitY ?? (LANE_TOP + LANE_BOTTOM) / 2);
+    this.lastSeg = seg;
     // 被打：木屑飛濺 + 那一段晃一下
     const fx = Fx.of(this.scene);
     fx?.woodChips(this.frontX - 2 * this.dir, seg.y - seg.displayHeight / 2, seg.y, 4);
@@ -127,6 +131,20 @@ export class Barricade {
       if (this.backing) this.scene.tweens.add({ targets: this.backing, alpha: 0.15, duration: 250 });
       if (this.backing2) this.scene.tweens.add({ targets: this.backing2, alpha: 0.15, duration: 250 });
     }
+  }
+
+  /**
+   * 霧屍命中頓幀（批次3）：路障本身不移動，「凍結」呈現在受擊段閃白
+   * flashMs 後回復原色（與角色受擊閃白同一節奏）；攻擊者那邊真的凍結。
+   */
+  setHitstop(_ms: number, flashMs = 0): void {
+    const seg = this.lastSeg;
+    if (!seg || flashMs <= 0 || !this.alive) return;
+    seg.setTintFill(0xffffff);
+    const gen = ++this.flashGen;
+    this.scene.time.delayedCall(flashMs, () => {
+      if (gen === this.flashGen && seg.active) seg.setTint(seg.getData('baseTint') ?? 0xffffff);
+    });
   }
 
   /**

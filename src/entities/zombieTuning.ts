@@ -18,7 +18,8 @@ export const CHASE = { speedMul: 1.45, closeMul: 1.75, closeDist: 64, laneSense:
  * 前搖長度 = 攻擊間隔 × ratio，夾在 min～max；第一次貼上來後 first 秒就開始前搖。
  * 前搖中被打出硬直就取消。
  */
-export const ATTACK = { ratio: 0.3, min: 0.2, max: 0.45, first: 0.06, lean: 14, pull: 4, lift: 2 };
+export const ATTACK = { ratio: 0.3, min: 0.2, max: 0.45, first: 0.06 };
+// 蓄力姿勢幅度（後仰／後拉／蹲低）與跟隨收招見 zombieAttackFeel.ts（依體型分參數）
 /** 近戰攻擊的觸及範圍 */
 export const REACH_X = 20;
 export const REACH_Y = 9;

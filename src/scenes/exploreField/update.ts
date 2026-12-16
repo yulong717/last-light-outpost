@@ -24,7 +24,8 @@ export function update(self: ExploreFieldScene, _t: number, deltaMs: number): vo
   }
   // 密碼鍵盤之類的覆蓋畫面開著：整個場景停住
   if (self.paused) return;
-  const dt = Math.min(deltaMs / 1000, 0.05) * self.fx.timeScale;
+  // 頓幀只凍攻受雙方，場景 dt 照真實時間（見 defense/update.ts）
+  const dt = Math.min(deltaMs / 1000, 0.05);
   const realDt = Math.min(deltaMs / 1000, 0.05);
   self.elapsed += dt;
   const inp = self.input2.update();
@@ -93,10 +94,11 @@ export function update(self: ExploreFieldScene, _t: number, deltaMs: number): vo
     self.scope.update(realDt, inp.scopeToggle, p.alive && melee.gunAllowed && !self.weapons.unarmed, p.footX, inp.aimX, inp.aimY);
     const def = self.weapons.active.def;
     const shot = p.alive && melee.gunAllowed
-      ? self.weapons.tryFire(muzzleX, muzzleY, inp.aimX, inp.aimY, inp.fireHeld, inp.firePressed, self.zombies, p.moveFactor)
+      ? self.weapons.tryFire(muzzleX, muzzleY, inp.aimX, inp.aimY, inp.fireHeld, inp.firePressed, self.zombies, p.moveFactor, p)
       : null;
     if (shot) {
       self.rig.fire();
+    if (shot.hitstopMs > 0) self.rig.holdFlash(shot.hitstopMs);
       shotFeedback(self, muzzleX, muzzleY, shot.angle);
       self.kills += shot.kills;
       if (def.silent) {
@@ -183,7 +185,15 @@ export function context(self: ExploreFieldScene): ZombieContext {
   const others: ZombieTarget[] = [];
   for (const f of self.followers) {
     if (f.down) continue;
-    others.push({ x: f.x, y: f.y, alive: true, hit: (d) => hurtFollower(self, f, d) });
+    others.push({
+      x: f.x,
+      y: f.y,
+      alive: true,
+      hit: (d) => {
+        hurtFollower(self, f, d);
+        return true;
+      },
+    });
   }
   const sv = self.survivor;
   if (sv && sv.hp > 0) {
@@ -196,14 +206,15 @@ export function context(self: ExploreFieldScene): ZombieContext {
         sv.bar(sv.hp / sv.maxHp);
         sv.img.setTintFill(0xffffff);
         self.time.delayedCall(60, () => (sv.img.texture.key === 'player' ? sv.img.setTint(0xd8c090) : sv.img.clearTint()));
+        return true;
       },
     });
   }
   others.push(...self.props.lureTargets());
   return {
     blockX: -100000,
-    hitBlock: () => {},
-    player: { x: self.player.footX, y: self.player.footY, alive: self.player.alive },
+    hitBlock: () => false,
+    player: { x: self.player.footX, y: self.player.footY, alive: self.player.alive, body: self.player },
     hitPlayer: (d, fx, fy, src) => self.heroSys.hitPlayer(d, fx, fy, src),
     others,
     zombies: self.zombies,

@@ -21,6 +21,7 @@ import type { RigColors, WeaponRig } from './WeaponRig';
 import { GRIP_OF, gripKey, gripSheet, type GripAnchor, type GripSheet } from '../art/MeleeGrip';
 import { AKAI_HIT_SEQ, AKAI_MELEE_SEQ, CREW_FRAMES, CREW_MELEE_POSES, LUCKY_GUN_INBETWEEN, crewMeleeFrame } from '../art/frameAnim';
 import { hasCrewFrames } from '../art/CrewArt';
+import { ACTION_ORIGIN, actionKey, gunActionFrame, gunMuzzle, gunPose, meleeActionFrame } from '../art/HeroActionArt';
 
 export interface PlayerBounds {
   minX: number;
@@ -100,6 +101,7 @@ export class Player {
   grip: GripAnchor | null = null;
   /** 握姿表用的角色名（阿凱 = akai） */
   private readonly gripHero: string | null;
+  private readonly heroId: string;
   /** 新風格阿凱（art/ai/out/akai_new）：備戰、受擊、倒地都有自己的影格 */
   private readonly newLook: boolean;
   /** 好運姐 128 動作（src/art/LuckyArt.ts）：待機、走、蹲走、受擊、倒下都有影格，手臂畫在圖裡 */
@@ -117,6 +119,44 @@ export class Player {
   private gripReady: 'akai_ready_idle' | 'akai_ready_walk' | null = null;
   /** 受擊影格剩下的秒數 */
   private hitT = 0;
+  /** 頓幀凍結到何時（真實時間 ms）：期間移動與動畫停住，冷卻／無敵照真實時間 */
+  private hitstopUntil = 0;
+
+  get frozen(): boolean {
+    return this.scene.game.loop.time < this.hitstopUntil;
+  }
+
+  private flashWhiteUntil = 0;
+  private flashGen = 0;
+
+  /**
+   * 頓幀：凍結移動與動畫 ms 毫秒（取最長不疊加）；flashMs > 0 才閃白
+   * （受擊者閃、攻擊者不閃，見 Fx.hitstop）。震屏、UI 不受影響。
+   */
+  setHitstop(ms: number, flashMs = 0): void {
+    this.hitstopUntil = Math.max(this.hitstopUntil, this.scene.game.loop.time + ms);
+    if (this.sprite.anims.isPlaying) this.sprite.anims.pause();
+    if (flashMs > 0) this.flashHit(flashMs);
+  }
+
+  /**
+   * 受擊閃白一致化（批次3）：白閃 whiteMs → 轉紅 75ms → 回復，
+   * 與隊員／霧屍同一套節奏；重複受擊取 max 不疊加，舊計時器失效。
+   */
+  flashHit(whiteMs: number): void {
+    const now = this.scene.game.loop.time;
+    this.flashWhiteUntil = Math.max(this.flashWhiteUntil, now + whiteMs);
+    this.sprite.setTintFill(0xffffff);
+    const gen = ++this.flashGen;
+    this.scene.time.delayedCall(this.flashWhiteUntil - now, () => {
+      if (!this.sprite.active || gen !== this.flashGen) return;
+      if (this.scene.game.loop.time < this.flashWhiteUntil) return;
+      this.sprite.setTintFill(0xff3b3b);
+      this.scene.time.delayedCall(75, () => {
+        if (this.sprite.active && gen === this.flashGen) this.sprite.clearTint();
+      });
+    });
+  }
   /** 躲在櫃子裡（房間的躲藏點）：身體變淡、WeaponRig 不畫 */
   hidden = false;
   /** 好運姐：正在播的單次動作（躲進／出櫃子、背刺） */
@@ -129,6 +169,12 @@ export class Player {
   private gunKickT = 0;
   private gunReloading = false;
   private gunT = 0;
+  /** 目前槍械類別（場景 syncGun 傳入）；動作影格依類別挑姿勢 */
+  private gunCls: string | undefined;
+  /** 瞄準太陡（>50°）時影格水平姿勢不合，退回 WeaponRig */
+  private aimSteep = false;
+  /** 近戰動作影格（act_* 表第幾格；-1 = 沒在用） */
+  private actionMeleeFrame = -1;
   private static readonly HIT_TIME = 0.3;
 
   /** 新風格阿凱的手臂顏色：捲起的白襯衫袖子＋前臂膚色（取自 akai_walk 的調色盤） */
@@ -148,20 +194,57 @@ export class Player {
     return this.hidden || (this.luckyLook && (this.crouch || this.hitT > 0 || !!this.act));
   }
 
-  /** 好運姐站著拿槍：手臂和左輪畫在影格裡（lucky_gun／lucky_gun_walk） */
+  /** 動作影格表 key（act_akai 等）；素材沒載到回傳 null，退回舊流程 */
+  private get actionSheet(): string | null {
+    const key = actionKey(this.heroId);
+    return key && this.scene.textures.exists(key) ? key : null;
+  }
+
+  /** 持槍影格：整個人連武器畫在影格裡（act_*），WeaponRig 不畫手臂與槍 */
   private get gunFramed(): boolean {
-    return this.luckyLook && this.alive && this.gunOut && !this.crouch && this.hitT <= 0 && !this.act && this.luckyMelee === null && !this.hidden;
+    return (
+      this.alive && this.gunOut && !this.crouch && this.hitT <= 0 && !this.act &&
+      this.luckyMelee === null && this.actionMeleeFrame < 0 && this.aiMeleeFrame < 0 && !this.gripUse && !this.gripReady && !this.hidden && !this.aimSteep &&
+      ((!!this.actionSheet && !!gunPose(this.gunCls)) || this.luckyLook)
+    );
+  }
+
+  /** 目前持槍影格編號（act_* 表；-1 = 沒在用，含好運姐舊 lucky_gun 退回路徑） */
+  private get gunActionFrameNow(): number {
+    if (!this.actionSheet || !this.gunFramed) return -1;
+    return gunActionFrame(this.gunCls, {
+      firing: this.gunKickT > 0,
+      reloading: this.gunReloading,
+      walking: this.walkPhase > 0,
+      walkPhase: this.walkPhase,
+      gunT: this.gunT,
+    }) ?? -1;
   }
 
   /**
-   * 場景每格在 rig.update 之前呼叫：把槍的狀態（剛開槍、換彈）交給身體影格，
-   * 好運姐的持槍格自己畫了手和槍，就叫 WeaponRig 不畫，只用影格的槍口位置。
+   * 場景每格在 rig.update 之前呼叫：把槍的狀態（類別、剛開槍、換彈、瞄準角）交給身體影格。
+   * 持槍格自己畫了手和槍，就叫 WeaponRig 不畫，只用影格量好的槍口位置發射與放火光。
    */
-  syncGun(rig: WeaponRig, armed: boolean): void {
+  syncGun(rig: WeaponRig, armed: boolean, cls?: string, aimAngle?: number): void {
     this.gunOut = armed;
-    if (rig.kicking) this.gunKickT = 0.12;
+    this.gunCls = cls;
+    if (aimAngle !== undefined) {
+      const rel = Math.abs(Math.atan2(Math.sin(aimAngle), Math.cos(aimAngle)));
+      const fromHoriz = Math.min(rel, Math.PI - rel);
+      this.aimSteep = fromHoriz > Phaser.Math.DegToRad(50);
+    }
+    if (rig.kicking) this.gunKickT = Math.max(this.gunKickT, (gunPose(cls)?.fireHoldMs ?? 120) / 1000);
     this.gunReloading = rig.reloading;
-    rig.framed = this.gunFramed ? luckyMuzzle(this.sprite, this.facing) : null;
+    if (!this.gunFramed) {
+      rig.framed = null;
+      return;
+    }
+    const mz = this.actionSheet ? gunMuzzle(this.heroId, cls) : null;
+    rig.framed = mz
+      ? { x: this.footX + this.facing * mz[0] * this.build.w, y: this.footY + mz[1] * this.build.h }
+      : luckyMuzzle(this.sprite, this.facing);
+    // 立刻換上持槍格（player.update 在這之前已 sync 過）
+    this.sync();
   }
 
   /** 躲進／走出櫃子（好運姐有動作影格；其他主角只是變淡） */
@@ -181,7 +264,7 @@ export class Player {
 
   /** 姿勢全由影格表現（不疊程式顛簸、傾斜、呼吸） */
   private get framed(): boolean {
-    return this.aiAnim || this.luckyLook || this.crewFramed;
+    return this.aiAnim || this.luckyLook || this.crewFramed || this.actionMeleeFrame >= 0 || this.gunActionFrameNow >= 0;
   }
 
   setMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean; dir?: number } | null): boolean {
@@ -198,9 +281,22 @@ export class Player {
     // 新風格：有這把武器握法的空手握姿影格，就用它，武器由 WeaponRig 疊在手上
     this.gripUse = null;
     this.gripReady = null;
-    // 好運姐：刀的每個階段都用背刺表的格（手和刀畫在影格裡）；空手不用（影格裡有刀）
-    this.luckyMelee = this.luckyLook && mp && mp.weapon !== 'fists' ? luckyMeleeFrame(mp.phase, mp.k) : null;
+    this.actionMeleeFrame = -1;
+    // 好運姐：刀用背刺表的格（手和刀畫在影格裡）；其他近戰走動作影格表（下面）
+    this.luckyMelee = this.luckyLook && mp && mp.weapon === 'knife' ? luckyMeleeFrame(mp.phase, mp.k) : null;
     if (this.luckyMelee !== null) return true;
+    // 阿凱球棒／匕首／開山刀：既有完整影格表（整個人連武器）優先，不再用空手握姿疊武器
+    const aiKeys = Player.meleeKeys(mp?.weapon ?? 'bat');
+    const akaiAiSheet = this.aiAnim && mp && this.scene.textures.exists(`akai_ai_idle${aiKeys.hold}`);
+    // 動作影格表（act_*）：馬克／好運姐全部近戰、阿凱斧／武士刀／長矛，整個人連武器一格
+    if (mp && !akaiAiSheet && this.actionSheet) {
+      const f = meleeActionFrame(mp.weapon, mp.phase, mp.k);
+      if (f !== null) {
+        this.actionMeleeFrame = f;
+        this.crewMeleeBody = -1;
+        return true;
+      }
+    }
     // 受擊影格：身體自己畫手，WeaponRig 這段時間不畫手和武器
     if (this.hitT > 0 && this.newLook) return true;
     if (mp && mp.phase === 'ready' && this.newLook) {
@@ -208,7 +304,7 @@ export class Player {
       this.aiMeleeFrame = -1;
       return true;
     }
-    if (mp && mp.phase !== 'ready' && this.gripHero) {
+    if (mp && mp.phase !== 'ready' && this.gripHero && !akaiAiSheet) {
       const arch = GRIP_OF[mp.weapon ?? 'bat'];
       const data = arch ? gripSheet(this.scene, this.gripHero, arch) : null;
       if (arch && data) {
@@ -278,6 +374,7 @@ export class Player {
     // 有擦掉手臂的身體圖就用它，手與武器由 WeaponRig 畫
     // 每位主角有自己的像素形象（src/art/HeroArt.ts）；畫不出來時退回舊的共用圖
     const hero = GameState.data.hero ?? 'soldier';
+    this.heroId = hero;
     // 阿凱（student）改用 H3 生成的影格（64×64 腳底在第 61 列，64×72 在第 69 列）
     this.aiAnim = hero === 'student' && scene.anims.exists('akai_ai_walk');
     this.gripHero = hero === 'student' ? 'akai' : null;
@@ -347,6 +444,15 @@ export class Player {
 
   update(dt: number, moveX: number, moveY: number, aimX: number, bounds: PlayerBounds): void {
     this.hurtCooldown = Math.max(0, this.hurtCooldown - dt);
+    if (this.frozen) {
+      // 頓幀：移動、走路相位、後座格、受擊格全部定格；只有無敵計時照走（不延長冷卻）
+      const s = this.sprite;
+      s.x = this.footX - this.recoil * this.facing;
+      s.y = this.footY;
+      s.setAlpha(this.hurtCooldown > 0 && Math.floor(this.hurtCooldown * 1000 / 60) % 2 === 0 ? 0.35 : 1);
+      return;
+    }
+    if (this.sprite.anims.isPaused) this.sprite.anims.resume();
     this.hitT = Math.max(0, this.hitT - dt);
     this.gunT += dt;
     this.gunKickT = Math.max(0, this.gunKickT - dt);
@@ -487,10 +593,8 @@ export class Player {
     this.push((dx / d) * h.knockback, ((dy * 2) / d) * h.knockback * 0.35);
     this.squashAmt = 1;
 
-    // 閃白 → 閃紅 → 恢復，讀得出「被打了」
-    this.sprite.setTintFill(0xffffff);
-    this.scene.time.delayedCall(45, () => this.sprite.active && this.sprite.setTintFill(0xff3b3b));
-    this.scene.time.delayedCall(120, () => this.sprite.active && this.sprite.clearTint());
+    // 閃白 → 閃紅 → 恢復，讀得出「被打了」（霧屍命中頓幀會把白閃延長到頓幀時長）
+    this.flashHit(45);
 
     GameEvents.of(this.scene).emit('player:hurt', { amount, hp: this.hp, maxHp: this.maxHp, fromX, fromY });
     if (!this.alive) {
@@ -541,6 +645,14 @@ export class Player {
       const k = (Player.HIT_TIME - this.hitT) / Player.HIT_TIME;
       s.anims.stop();
       s.setTexture('akai_hit', AKAI_HIT_SEQ[Math.min(AKAI_HIT_SEQ.length - 1, Math.floor(k * AKAI_HIT_SEQ.length))]);
+    } else if (this.actionMeleeFrame >= 0 && this.actionSheet) {
+      // 近戰動作影格：整個人連武器一格（act_*）
+      s.anims.stop();
+      s.setTexture(this.actionSheet, this.actionMeleeFrame);
+    } else if (this.gunActionFrameNow >= 0 && this.actionSheet) {
+      // 持槍動作影格：瞄準／開火／換彈／走路瞄準，雙手真握持、槍托抵肩貼腮
+      s.anims.stop();
+      s.setTexture(this.actionSheet, this.gunActionFrameNow);
     } else if (this.crewFramed) {
       s.anims.stop();
       if (this.hitT > 0) {
@@ -576,8 +688,10 @@ export class Player {
     }
     // 64×64 影格腳底在第 61 列，持棒／揮擊的 64×72 影格腳底在第 69 列
     // 高舉武器的招用 64×80（腳底第 77 列）：一律是「從底部往上第 3 列」
-    if (this.gripUse) s.setOrigin(0.5, (this.gripUse.data.footRow + 1) / this.gripUse.data.frameHeight);
+    if (this.actionMeleeFrame >= 0 || this.gunActionFrameNow >= 0) s.setOrigin(ACTION_ORIGIN.x, ACTION_ORIGIN.y);
+    else if (this.gripUse) s.setOrigin(0.5, (this.gripUse.data.footRow + 1) / this.gripUse.data.frameHeight);
     else if (this.aiAnim) s.setOrigin(0.5, s.height > 64 ? (s.height - 2) / s.height : 63 / 64);
+    else s.setOrigin(0.5, 63 / 64);
     if (!this.gripReady && !this.aiAnim) s.anims.timeScale = 1;
     // AI 影格本身有上下起伏，不再疊加程式顛簸
     const bob = this.walkPhase > 0 && !this.framed ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;

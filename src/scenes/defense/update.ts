@@ -36,10 +36,10 @@ export function zombieContext(self: DefenseScene, front: Front = self.fronts[0],
     const stair = self.floors!.stairs[0];
     return {
       blockX: stair.x0,
-      hitBlock: () => {},
+      hitBlock: () => false,
       blockerFor: (x, y) => self.outpost.blockerFor(x, y, stair.x0, front.side),
       speedMul: (x, y) => Math.max(SLOW_FLOOR, self.outpost.speedMul(x, y) * self.terrain.speedMul(x, y)),
-      player: { x: self.player.footX, y: self.player.footY, alive: self.player.alive && same(self.player.footY) },
+      player: { x: self.player.footX, y: self.player.footY, alive: self.player.alive && same(self.player.footY), body: self.player },
       hitPlayer: (d, fromX, fromY, src) => (self.heroSys ? self.heroSys.hitPlayer(d, fromX, fromY, src) : self.player.takeDamage(d, fromX, fromY)),
       others: [...self.companions.targets(), ...self.props.lureTargets(), ...(self.rescue?.targets() ?? [])].filter((t) => same(t.y)),
       zombies: self.zombies,
@@ -48,6 +48,7 @@ export function zombieContext(self: DefenseScene, front: Front = self.fronts[0],
   const blocker = bar?.alive
     ? {
         blockX: bar.frontX,
+        blockBody: bar,
         hitBlock: (d: number, y: number) => {
           bar.takeDamage(d, y);
           const bx = bar.frontX;
@@ -58,11 +59,12 @@ export function zombieContext(self: DefenseScene, front: Front = self.fronts[0],
             if (lv?.retreatTo !== undefined) retreat(self, lv.retreatTo);
             else if (lv) self.fx.popText(bx, lv.y - 70, `${lv.name} 路障倒了！`, '#ff8a80');
           }
+          return true;
         },
       }
     : GameState.data.baseHp <= 0
       ? // 據點外牆破了：不再有擋路線，霧屍湧進來全場追人（失敗只看主角倒不倒下）
-        { blockX: front.baseX - front.side * WORLD_WIDTH * 2, hitBlock: () => {}, aggroRange: WORLD_WIDTH * 2 }
+        { blockX: front.baseX - front.side * WORLD_WIDTH * 2, hitBlock: () => false, aggroRange: WORLD_WIDTH * 2 }
       : {
           blockX: front.baseX,
           hitBlock: (d: number) => {
@@ -74,6 +76,7 @@ export function zombieContext(self: DefenseScene, front: Front = self.fronts[0],
               self.fx.popText(front.baseX + front.side * 40, LANE_TOP - 30, '據點破了！霧屍湧進來了', '#ff6b6b');
               self.cameras.main.shake(220, 0.008);
             }
+            return true;
           },
         };
   const minFront = blocker.blockX;
@@ -95,8 +98,8 @@ export function update(self: DefenseScene, _time: number, deltaMs: number): void
     self.crosshair?.release();
     return;
   }
-  // 卡肉（hit-stop）期間 timeScale 為 0，整個戰場停頓一下
-  const dt = Math.min(deltaMs / 1000, 0.05) * self.fx.timeScale;
+  // 頓幀只凍攻擊者與受擊者（Player／Zombie.setHitstop），場景 dt 照真實時間，背景／UI／特效不停
+  const dt = Math.min(deltaMs / 1000, 0.05);
   if (self.phase === 'day') {
     // 白天要點槽位：一般游標（建造模式自己會換成手指）
     self.crosshair?.release();
@@ -164,10 +167,11 @@ export function update(self: DefenseScene, _time: number, deltaMs: number): void
   self.scope?.update(Math.min(deltaMs / 1000, 0.05), inp.scopeToggle, p.alive && melee.gunAllowed && !self.climb && !self.weapons.unarmed, p.footX, inp.aimX, inp.aimY);
   self.bolts?.update(p.footX, p.footY);
   const shot = p.alive && melee.gunAllowed && !self.climb
-    ? self.weapons.tryFire(muzzleX, muzzleY, inp.aimX, inp.aimY, inp.fireHeld, inp.firePressed, self.zombies, p.moveFactor)
+    ? self.weapons.tryFire(muzzleX, muzzleY, inp.aimX, inp.aimY, inp.fireHeld, inp.firePressed, self.zombies, p.moveFactor, p)
     : null;
   if (shot) {
     self.rig.fire();
+    if (shot.hitstopMs > 0) self.rig.holdFlash(shot.hitstopMs);
     playShotFeedback(self, muzzleX, muzzleY, shot.angle);
     self.kills += shot.kills;
     self.headshots += shot.headshots;
