@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SPRITES = join(ROOT, 'public/assets/sprites');
 const HIRES_DIR = join(SPRITES, 'hires');
+const CHAR168_DIR = join(SPRITES, 'char168');
 const MAX_TEXTURE = 8192;
 const warnings = [];
 
@@ -41,10 +42,24 @@ function pngSize(path) {
   return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
 }
 
+/** WebP 尺寸（VP8X／VP8L／VP8 三種封裝） */
+function webpSize(path) {
+  const buf = readFileSync(path);
+  if (buf.subarray(0, 4).toString('ascii') !== 'RIFF' || buf.subarray(8, 12).toString('ascii') !== 'WEBP') return null;
+  const type = buf.subarray(12, 16).toString('ascii');
+  if (type === 'VP8X') return { w: buf.readUIntLE(24, 3) + 1, h: buf.readUIntLE(27, 3) + 1 };
+  if (type === 'VP8L') {
+    const b = buf.readUInt32LE(21);
+    return { w: (b & 0x3fff) + 1, h: ((b >> 14) & 0x3fff) + 1 };
+  }
+  if (type === 'VP8 ') return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
+  return null;
+}
+
 function fileInfo(path) {
   if (!path || !existsSync(path)) return null;
   const size = statSync(path).size;
-  const dim = path.endsWith('.png') ? pngSize(path) : null;
+  const dim = path.endsWith('.png') ? pngSize(path) : path.endsWith('.webp') ? webpSize(path) : null;
   return { path: relative(ROOT, path), bytes: size, w: dim?.w ?? 0, h: dim?.h ?? 0, decoded: dim ? dim.w * dim.h * 4 : 0 };
 }
 
@@ -68,6 +83,11 @@ const handImages = [...handImagesBlock.matchAll(/'(\w+)'/g)].map((m) => m[1]);
 const handSheets = [...hiResSrc.matchAll(/\['(\w+)', (\d+), (\d+), (true|false)\]/g)].map((m) => m[1]);
 const MELEE_ICON = ['knife', 'machete', 'bat', 'axe', 'katana'];
 const hiresKeys = new Set([...genImages, ...genSheets, ...handImages, ...handSheets, ...MELEE_ICON.map((id) => `wpn_${id}_icon`)]);
+// 角色 168 版（3 倍 WebP，char168Manifest）：載入時優先於 2 倍版
+const char168Src = read('src/render/char168Manifest.ts');
+const char168Images = stringArray(char168Src, 'CHAR168_IMAGES', 'char168Manifest.ts');
+const char168Sheets = [...char168Src.matchAll(/\['(\w+)', (\d+), (\d+), (true|false)\]/g)].map((m) => m[1]);
+const char168Keys = new Set([...char168Images, ...char168Sheets]);
 
 // ── 載入 key 清單：解析各清單 ────────────────────────────────────
 const loaded = new Map(); // key -> 來源說明
@@ -152,6 +172,7 @@ for (const m of interiorBlock.matchAll(/\.\.\[([^\]]+)\]\.map\(\(n\) => `(\w+)_\
 // loadHiRes 會把 hires 清單全部排進載入（依 packOfKey 分包），包含沒有 1 倍版的
 // prop_*／bld_*／animal_*（hires=0 時退回程式繪製）
 for (const k of hiresKeys) add(k, 'loadHiRes（2 倍清單）');
+for (const k of char168Keys) add(k, 'loadHiRes（角色 168 清單）');
 
 // ── 1 倍檔案對應 ─────────────────────────────────────────────────
 const fileIndex = new Map(); // basename -> [paths]
@@ -159,7 +180,7 @@ const fileIndex = new Map(); // basename -> [paths]
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) {
-      if (p !== HIRES_DIR) walk(p);
+      if (p !== HIRES_DIR && p !== CHAR168_DIR) walk(p);
     } else if (e.name.endsWith('.png')) {
       const base = e.name.slice(0, -4);
       if (!fileIndex.has(base)) fileIndex.set(base, []);
@@ -184,22 +205,24 @@ for (const [key, source] of [...loaded.entries()].sort(([a], [b]) => a.localeCom
   const hiresFile = hiresKeys.has(key)
     ? fileInfo(join(HIRES_DIR, `${key.replace(/_icon$/, '_body')}.png`)) ?? fileInfo(join(HIRES_DIR, `${key}.png`))
     : null;
+  const char168 = char168Keys.has(key) ? fileInfo(join(CHAR168_DIR, `${key}.webp`)) : null;
   const oneX = fileInfo(oneXFile(key));
   records.push({
     key,
     source,
     pack: packOfKey(key) ?? 'core',
-    hasHires: hiresKeys.has(key),
+    hasHires: hiresKeys.has(key) || char168Keys.has(key),
     hires: hiresFile,
+    char168,
     oneX,
-    // hires 模式實際下載：有 2 倍版載 2 倍版，否則載 1 倍版
-    loadHiresMode: hiresFile ?? oneX,
+    // hires 模式實際下載：角色 168 版優先，其次 2 倍版，否則 1 倍版
+    loadHiresMode: char168 ?? hiresFile ?? oneX,
     loadOneXMode: oneX,
   });
 }
 
-const orphanHires = [...hiresKeys].filter((k) => !loaded.has(k)).sort();
-const missing = records.filter((r) => !r.hires && !r.oneX);
+const orphanHires = [...hiresKeys, ...char168Keys].filter((k) => !loaded.has(k)).sort();
+const missing = records.filter((r) => !r.hires && !r.char168 && !r.oneX);
 const onlyOneX = records.filter((r) => !r.hasHires && r.oneX);
 const onlyHires = records.filter((r) => r.hasHires && !r.oneX);
 
@@ -222,9 +245,10 @@ const packStats = packNames.map((pack) => {
 
 // ── 超寬影格表（>8192，執行期折列打包）──────────────────────────
 const oversized = [];
-for (const dir of [HIRES_DIR, SPRITES]) {
-  for (const f of readdirSync(dir).filter((f) => f.endsWith('.png'))) {
-    const dim = pngSize(join(dir, f));
+for (const dir of [HIRES_DIR, SPRITES, CHAR168_DIR]) {
+  if (!existsSync(dir)) continue;
+  for (const f of readdirSync(dir).filter((f) => f.endsWith('.png') || f.endsWith('.webp'))) {
+    const dim = f.endsWith('.webp') ? webpSize(join(dir, f)) : pngSize(join(dir, f));
     if (dim && (dim.w > MAX_TEXTURE || dim.h > MAX_TEXTURE)) oversized.push({ file: relative(ROOT, join(dir, f)), ...dim });
   }
 }

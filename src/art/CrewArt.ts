@@ -11,7 +11,7 @@ import { CREW_FRAMES, CREW_MELEE_POSES } from './frameAnim';
 import { PALETTE } from './palette';
 
 /** 新風格隊員底圖（無手臂）：WeaponRig 前肩離腳底的高度，同新風格阿凱 */
-export const CREW_SHOULDER = 38; // 3.5頭身人台：成人56px、頭16px，肩離腳底38
+export const CREW_SHOULDER = 40; // 168px 細緻版底圖肩高約邏輯39–42，取40
 
 /**
  * 把隊員的外觀畫成專屬精靈圖（Phaser 貼圖 crew_<id>）。

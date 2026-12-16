@@ -13,7 +13,7 @@ import { createHeroTextures } from '../art/HeroArt';
 import { createLuckyAnims } from '../art/LuckyArt';
 import { facModuleFiles } from '../scenery/FacadeModules';
 import { ILLUS_ASSETS } from '../art/illusAssets';
-import { applyHiResAssets, loadHiRes, shrinkTexture } from '../render/HiResAssets';
+import { applyHiResAssets, hasChar168, loadHiRes, shrinkTexture } from '../render/HiResAssets';
 import { GUN_IDS, MELEE_IDS, packOfKey } from '../render/assetPacks';
 import { showLoading, type LoadingUi } from '../render/loadingUi';
 import { installTextureBudget } from '../render/installTextureBudget';
@@ -114,8 +114,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('akai_ai_melee3', 'assets/sprites/akai_ai_melee3.png', { frameWidth: 64, frameHeight: 72 });
     this.load.spritesheet('akai_ai_idle_bat', 'assets/sprites/akai_ai_idle_bat.png', { frameWidth: 64, frameHeight: 72 });
     this.load.spritesheet('akai_ai_walk_bat', 'assets/sprites/akai_ai_walk_bat.png', { frameWidth: 64, frameHeight: 72 });
-    // 其他近戰武器（docs/ai-art/MELEE_WEAPONS.md）：持武器待機 4 格、走路 8 格、每招 6 格
+    // 其他近戰武器（刀／開山刀）是延遲包 akaiWeapons，進防守／探索前才載（首屏控量）
     for (const [id, steps] of AKAI_WEAPON_SHEETS) {
+      if (packOfKey(`akai_ai_idle_${id}`)) continue;
       this.load.spritesheet(`akai_ai_idle_${id}`, `assets/sprites/akai_ai_idle_${id}.png`, { frameWidth: 64, frameHeight: 72 });
       this.load.spritesheet(`akai_ai_walk_${id}`, `assets/sprites/akai_ai_walk_${id}.png`, { frameWidth: 64, frameHeight: 72 });
       // 'n:80' 表示這一招用 64×80（高舉、跳起的招）
@@ -179,6 +180,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('player_reload', 'assets/sprites/player_reload.png', { frameWidth: 64, frameHeight: 64 });
     // 霧屍底圖：一般霧屍 64×64、巨屍 72×72（H3 生成的 26 格，見 ZOMBIE_BASES）；跑屍是舊的 15 格
     for (const key of ZOMBIE_SHEETS) {
+      if (hasChar168(key)) continue; // 168 格狀 atlas 已由 loadHiRes 排入
       const size = zombieBaseOf(key).key === key ? zombieBaseOf(key).size : 64;
       this.load.spritesheet(key, `assets/sprites/${key}.png`, { frameWidth: size, frameHeight: size });
     }

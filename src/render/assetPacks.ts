@@ -79,6 +79,17 @@ export function queueAssetPacks(scene: Phaser.Scene, packs: AssetPack[]): number
         break;
       case 'animal':
         break; // 只有 128 版（上面 loadHiRes 已排）；?hires=0 時 AnimalArt 程式畫
+      case 'akaiWeapons':
+        for (const id of ['knife', 'machete']) {
+          scene.load.spritesheet(`akai_ai_idle_${id}`, `assets/sprites/akai_ai_idle_${id}.png`, { frameWidth: 64, frameHeight: 72 });
+          scene.load.spritesheet(`akai_ai_walk_${id}`, `assets/sprites/akai_ai_walk_${id}.png`, { frameWidth: 64, frameHeight: 72 });
+          const steps = id === 'knife' ? ['1', '2', '3', '4', 'dash'] : ['1', '2', '3', 'dash'];
+          for (const st of steps) {
+            const h = id === 'machete' && st === '3' ? 80 : 72;
+            scene.load.spritesheet(`akai_ai_melee_${id}_${st}`, `assets/sprites/akai_ai_melee_${id}_${st}.png`, { frameWidth: 64, frameHeight: h });
+          }
+        }
+        break;
       case 'armoryDisplay':
         for (const id of [...GUN_IDS, ...MELEE_IDS])
           for (const v of ['disp', 'big']) scene.load.image(`wpn_${id}_${v}`, `assets/sprites/weapons/display/wpn_${id}_${v}.png`);
@@ -92,6 +103,16 @@ export function queueAssetPacks(scene: Phaser.Scene, packs: AssetPack[]): number
 export function finalizeAssetPacks(scene: Phaser.Scene, packs: AssetPack[]): void {
   applyHiResAssets(scene);
   if (packs.includes('lucky')) createLuckyAnims(scene);
+  if (packs.includes('akaiWeapons')) {
+    for (const id of ['knife', 'machete']) {
+      for (const [k, rate] of [[`akai_ai_idle_${id}`, 12], [`akai_ai_walk_${id}`, 20]] as [string, number][]) {
+        if (!scene.textures.exists(k) || scene.anims.exists(k)) continue;
+        const total = scene.textures.get(k).frameTotal - 1;
+        const frames = Array.from({ length: total }, (_, frame) => ({ key: k, frame }));
+        if (frames.length) scene.anims.create({ key: k, frames, frameRate: rate, repeat: -1 });
+      }
+    }
+  }
   if (packs.includes('armoryDisplay')) {
     for (const id of [...GUN_IDS, ...MELEE_IDS]) {
       for (const v of ['disp', 'big']) {

@@ -33,7 +33,7 @@ export class PrologueScene extends Phaser.Scene {
 
   preload(): void {
     // 序章樓層場景用到建築模組與室內牆，進序章前先載好
-    preloadAssetPacks(this, ['outpostArt', 'interiorArt', 'animal'], '序章…');
+    preloadAssetPacks(this, ['outpostArt', 'interiorArt', 'animal', 'akaiWeapons'], '序章…');
   }
 
   create(data: PrologueData = {}): void {

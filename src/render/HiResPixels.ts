@@ -19,7 +19,8 @@ export interface Px {
 
 /** 這張貼圖的實際像素對邏輯像素的倍率（1 或 HIRES_K） */
 export function texK(scene: Phaser.Scene, key: string): number {
-  return isHiRes(scene, key) ? HIRES_K : 1;
+  if (!isHiRes(scene, key)) return 1;
+  return (scene.textures.get(key) as unknown as { __k?: number }).__k ?? HIRES_K;
 }
 
 /**

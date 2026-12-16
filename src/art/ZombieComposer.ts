@@ -92,9 +92,10 @@ export const ZOMBIE_BASES = {
     // 新底圖的頭比較高：下巴約在第 19 列
     neck: ZOMBIE_NECK_ROW,
     hit: { w: 30, h: 56 },
+    // 168 版頭頂中心約 x33（4.5 頭身、頭較小），依新圖量測
     anchors: pts([
-      [43, 6], [43, 4], [43, 6], [44, 4], [38, 4], [38, 4], [25, 0], [28, 0], [29, 0], [31, 3], [28, 7],
-      N, N, N, N, [38, 4], [38, 4], [38, 4], N, N, N, N, N, N, [42, 6], [42, 6],
+      [33, 6], [33, 6], [33, 6], [33, 6], [31, 13], [34, 11], [25, 0], [28, 0], [29, 0], [31, 3], [28, 7],
+      N, N, N, N, [33, 8], [33, 8], [33, 8], N, N, N, N, N, N, [33, 6], [33, 6],
     ]),
     lyingHeads: {
       12: { x0: 7, y0: 39, x1: 23, y1: 53 },
@@ -120,8 +121,8 @@ export const ZOMBIE_BASES = {
     neck: 17,
     hit: { w: 40, h: 63 }, // 寬約一般霧屍 1.33 倍、高 = 原生高 63（縮放後 62）
     anchors: pts([
-      [40, 6], [38, 3], [42, 7], [38, 5], [29, 4], [28, 4], [32, 3], [33, 4], [18, 15], [20, 16], [14, 22],
-      N, N, N, N, [39, 3], [14, 2], [39, 3], N, N, N, N, N, N, [34, 6], [35, 4],
+      [37, 8], [37, 8], [37, 8], [36, 9], [35, 24], [45, 20], [32, 3], [33, 4], [18, 15], [20, 16], [14, 22],
+      N, N, N, N, [37, 8], [14, 2], [37, 8], N, N, N, N, N, N, [34, 6], [35, 4],
     ]),
     lyingHeads: {
       12: { x0: 5, y0: 43, x1: 21, y1: 61 },
@@ -1086,7 +1087,7 @@ export function createGearTexture(scene: Phaser.Scene): void {
   });
   if (HIRES) {
     // 2 倍素材模式：頭飾畫成 2 倍、外框收成 1 個 2 倍像素（和 128 霧屍的線寬一致），輪廓大小不變
-    const K = HIRES_K;
+    const K = texK(scene, 'zombie_basic') || HIRES_K;
     const big = thinOutline(cv, K);
     addHiResCanvas(scene, GEAR_TEXTURE, big, K, [
       ...entries.map(([id, art], i) => [id, i * cellW, 0, art.rows[0].length, art.rows.length] as [string, number, number, number, number]),

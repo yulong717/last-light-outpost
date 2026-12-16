@@ -60,7 +60,7 @@ describe('hires 覆蓋率稽核', () => {
 
 describe('影格表邊長上限（WebGL 8192）', () => {
   it('超寬影格表只有已知且有折列打包處理的那張', () => {
-    const unhandled = audit.oversized.filter((o) => !HANDLED_OVERSIZED.has(o.file));
+    const unhandled = audit.oversized.filter((o) => !HANDLED_OVERSIZED.has(o.file.replace(/\\/g, '/')));
     expect(unhandled, '新增超寬影格表：先確認執行期折列打包涵蓋它，再登記到 HANDLED_OVERSIZED').toEqual([]);
   });
 

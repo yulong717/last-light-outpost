@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { HIRES_GEN_IMAGES, HIRES_GEN_SHEETS } from './hiresManifest';
+import { CHAR168_IMAGES, CHAR168_SHEETS } from './char168Manifest';
 import { SCALE_DECISION } from './scalePolicy';
 
 /**
@@ -18,6 +19,10 @@ export const HIRES: boolean = SCALE_DECISION.hires;
 
 /** 2 倍素材對 64 版的倍率 */
 export const HIRES_K = 2;
+
+/** 角色 168px 細緻質感素材倍率：邏輯格 64 的 3 倍（角色本體約 168px），場景維持 2 倍 */
+export const CHAR168_K = 3;
+const CHAR168_DIR = 'assets/sprites/char168';
 
 const DIR = 'assets/sprites/hires';
 
@@ -104,7 +109,16 @@ const ALL_IMAGES = [...IMAGES, ...HIRES_GEN_IMAGES];
 /** 圖示直接用本體圖的近戰武器（BootScene NEW_MELEE） */
 const MELEE_ICON = new Set(['knife', 'machete', 'bat', 'axe', 'katana']);
 const ALL_SHEETS: [string, number, number, boolean][] = [...SHEETS, ...HIRES_GEN_SHEETS.map(([k, w, h]) => [k, w, h, false] as [string, number, number, boolean])];
-const KEYS = new Set<string>([...ALL_IMAGES, ...ALL_SHEETS.map((s) => s[0]), ...[...MELEE_ICON].map((id) => `wpn_${id}_icon`)]);
+const KEYS = new Set<string>([...ALL_IMAGES, ...ALL_SHEETS.map((s) => s[0]), ...[...MELEE_ICON].map((id) => `wpn_${id}_icon`), ...CHAR168_IMAGES, ...CHAR168_SHEETS.map((s) => s[0])]);
+const CHAR168_KEYS = new Set<string>([...CHAR168_IMAGES, ...CHAR168_SHEETS.map((s) => s[0])]);
+/** 這個 key 的素材倍率：角色 168 版 3 倍、其餘 hires 2 倍 */
+/** 這個 key 有沒有角色 168 版（BootScene 據此跳過同 key 的 64 版，避免格狀 atlas 單圖與影格表重複註冊） */
+export function hasChar168(key: string): boolean {
+  return HIRES && CHAR168_KEYS.has(key);
+}
+export function keyK(key: string): number {
+  return CHAR168_KEYS.has(key) ? CHAR168_K : HIRES_K;
+}
 
 /**
  * 先排進 2 倍版，之後同 key 的 64 版會被 Loader 當成重複而略過。
@@ -114,13 +128,23 @@ const KEYS = new Set<string>([...ALL_IMAGES, ...ALL_SHEETS.map((s) => s[0]), ...
 export function loadHiRes(load: Phaser.Loader.LoaderPlugin, include?: (key: string) => boolean): void {
   if (!HIRES) return;
   patchCrop();
-  for (const k of ALL_IMAGES) if (!include || include(k)) load.image(k, `${DIR}/${k}.png`);
+  // 角色 168 版先排（WebP），同 key 的 2 倍／64 版被 Loader 當重複略過；?hires=0 時不排、走舊素材降級
+  for (const k of CHAR168_IMAGES) if (!include || include(k)) load.image(k, `${CHAR168_DIR}/${k}.webp`);
+  for (const [k, w, h, grip, cols] of CHAR168_SHEETS) {
+    if (include && !include(k)) continue;
+    // 格狀 atlas（cols>0）：先當單圖載，applyHiResAssets 再依格註冊影格，每表邊長 ≤4096
+    if (cols) load.image(k, `${CHAR168_DIR}/${k}.webp`);
+    else load.spritesheet(k, `${CHAR168_DIR}/${k}.webp`, { frameWidth: w * CHAR168_K, frameHeight: h * CHAR168_K });
+    if (grip) load.json(`${k}_data`, `${CHAR168_DIR}/${k}.json`);
+  }
+  for (const k of ALL_IMAGES) if (!CHAR168_KEYS.has(k) && (!include || include(k))) load.image(k, `${DIR}/${k}.png`);
   // 近戰武器的圖示和本體是同一張圖（BootScene 也是這樣載）
   for (const k of ALL_IMAGES) {
     const m = /^wpn_(\w+)_body$/.exec(k);
     if (m && MELEE_ICON.has(m[1]) && (!include || include(k))) load.image(`wpn_${m[1]}_icon`, `${DIR}/${k}.png`);
   }
   for (const [k, w, h, grip] of ALL_SHEETS) {
+    if (CHAR168_KEYS.has(k)) continue; // 168 版已排，避免同 key 重複註冊
     if (include && !include(k)) continue;
     load.spritesheet(k, `${DIR}/${k}.png`, { frameWidth: w * HIRES_K, frameHeight: h * HIRES_K });
     if (grip) load.json(`${k}_data`, `${DIR}/${k}.json`);
@@ -145,7 +169,8 @@ function shrinkFrame(f: Phaser.Textures.Frame, k: number): void {
 /** 貼圖（或其中幾格）的顯示尺寸除以 K，並標記成 2 倍貼圖 */
 export function shrinkTexture(tex: Phaser.Textures.Texture, K: number, frames?: Phaser.Textures.Frame[]): void {
   for (const f of frames ?? tex.getFrameNames(true).map((n) => tex.get(n))) shrinkFrame(f, K);
-  (tex as unknown as { __hires?: true }).__hires = true;
+  (tex as unknown as { __hires?: true; __k?: number }).__hires = true;
+  (tex as unknown as { __k?: number }).__k = K;
 }
 
 /**
@@ -209,12 +234,21 @@ export function applyHiResAssets(scene: Phaser.Scene): void {
     const tex = scene.textures.get(key);
     if (tex.source[0].width < 2) continue;
     if ((tex as unknown as { __hires?: true }).__hires) continue;
+    // 格狀 atlas：依 cols 註冊影格（幀序左到右、上到下），之後照常縮顯示尺寸
+    const grid = CHAR168_SHEETS.find(([k, , , , cols]) => k === key && cols);
+    if (grid) {
+      const [, w, h, , cols] = grid;
+      const fw = w * CHAR168_K;
+      const fh = h * CHAR168_K;
+      const total = Math.floor(tex.source[0].width / fw) * Math.floor(tex.source[0].height / fh);
+      for (let i = 0; i < total; i++) tex.add(i, 0, (i % cols!) * fw, Math.floor(i / cols!) * fh, fw, fh);
+    }
     // 平鋪用的原尺寸副本（__full）不在這裡預先建立：每張都是另一份 GPU 貼圖，
     // 沒被平鋪的 scenery 圖白佔記憶體；改由 hiResTile 第一次用到時才建。
     wrapOversizedSheet(scene, tex);
-    shrinkTexture(tex, HIRES_K);
+    shrinkTexture(tex, keyK(key));
   }
-  for (const [k, , , grip] of SHEETS) {
+  for (const [k, , , grip] of [...SHEETS, ...CHAR168_SHEETS]) {
     if (!grip) continue;
     const d = scene.cache.json.get(`${k}_data`) as
       | { scale?: number; frameWidth: number; frameHeight: number; footRow: number; frames: { hand: number[] | null }[] }
@@ -243,7 +277,7 @@ export function hiResTile(scene: Phaser.Scene, key: string): { key: string; scal
   if (!isHiRes(scene, key)) return { key, scale: 1 };
   if (!scene.textures.exists(`${key}__full`))
     scene.textures.addImage(`${key}__full`, scene.textures.get(key).getSourceImage() as HTMLImageElement);
-  return { key: `${key}__full`, scale: 1 / HIRES_K };
+  return { key: `${key}__full`, scale: 1 / keyK(key) };
 }
 
 /**
