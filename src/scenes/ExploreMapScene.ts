@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import { ensureCrewTexture } from '../art/CrewArt';
@@ -23,13 +24,15 @@ import {
   travelHours,
   type RouteNode,
 } from '../data/route';
-import { getOutpostMap } from '../data/scenery';
+import { getOutpostMap, outpostWaveMul } from '../data/scenery';
+import { outpostThreatMul } from '../data/waves';
 import { Expedition, describeLoot } from '../explore/Expedition';
 import { stars, uiButton, uiPanel, uiTopBar } from '../explore/ui';
 import { GameState } from '../state/GameState';
 import { pixelText } from '../utils/text';
 import { RENDER_SCALE, addUiCamera, setViewZoom } from '../render/RenderScale';
 import type { DefenseSceneData } from './DefenseScene';
+import { installPause } from './PauseScene';
 
 const MAP_X = 8;
 const MAP_Y = 32;
@@ -91,18 +94,25 @@ export class ExploreMapScene extends Phaser.Scene {
     super('ExploreMap');
   }
 
+  preload(): void {
+    preloadAssetPacks(this, ['stageArt'], '展開地圖…');
+  }
+
   create(): void {
     this.selected = null;
     this.squad = [];
     this.markers.clear();
     this.sized = [];
     this.viewDirty = true;
-    AudioManager.setMood('menu');
+    AudioManager.setMood('day'); // 大地圖是白天行程
     const st = GameState.data;
     if (!st.route) {
       const start = heroStartNode(st.hero);
       st.route = { node: start, hours: DAY_HOURS, lastOutpost: getNode(start)?.kind === 'outpost' ? start : undefined };
     }
+    // 存檔落點：繼續遊戲回到大地圖（探索打到一半關掉也回這裡）
+    GameState.setResume({ scene: 'exploreMap' });
+    GameState.save();
     // 預設帶上能出戰的前兩位
     this.squad = st.crew.filter((c) => crewReady(c) && !c.standby).slice(0, EXPLORE_TIME.maxSquad).map((c) => c.id);
 
@@ -113,6 +123,7 @@ export class ExploreMapScene extends Phaser.Scene {
 
     this.drawFrame();
     this.drawTopBar();
+    installPause(this, { mode: 'map', title: '大地圖' });
     this.drawVignette();
     this.drawStageBanner();
     this.panel = this.add.container(0, 0).setDepth(100);
@@ -495,7 +506,11 @@ export class ExploreMapScene extends Phaser.Scene {
     if (n.kind === 'outpost') {
       const map = getOutpostMap(n.map);
       text(`據點：${map.perks[0] ?? map.blurb}`, '#9ad17a');
-      if (GameState.data.outpostMap !== map.id && GameState.data.buildings.length) text('換來這裡過夜：舊建築拆掉，退一半廢料', '#ffcc80');
+      // 強度揭露：數量倍率經整夜預算抵銷後的有效威脅倍率（平方根，見 waves.ts），選之前先知道
+      const mul = outpostThreatMul(outpostWaveMul(map));
+      text(`夜晚霧屍強度 ×${Number(mul.toFixed(2))}${mul > 1 ? '（比標準據點多）' : '（標準）'}`, mul > 1 ? '#ffcc80' : '#b0bec5', 9);
+      if (GameState.data.outpostMap !== map.id && GameState.data.buildings.length)
+        text(`換來這裡過夜：舊建築拆回 +${GameState.buildingRefundTotal()} 廢料（投入的 80%），路障等級歸零`, '#ffcc80');
     }
     if (canExplore(n)) {
       const z = getZone(n.zone)!;
@@ -592,11 +607,12 @@ export class ExploreMapScene extends Phaser.Scene {
     this.fadeOut(() => this.scene.start('Expedition'));
   }
 
-  /** 在這個據點過夜：換據點就拆舊建築退一半廢料，然後進入據點的白天布置 → 入夜 */
+  /** 在這個據點過夜：換據點就拆舊建築退 80% 廢料，然後進入據點的白天布置 → 入夜 */
   private settle(n: RouteNode): void {
     AudioManager.ui('confirm');
     const refund = GameState.settleAt(n.id);
     GameState.data.dayTime = 0;
+    GameState.setResume({ scene: 'defenseDay' });
     GameState.save();
     const d: DefenseSceneData = refund > 0 ? { refund } : {};
     this.fadeOut(() => this.scene.start('Defense', d));

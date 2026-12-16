@@ -11,6 +11,7 @@ import type { ExploreFieldScene } from '../ExploreFieldScene';
 import { fireHints, makeZombie } from './setup';
 import { isHiding, roomBright, roomLures } from './room';
 import { KNOCKOUT, type Sleeper, TAKEDOWN_X, TAKEDOWN_Y, VISION, VISION_DY } from './shared';
+import { TutorialQueue } from '../../ui/TutorialQueue';
 
 /** 序章：還沒醒的霧屍在原地晃，主角走近才撲過來 */
 export function dormant(self: ExploreFieldScene, z: Zombie): boolean {
@@ -171,6 +172,7 @@ export function updateSleepers(self: ExploreFieldScene, dt: number): void {
 }
 
 export function takedown(self: ExploreFieldScene, s: Sleeper): void {
+  TutorialQueue.of(self).notify('takedown');
   const z = s.z;
   self.player.facing = z.footX > self.player.footX ? 1 : -1;
   if (self.melee.def.id === 'fists') return knockOut(self, s);

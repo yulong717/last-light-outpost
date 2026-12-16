@@ -279,7 +279,7 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
   nurse: {
     id: 'nurse',
     name: '護理師霧屍',
-    blurb: '會替身邊的霧屍「療傷」，優先解決牠。',
+    blurb: '頭上有綠十字。替身邊最傷的 3 隻霧屍「療傷」，優先解決牠。',
     hp: 28,
     speed: 25,
     damage: 4,
@@ -594,8 +594,8 @@ export const BURST = {
   zombieMul: 2,
 };
 
-/** 護理師的治療光環 */
-export const HEAL_AURA = { interval: 3, radius: 64, amount: 10 };
+/** 護理師的治療光環：每 interval 秒替半徑內「最傷的 maxTargets 隻」各回 amount（不再整群一起回） */
+export const HEAL_AURA = { interval: 3, radius: 64, amount: 10, maxTargets: 3 };
 
 /** 囚犯暴走 */
 export const ENRAGE = { below: 0.5, speedMul: 1.8, attackIntervalMul: 0.6, tint: 0xff8a7a };

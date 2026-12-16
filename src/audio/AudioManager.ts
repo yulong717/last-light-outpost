@@ -41,7 +41,16 @@ const SAMPLE_OVERRIDES: Partial<Record<string, string[]>> = {
 const SETTINGS_KEY = 'llo-audio';
 const DEFAULTS: AudioSettings = { master: 0.8, sfx: 0.9, music: 0.5, ambient: 0.6, muted: false };
 
-type Mood = 'off' | 'menu' | 'night';
+/** menu 選單、day 白天布置／大地圖、explore 白天探索（緊張層隨霧屍淡入）、night 夜晚防守／室內 */
+export type Mood = 'off' | 'menu' | 'day' | 'explore' | 'night';
+
+/** 每種 mood 的兩層循環與底層音量（第二層由 setIntensity 控制） */
+const MOOD_LAYERS: Record<Exclude<Mood, 'off'>, { base: LoopName; tension: LoopName; baseLevel: number }> = {
+  menu: { base: 'music_calm', tension: 'music_tension', baseLevel: 0.8 },
+  day: { base: 'music_day', tension: 'music_day_drive', baseLevel: 0.9 },
+  explore: { base: 'music_day', tension: 'music_day_drive', baseLevel: 0.95 },
+  night: { base: 'music_calm', tension: 'music_tension', baseLevel: 1 },
+};
 
 interface Voice {
   src: AudioBufferSourceNode;
@@ -58,7 +67,7 @@ class AudioManagerImpl {
   private lastPlay = new Map<string, number>();
   private loops = new Map<LoopName, AudioBuffer>();
   private crickets: AudioBuffer[] = [];
-  private musicNodes: { calm: GainNode; tension: GainNode; sources: AudioBufferSourceNode[] } | null = null;
+  private musicNodes: { base: GainNode; tension: GainNode; baseLevel: number; baseName: LoopName; tensionName: LoopName; sources: AudioBufferSourceNode[] } | null = null;
   private windNode: { gain: GainNode; src: AudioBufferSourceNode } | null = null;
   private mood: Mood = 'off';
   private intensity = 0;
@@ -77,7 +86,7 @@ class AudioManagerImpl {
   install(): void {
     const unlock = () => {
       this.ensureContext();
-      void this.ctx?.resume();
+      if (!this.paused) void this.ctx?.resume();
     };
     for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, unlock, { capture: true, passive: true });
     window.addEventListener('keydown', (e) => {
@@ -86,12 +95,22 @@ class AudioManagerImpl {
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
       if (document.hidden) void this.ctx.suspend();
-      else void this.ctx.resume();
+      else if (!this.paused) void this.ctx.resume();
     });
   }
 
   get unlocked(): boolean {
     return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  /** 暫停選單開著：整個 AudioContext 凍結（音樂、環境音、進行中的音效都停在原地） */
+  private paused = false;
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    if (!this.ctx) return;
+    if (paused) void this.ctx.suspend();
+    else if (!document.hidden) void this.ctx.resume();
   }
 
   // ── 設定 ─────────────────────────────────────────────
@@ -171,7 +190,7 @@ class AudioManagerImpl {
     // 解鎖後利用空檔預先算好所有音效，之後第一次播放就不會卡。
     // 戰鬥中一定會用到的（揮擊、命中、死亡、槍聲）排前面；一次只算一個變體，不會一口氣卡住好幾幀
     const names = Object.keys(SFX);
-    const hot = (n: string) => (/^(melee|flesh|zombie_|headshot|shot|barricade_|ui)/.test(n) ? 0 : 1);
+    const hot = (n: string) => (/^(melee|flesh|zombie_|headshot|shot|barricade_|armor_|ui)/.test(n) ? 0 : 1);
     names.sort((a, b) => hot(a) - hot(b));
     // 先把每種音效的第一個變體算好，再回頭補其他變體
     const maxV = Math.max(...names.map((n) => SFX[n].variants));
@@ -304,20 +323,37 @@ class AudioManagerImpl {
 
   // ── 音樂與環境音 ─────────────────────────────────────
 
-  /** 切換整體氛圍：menu 只有平靜音樂；night 加上夜風、蟲鳴與動態配樂 */
+  /** 目前的音樂氛圍（除錯／自動化驗證用） */
+  get currentMood(): Mood {
+    return this.mood;
+  }
+
+  /** AudioContext 狀態（還沒解鎖回 'none'；暫停凍結時是 'suspended'） */
+  get contextState(): string {
+    return this.ctx?.state ?? 'none';
+  }
+
+  /**
+   * 切換整體氛圍：menu 只有平靜音樂；day 白天布置／大地圖用明亮配樂；
+   * explore 同白天配樂但緊張層（輕敲擊＋跳動低音）隨霧屍數量淡入；
+   * night 加上夜風、蟲鳴與心跳鼓動態配樂。切換一律交叉淡化（舊層 1.5 秒淡出、
+   * 新層慢淡入），不爆音；暫停凍結（setPaused suspend）期間切換也只是排程，
+   * resume 後照樣淡入。
+   */
   setMood(mood: Mood): void {
     if (mood === this.mood) return;
     this.mood = mood;
     if (this.ctx) this.startMood(mood);
   }
 
-  /** 0..1：戰鬥緊張度，決定第二層配樂（心跳鼓＋低音）的音量 */
+  /** 0..1：戰鬥緊張度，決定第二層配樂（夜晚心跳鼓／白天輕敲擊）的音量；menu/day 不吃緊張度 */
   setIntensity(v: number): void {
     this.intensity = Math.max(0, Math.min(1, v));
     if (!this.ctx || !this.musicNodes) return;
+    const eff = this.mood === 'night' || this.mood === 'explore' ? this.intensity : 0;
     const t = this.ctx.currentTime;
-    this.musicNodes.tension.gain.setTargetAtTime(this.intensity * 0.9, t, 1.2);
-    this.musicNodes.calm.gain.setTargetAtTime(1 - this.intensity * 0.35, t, 1.5);
+    this.musicNodes.tension.gain.setTargetAtTime(eff * 0.9, t, 1.2);
+    this.musicNodes.base.gain.setTargetAtTime(this.musicNodes.baseLevel * (1 - eff * 0.35), t, 1.5);
   }
 
   private getLoop(name: LoopName): AudioBuffer {
@@ -333,21 +369,34 @@ class AudioManagerImpl {
   private startMood(mood: Mood): void {
     const ctx = this.ctx!;
     const t = ctx.currentTime;
+    if (mood !== 'off') {
+      const def = MOOD_LAYERS[mood];
+      const cur = this.musicNodes;
+      // 同一組循環（day↔explore、menu↔night）：不重啟樂句，只調音量與環境音，拍子不跳
+      if (cur && cur.baseName === def.base && cur.tensionName === def.tension) {
+        cur.baseLevel = def.baseLevel;
+        this.setIntensity(mood === 'night' || mood === 'explore' ? this.intensity : 0);
+        if (mood === 'night' && !this.windNode) this.startAmbient(t + 0.1);
+        if (mood !== 'night' && this.windNode) this.stopAmbient(2);
+        return;
+      }
+    }
     // 先淡出舊的
     this.stopMusic(1.5);
     this.stopAmbient(2);
     if (mood === 'off') return;
 
-    // 音樂：兩層同時開始，保持拍子對齊
-    const calm = ctx.createGain();
+    // 音樂：兩層同時開始，保持拍子對齊；增益從 0 慢淡入，和舊層的淡出交叉
+    const def = MOOD_LAYERS[mood];
+    const base = ctx.createGain();
     const tension = ctx.createGain();
-    calm.gain.value = 0;
+    base.gain.value = 0;
     tension.gain.value = 0;
-    calm.connect(this.buses.music);
+    base.connect(this.buses.music);
     tension.connect(this.buses.music);
     const layers: [LoopName, GainNode][] = [
-      ['music_calm', calm],
-      ['music_tension', tension],
+      [def.base, base],
+      [def.tension, tension],
     ];
     const start = t + 0.1;
     const sources = layers.map(([name, g]) => {
@@ -358,32 +407,36 @@ class AudioManagerImpl {
       src.start(start);
       return src;
     });
-    calm.gain.setTargetAtTime(mood === 'menu' ? 0.8 : 1, start, 1.5);
-    this.musicNodes = { calm, tension, sources };
-    this.setIntensity(mood === 'night' ? this.intensity : 0);
+    base.gain.setTargetAtTime(def.baseLevel, start, 1.5);
+    this.musicNodes = { base, tension, baseLevel: def.baseLevel, baseName: def.base, tensionName: def.tension, sources };
+    this.setIntensity(mood === 'night' || mood === 'explore' ? this.intensity : 0);
 
-    if (mood === 'night') {
-      const g = ctx.createGain();
-      g.gain.value = 0;
-      g.connect(this.buses.ambient);
-      const src = ctx.createBufferSource();
-      src.buffer = this.getLoop('ambient_wind');
-      src.loop = true;
-      src.connect(g);
-      src.start(start);
-      g.gain.setTargetAtTime(0.7, start, 2);
-      this.windNode = { gain: g, src };
-      this.scheduleCricket();
-    }
+    if (mood === 'night') this.startAmbient(start);
+  }
+
+  /** 夜風＋蟲鳴（只有 night） */
+  private startAmbient(start: number): void {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.connect(this.buses.ambient);
+    const src = ctx.createBufferSource();
+    src.buffer = this.getLoop('ambient_wind');
+    src.loop = true;
+    src.connect(g);
+    src.start(start);
+    g.gain.setTargetAtTime(0.7, start, 2);
+    this.windNode = { gain: g, src };
+    this.scheduleCricket();
   }
 
   private stopMusic(fade: number): void {
     const m = this.musicNodes;
     if (!m || !this.ctx) return;
     const t = this.ctx.currentTime;
-    m.calm.gain.cancelScheduledValues(t);
+    m.base.gain.cancelScheduledValues(t);
     m.tension.gain.cancelScheduledValues(t);
-    m.calm.gain.setTargetAtTime(0, t, fade / 4);
+    m.base.gain.setTargetAtTime(0, t, fade / 4);
     m.tension.gain.setTargetAtTime(0, t, fade / 4);
     m.sources.forEach((s) => s.stop(t + fade + 0.1));
     this.musicNodes = null;

@@ -217,8 +217,8 @@ export function updateFollowers(self: ExploreFieldScene, dt: number): void {
   const p = self.player;
   for (const f of self.followers) {
     if (f.down) continue;
-    const tx = p.footX + f.ox * p.facing;
-    const ty = clampLaneY(p.footY + f.oy);
+    const tx = self.squadHold && f.holdX !== undefined ? f.holdX : p.footX + f.ox * p.facing;
+    const ty = clampLaneY(self.squadHold && f.holdY !== undefined ? f.holdY : p.footY + f.oy);
     f.x += (tx - f.x) * Math.min(1, dt * 3);
     f.y += (ty - f.y) * Math.min(1, dt * 3);
     const bob = Math.abs(Math.sin(self.elapsed * 8 + f.ox)) * Math.min(1, Math.abs(tx - f.x) / 10) * 1.5;

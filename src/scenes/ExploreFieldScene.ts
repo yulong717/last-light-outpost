@@ -1,4 +1,5 @@
 import { ScopeView } from '../systems/ScopeView';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { BoltPickups } from '../systems/BoltPickups';
 import { heroRigColors } from '../art/HeroArt';
 import Phaser from 'phaser';
@@ -60,6 +61,8 @@ import {
 import { raiseAlarm, setupStealth } from './exploreField/stealth';
 import { context, splitCameras, update } from './exploreField/update';
 import { type RoomAct, type RoomCtx, type RoomRuntime, setupRoom } from './exploreField/room';
+import { installPause } from './PauseScene';
+import { TutorialQueue, maybeFirstGunHint } from '../ui/TutorialQueue';
 
 export interface FieldResult {
   /** clean：潛入全程沒被發現；win：達成目標；failed：保護目標陣亡；down：主角倒下；door／exit：室內房間走出入口 */
@@ -143,6 +146,8 @@ export class ExploreFieldScene extends Phaser.Scene {
   zombies: Zombie[] = [];
   sleepers: Sleeper[] = [];
   followers: Follower[] = [];
+  /** 小隊指令（馬克篇進攻，G 鍵）：true＝隊員守在原地，false＝跟上 */
+  squadHold = false;
   shadows: Phaser.Geom.Rectangle[] = [];
   /** 光照（霧屍怕光）；序章不用 */
   light?: LightField;
@@ -169,6 +174,12 @@ export class ExploreFieldScene extends Phaser.Scene {
     super('ExploreField');
   }
 
+  preload(): void {
+    // 好運姐室內房間載室內包；一般探索／序章載後期據點與室內牆包（已載過會直接跳過）
+    if (this.room) preloadAssetPacks(this, ['lucky', 'luckyInterior', 'interiorArt'], '進入室內…');
+    else preloadAssetPacks(this, ['outpostArt', 'interiorArt', 'animal'], '進入探索…');
+  }
+
   init(data: ExploreFieldData): void {
     this.spec = data.spec;
     this.stage = data.stage;
@@ -186,6 +197,7 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.zombies = [];
     this.sleepers = [];
     this.followers = [];
+    this.squadHold = false;
     this.shadows = [];
     this.alerted = this.spec.mode === 'fight';
     this.ended = false;
@@ -204,7 +216,6 @@ export class ExploreFieldScene extends Phaser.Scene {
     setSingleLane(this.single);
     // 單軸只在這個場景有效：結束就還原，夜晚防守照舊是 2.5D
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => setSingleLane(false));
-    AudioManager.setMood('night');
 
     this.cameras.main.setBounds(0, 0, this.worldW, GAME_HEIGHT);
     drawBackdrop(this);
@@ -248,7 +259,8 @@ export class ExploreFieldScene extends Phaser.Scene {
     this.scope = new ScopeView(this, this.weapons);
     this.bolts = new BoltPickups(this, this.weapons, armory.ammo, () => this.player.footY - this.rig.muzzle.y, clampLaneY);
     this.screenFx = new ScreenFeedback(this);
-    attachAudio(this);
+    // 一般探索是白天（explore）；好運姐室內房間與序章維持夜晚氛圍
+    attachAudio(this, this.room || this.stage ? 'night' : 'explore');
     wireFeedback(this);
     wireRig(this);
 
@@ -281,16 +293,26 @@ export class ExploreFieldScene extends Phaser.Scene {
       else setupFight(this, count);
     }
     buildHud(this);
+    TutorialQueue.of(this).bindPlayerX(() => this.player.footX);
+    maybeFirstGunHint(this);
     fireHints(this, (w) => w === 'start');
     splitCameras(this);
 
+    // 共用暫停：Esc／Tab／右上 ❚❚／轉直向（密碼鍵盤、漫畫等覆蓋層開著時不開）
+    installPause(this, {
+      mode: this.room ? 'room' : this.stage ? 'prologue' : 'explore',
+      title: this.spec.title,
+      canPause: () => !this.ended && !this.paused,
+    });
     this.input.keyboard?.on('keydown-H', this.medkit, this);
     this.input.keyboard?.on('keydown-F', this.interact, this);
+    this.input.keyboard?.on('keydown-G', this.squadOrder, this);
     this.input.keyboard?.on('keydown-L', this.flashlight, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-L', this.flashlight, this);
       this.input.keyboard?.off('keydown-H', this.medkit, this);
       this.input.keyboard?.off('keydown-F', this.interact, this);
+      this.input.keyboard?.off('keydown-G', this.squadOrder, this);
       this.unregister.forEach((fn) => fn());
     });
   }
@@ -309,14 +331,31 @@ export class ExploreFieldScene extends Phaser.Scene {
 
   interact(): void {
     if (this.ended || this.paused) return;
-    if (this.roomAct) return this.roomAct.run();
+    if (this.roomAct) {
+      TutorialQueue.of(this).notify('interact');
+      return this.roomAct.run();
+    }
     if (!this.interaction) return;
+    TutorialQueue.of(this).notify('interact');
     this.props.interact(this.interaction);
   }
 
   flashlight(): void {
     if (this.ended) return;
     this.light?.toggleFlash();
+    if (this.light?.flashOn) TutorialQueue.of(this).notify('flashlight');
+  }
+
+  /** 小隊指令（馬克篇）：跟上／守住這裡切換，守住時記下每位隊員現在的位置 */
+  squadOrder(): void {
+    if (this.ended || this.followers.length === 0) return;
+    this.squadHold = !this.squadHold;
+    for (const f of this.followers) {
+      f.holdX = this.squadHold ? f.x : undefined;
+      f.holdY = this.squadHold ? f.y : undefined;
+    }
+    AudioManager.ui('confirm');
+    this.fx.popText(this.player.footX, this.player.footY - 72, this.squadHold ? '指令：守住這裡！' : '指令：跟上！', '#9ad17a');
   }
 
   medkit(): void {

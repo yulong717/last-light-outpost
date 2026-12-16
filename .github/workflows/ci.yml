@@ -1,0 +1,26 @@
+name: CI
+
+# PR 時跑型別檢查與純邏輯測試（tests/，vitest）。
+# 部署仍只由 deploy.yml 在 push main 時做，這裡不部署。
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

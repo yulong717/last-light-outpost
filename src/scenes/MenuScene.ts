@@ -10,6 +10,7 @@ import { ensureHeroTexture, heroBuild } from '../art/HeroArt';
 import { HERO_ORDER } from '../data/heroes';
 import { ILLUS_ASSETS } from '../art/illusAssets';
 import { openCampaignPick } from './menu/campaignPick';
+import { startMarkCampaign } from './AssaultScene';
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -44,50 +45,148 @@ export class MenuScene extends Phaser.Scene {
     pixelText(this, cx, 130, 'LAST LIGHT OUTPOST', 8, '#c8b88a').setOrigin(0.5);
 
     const touch = this.sys.game.device.input.touch;
+    // 只放通用操作：各篇章的操作不同（阿凱序章揮棒、好運姐潛行…），進遊戲後看暫停的操作一覽
     const hint = touch
-      ? '點畫面瞄準射擊　右下按鈕：換彈／換槍／夥伴指令'
-      : '滑鼠瞄準、左鍵射擊　R 換彈　1／2 或 Q 換槍　F 夥伴固守／跟隨　M 靜音';
+      ? '左下搖桿移動　右上 ❚❚ 暫停・操作一覽'
+      : 'A／D 或方向鍵移動　Esc 暫停・操作一覽　M 靜音';
     pixelText(this, cx, 154, hint, 8, '#c8c8c8').setOrigin(0.5);
-
-    const start = pixelText(this, cx, GAME_HEIGHT - 15, touch ? '點擊開始' : '點擊或按空白鍵開始', 10, '#ffffff').setOrigin(0.5);
-    this.tweens.add({ targets: start, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
 
     AudioManager.setMood('menu');
     this.buildVolumeControls();
 
-    // 點開始先選篇章（阿凱篇／好運姐篇），面板關掉可以再開
+    // 有存檔：繼續／開新遊戲兩顆按鈕（開新遊戲先問覆蓋）；沒存檔：點畫面開始選篇章
+    const save = GameState.peekSave();
     let started = false;
     let picking = false;
-    const go = () => {
+    let confirming = false;
+    const menuButtons: Phaser.GameObjects.GameObject[] = [];
+    const setMenuVisible = (v: boolean) => menuButtons.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(v));
+
+    const pickCampaign = () => {
       if (started || picking) return;
       picking = true;
       AudioManager.ui('confirm');
-      start.setVisible(false);
+      setMenuVisible(false);
       openCampaignPick(
         this,
         (id) => {
           started = true;
           if (id === 'lucky') this.newLuckyGame();
+          else if (id === 'mark') startMarkCampaign(this);
           else this.newGame();
         },
         () => {
           picking = false;
-          start.setVisible(true);
+          setMenuVisible(true);
         },
       );
     };
-    // 點到音量按鈕時不要開始遊戲
-    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.length === 0) go();
-    });
-    this.input.keyboard?.on('keydown-SPACE', go);
-    this.input.keyboard?.on('keydown-ENTER', go);
+    const goNew = () => {
+      if (started || picking || confirming) return;
+      if (!save) return pickCampaign();
+      confirming = true;
+      AudioManager.ui('tap');
+      setMenuVisible(false);
+      this.confirmOverwrite(save, () => {
+        confirming = false;
+        pickCampaign();
+      }, () => {
+        confirming = false;
+        setMenuVisible(true);
+      });
+    };
+    const goContinue = () => {
+      if (started || picking || confirming || !save) return;
+      started = true;
+      AudioManager.ui('confirm');
+      this.continueGame();
+    };
+
+    if (save) {
+      const summary = save.campaign === 'lucky'
+        ? `好運姐篇・${save.chapterTitle}`
+        : save.campaign === 'mark'
+          ? `馬克篇・${save.chapterTitle}`
+          : `阿凱篇・第 ${save.day} 天・${save.chapterTitle}`;
+      const where = { prologue: '序章', exploreMap: '大地圖', defenseDay: '據點布置', interior: '室內關卡', assault: '進攻' }[save.resume.scene];
+      menuButtons.push(...this.menuButton(cx, 268, 280, 30, '繼續遊戲', goContinue, 0x2e4a2a));
+      menuButtons.push(pixelText(this, cx, 290, `${summary}（${where}）`, 8, '#c8c8c8').setOrigin(0.5).setStroke('#000000', 3));
+      menuButtons.push(...this.menuButton(cx, 314, 180, 22, '開新遊戲', goNew, 0x3a2a22));
+      this.input.keyboard?.on('keydown-SPACE', goContinue);
+      this.input.keyboard?.on('keydown-ENTER', goContinue);
+      this.input.keyboard?.on('keydown-N', goNew);
+    } else {
+      const start = pixelText(this, cx, GAME_HEIGHT - 15, touch ? '點擊開始' : '點擊或按空白鍵開始', 10, '#ffffff').setOrigin(0.5);
+      this.tweens.add({ targets: start, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
+      menuButtons.push(start);
+      // 點到音量按鈕時不要開始遊戲
+      this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+        if (over.length === 0) goNew();
+      });
+      this.input.keyboard?.on('keydown-SPACE', goNew);
+      this.input.keyboard?.on('keydown-ENTER', goNew);
+    }
     // 霧屍圖鑑：看各職業的外觀、能力，點擊測試護甲
     pixelText(this, 16, GAME_HEIGHT - 16, 'B　霧屍圖鑑', 8, '#9aa3ad').setOrigin(0, 1);
     this.input.keyboard?.on('keydown-B', () => {
-      if (started || picking) return;
+      if (started || picking || confirming) return;
       started = true;
       this.scene.start('Bestiary');
+    });
+  }
+
+  /** 主選單按鈕：底框＋文字，回傳物件讓呼叫端能一起隱藏 */
+  private menuButton(x: number, y: number, w: number, h: number, label: string, fn: () => void, fill: number): Phaser.GameObjects.GameObject[] {
+    const bg = this.add.rectangle(x, y, w, h, fill, 0.92).setStrokeStyle(1, 0xf5d76e, 0.7).setInteractive({ useHandCursor: true });
+    const text = pixelText(this, x, y, label, 11, '#ffffff').setOrigin(0.5);
+    bg.on('pointerdown', fn);
+    bg.on('pointerover', () => bg.setFillStyle(fill, 1).setStrokeStyle(2, 0xf5d76e, 1));
+    bg.on('pointerout', () => bg.setFillStyle(fill, 0.92).setStrokeStyle(1, 0xf5d76e, 0.7));
+    return [bg, text];
+  }
+
+  /** 開新遊戲覆蓋確認：顯示現有存檔進度，確定才進選篇章 */
+  private confirmOverwrite(save: NonNullable<ReturnType<typeof GameState.peekSave>>, onYes: () => void, onNo: () => void): void {
+    const cx = GAME_WIDTH / 2;
+    const objs: Phaser.GameObjects.GameObject[] = [];
+    let done = false;
+    const close = (yes: boolean) => {
+      if (done) return;
+      done = true;
+      this.input.keyboard?.off('keydown-ESC', cancel);
+      objs.forEach((o) => o.destroy());
+      if (yes) onYes();
+      else onNo();
+    };
+    const cancel = () => close(false);
+    objs.push(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070a, 0.88).setOrigin(0).setDepth(210).setInteractive());
+    objs.push(this.add.rectangle(cx, 180, 380, 150, 0x13161d, 0.98).setStrokeStyle(1, 0xf5d76e, 0.7).setDepth(211));
+    objs.push(pixelText(this, cx, 132, '覆蓋現有存檔？', 14, '#f5d76e').setOrigin(0.5).setDepth(212));
+    const summary = save.campaign === 'lucky' ? `好運姐篇・${save.chapterTitle}` : save.campaign === 'mark' ? `馬克篇・${save.chapterTitle}` : `阿凱篇・第 ${save.day} 天・${save.chapterTitle}`;
+    objs.push(pixelText(this, cx, 158, `目前進度：${summary}`, 9, '#e8e8e8').setOrigin(0.5).setDepth(212));
+    objs.push(pixelText(this, cx, 176, '開新遊戲會刪掉這份進度，無法復原。', 8, '#ffcc80').setOrigin(0.5).setDepth(212));
+    const yes = this.menuButton(cx - 92, 216, 164, 28, '覆蓋，開新遊戲', () => close(true), 0x7a2a22);
+    const no = this.menuButton(cx + 92, 216, 164, 28, '取消', cancel, 0x2a3a5a);
+    for (const o of [...yes, ...no]) (o as unknown as Phaser.GameObjects.Components.Depth).setDepth(212);
+    objs.push(...yes, ...no);
+    this.input.keyboard?.on('keydown-ESC', cancel);
+  }
+
+  /** 繼續遊戲：讀檔後依存檔的 resume 落點進對應場景 */
+  private continueGame(): void {
+    if (!GameState.load()) {
+      // 存檔壞了（peek 過得了、load 過不了的極端情況）：重整選單當作沒存檔
+      this.scene.restart();
+      return;
+    }
+    const r = GameState.data.resume;
+    this.cameras.main.fadeOut(400, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      if (r.scene === 'prologue') this.scene.start('Prologue', {});
+      else if (r.scene === 'defenseDay') this.scene.start('Defense', {});
+      else if (r.scene === 'interior') this.scene.start('Interior', { building: r.building ?? 'market', intro: r.intro, title: r.title });
+      else if (r.scene === 'assault') this.scene.start('Assault', { segment: r.segment ?? 0 });
+      else this.scene.start('ExploreMap');
     });
   }
 
@@ -96,6 +195,8 @@ export class MenuScene extends Phaser.Scene {
     GameState.reset('lucky');
     // 開局空手：不配槍也沒有刀，槍在關卡裡撿（docs/CAMPAIGNS.md §2.5）
     GameState.stripWeapons();
+    // 立刻存檔：覆蓋舊存檔生效，繼續遊戲回到夜市攤棚入口
+    GameState.save();
     this.cameras.main.fadeOut(400, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Interior', { building: 'market', intro: true }));
   }
@@ -109,6 +210,8 @@ export class MenuScene extends Phaser.Scene {
     GameState.reset('student');
     // 逃出學校後的第一個落腳處（之後由路線圖決定）
     GameState.data.outpostMap = 'street';
+    // 立刻存檔：覆蓋舊存檔生效，繼續遊戲回到序章開頭
+    GameState.save();
     const floor = Number(new URLSearchParams(window.location.search).get('floor'));
     const data: PrologueData = floor > 0 ? { from: floor - 1 } : {};
     this.cameras.main.fadeOut(400, 0, 0, 0);

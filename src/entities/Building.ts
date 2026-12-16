@@ -139,16 +139,17 @@ export class Building {
     if (this.timer < SPIKES.interval) return 0;
     this.timer = 0;
     let kills = 0;
-    let stabbed = false;
+    let stabbed = 0;
     for (const z of zombies) {
       // 飛在空中的（屍鴉）踩不到尖刺
       if (z.dead || z.alt > 8 || !this.covers(z.footX, z.footY)) continue;
-      stabbed = true;
+      stabbed++;
       if (z.takeDamage(SPIKES.damage[this.level - 1], 0, { dirX: -1 })) kills++;
       Fx.of(this.scene)?.blood(z.footX, z.footY - 4, -this.dir, z.footY, 2, 0.5);
     }
     if (stabbed) {
-      this.hp = Math.max(0, this.hp - SPIKES.wear);
+      // 耐久依命中隻數扣：屍群一起踩，陷阱壞得比單隻慢慢磨快得多
+      this.hp = Math.max(0, this.hp - SPIKES.wearPerHit * stabbed);
       this.refreshLook();
     }
     return kills;

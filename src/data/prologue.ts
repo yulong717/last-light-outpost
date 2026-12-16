@@ -27,6 +27,8 @@ export interface StageHint {
   text: string;
   /** 手機版文字（沒填就用 text） */
   touch?: string;
+  /** 做到這個動作才消失、進下一條（佇列式教學，見 src/ui/TutorialQueue.ts） */
+  until?: 'move' | 'swing' | 'takedown' | 'interact';
 }
 
 /** 擺好位置的霧屍 */
@@ -85,10 +87,10 @@ export const PROLOGUE_STAGES: PrologueStage[] = [
     exitLabel: '樓梯 ▼',
     doneText: '下樓',
     hints: [
-      { when: 'start', text: 'A／D 左右移動', touch: '左下搖桿左右移動' },
-      { when: { x: 330 }, text: '有人搖搖晃晃走過來……靠近後按左鍵揮棒', touch: '有人搖搖晃晃走過來……靠近後點畫面揮棒' },
-      { when: 'kill', text: '連續揮會耗體力，停手一下就回來。按住可以一直揮' },
-      { when: { x: 700 }, text: '兩隻一起來：球棒一揮能掃到一排，順便把牠們打退' },
+      { when: 'start', text: 'A／D 左右移動', touch: '左下搖桿左右移動', until: 'move' },
+      { when: { x: 330 }, text: '有人搖搖晃晃走過來……靠近後按左鍵揮棒', touch: '有人搖搖晃晃走過來……靠近後點畫面揮棒', until: 'swing' },
+      { when: 'kill', text: '連續揮會耗體力，停手一下就回來。按住可以一直揮', until: 'move' },
+      { when: { x: 700 }, text: '兩隻一起來：球棒一揮能掃到一排，順便把牠們打退', until: 'swing' },
     ],
   },
   {
@@ -108,10 +110,10 @@ export const PROLOGUE_STAGES: PrologueStage[] = [
     exitLabel: '樓梯 ▼ 3F',
     doneText: '下樓',
     hints: [
-      { when: 'start', text: '一直往前跑會自動加速成衝刺：衝刺中揮棒會把霧屍撞飛' },
-      { when: 'grab', text: '被抓住了！連續揮棒把牠打退就能掙脫' },
-      { when: { x: 600 }, text: '閃身步：體力夠的時候，霧屍撲過來你會自動閃開' },
-      { when: { x: 900 }, text: '那隻跑得很快——站穩，等牠衝進球棒的距離再揮' },
+      { when: 'start', text: '一直往前跑會自動加速成衝刺：衝刺中揮棒會把霧屍撞飛', until: 'move' },
+      { when: 'grab', text: '被抓住了！連續揮棒把牠打退就能掙脫', until: 'swing' },
+      { when: { x: 600 }, text: '閃身步：體力夠的時候，霧屍撲過來你會自動閃開', until: 'move' },
+      { when: { x: 900 }, text: '那隻跑得很快——站穩，等牠衝進球棒的距離再揮', until: 'swing' },
     ],
   },
   {
@@ -136,10 +138,10 @@ export const PROLOGUE_STAGES: PrologueStage[] = [
     exitLabel: '樓梯 ▼ 2F',
     doneText: '下樓',
     hints: [
-      { when: 'start', text: '潛行中腳步會放輕。地上的淡色光錐是牠們的視線' },
-      { when: { x: 150 }, text: '躲進教室門口的陰影裡（頭上會顯示「隱蔽中」），比較不容易被看到' },
-      { when: { x: 260 }, text: '等牠背對你，貼近按 E 暗殺——不會吵醒其他人', touch: '等牠背對你，貼近按「近戰」暗殺——不會吵醒其他人' },
-      { when: 'alert', text: '被發現了！衝到樓梯口，或把牠們全部打倒' },
+      { when: 'start', text: '潛行中腳步會放輕。地上的淡色光錐是牠們的視線', until: 'move' },
+      { when: { x: 150 }, text: '躲進教室門口的陰影裡（頭上會顯示「隱蔽中」），比較不容易被看到', until: 'move' },
+      { when: { x: 260 }, text: '等牠背對你，貼近按 E 暗殺——不會吵醒其他人', touch: '等牠背對你，貼近按「近戰」暗殺——不會吵醒其他人', until: 'takedown' },
+      { when: 'alert', text: '被發現了！衝到樓梯口，或把牠們全部打倒', until: 'move' },
     ],
   },
   {
@@ -155,8 +157,8 @@ export const PROLOGUE_STAGES: PrologueStage[] = [
     exitLabel: '樓梯 ▼ 1F',
     doneText: '下樓',
     hints: [
-      { when: 'start', text: '靠近教室的門按 F（或點門）用木板封住，封住的門牠們出不來', touch: '靠近教室的門，點門上的圖示用木板封住，封住的門牠們出不來' },
-      { when: { seconds: 9 }, text: '門被撞開了就打——別停在原地被前後夾住' },
+      { when: 'start', text: '靠近教室的門按 F（或點門）用木板封住，封住的門牠們出不來', touch: '靠近教室的門，點門上的圖示用木板封住，封住的門牠們出不來', until: 'interact' },
+      { when: { seconds: 9 }, text: '門被撞開了就打——別停在原地被前後夾住', until: 'move' },
     ],
   },
   {
@@ -175,9 +177,9 @@ export const PROLOGUE_STAGES: PrologueStage[] = [
     reinforce: { ids: ['basic', 'basic', 'runner'], count: 14, every: 2.2, delay: 2 },
     doneText: '校門開了！',
     hints: [
-      { when: 'start', text: '馬達的聲音把整棟樓的霧屍都引來了。前後都會來，撐住！' },
-      { when: { seconds: 12 }, text: '別被夾在中間：往人少的那邊退，一邊退一邊揮' },
-      { when: { seconds: 26 }, text: '快好了——再撐一下！' },
+      { when: 'start', text: '馬達的聲音把整棟樓的霧屍都引來了。前後都會來，撐住！', until: 'move' },
+      { when: { seconds: 12 }, text: '別被夾在中間：往人少的那邊退，一邊退一邊揮', until: 'move' },
+      { when: { seconds: 26 }, text: '快好了——再撐一下！', until: 'move' },
     ],
   },
 ];

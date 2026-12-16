@@ -142,7 +142,7 @@ export const ANIMAL_SEQS = {
 } as const;
 
 // ── 隊員／馬克（執行期由單張底圖生成，見 src/art/CrewArt.ts）────────────
-/** 隊員貼圖影格佈局：0 站姿、1–2 呼吸、3–14 走路 12 格、15–18 受擊、19–26 倒地、27–29 開火身體後座 */
+/** 隊員貼圖影格佈局：0 站姿、1–2 呼吸、3–14 走路 12 格、15–18 受擊、19–26 倒地、27–29 開火身體後座、30–37 近戰揮擊 8 格 */
 export const CREW_FRAMES = {
   idle: 0,
   breath: [1, 2],
@@ -154,5 +154,52 @@ export const CREW_FRAMES = {
   deathCount: 8,
   shootStart: 27,
   shootCount: 3,
-  total: 30,
+  meleeStart: 30,
+  meleeCount: 8,
+  total: 38,
 } as const;
+
+/**
+ * 近戰身體揮擊 8 格的姿勢參數（邏輯像素，CrewArt.expandCrewFrames 烘焙用）：
+ * 0 備戰微扭、1–2 蓄力（身體後扭、重心後移）、3 出手、4 打擊幀（前傾＋重心前壓，
+ * 對齊 WeaponRig 手臂掃到正前方、active 中段）、5 跟隨、6–7 收招。
+ * twist 是上半身繞垂直軸的扭轉（水平壓縮量，負＝反扭過頭）；shift 是重心水平位移；
+ * head 是頭部相對軀幹的滯後／前探。18 種底圖與馬克共用同一組參數。
+ */
+export interface CrewMeleePose {
+  bob: number;
+  lean: number;
+  swing: number;
+  liftFront: number;
+  liftBack: number;
+  crouch: number;
+  shift: number;
+  twist: number;
+  head: number;
+}
+export const CREW_MELEE_POSES: CrewMeleePose[] = [
+  { bob: 0, lean: -1, swing: -1, liftFront: 0, liftBack: 0, crouch: 0.5, shift: -0.5, twist: 0.06, head: 0 },
+  { bob: 0.5, lean: -3, swing: -2, liftFront: 0, liftBack: 0, crouch: 1, shift: -1.5, twist: 0.14, head: -0.5 },
+  { bob: 0.5, lean: -4.5, swing: -2.5, liftFront: 0, liftBack: 0, crouch: 1.5, shift: -2, twist: 0.2, head: -1 },
+  { bob: 0, lean: 0, swing: 0.5, liftFront: 0, liftBack: 0.5, crouch: 0.5, shift: 0, twist: 0.05, head: 0 },
+  { bob: 0, lean: 5, swing: 3, liftFront: 0, liftBack: 1.5, crouch: 1, shift: 2, twist: -0.06, head: 1 },
+  { bob: 0.5, lean: 6, swing: 3.5, liftFront: 0, liftBack: 2, crouch: 1.5, shift: 2.5, twist: -0.1, head: 1 },
+  { bob: 0, lean: 3, swing: 1.5, liftFront: 0, liftBack: 0.5, crouch: 0.5, shift: 1, twist: -0.04, head: 0.5 },
+  { bob: 0, lean: 1, swing: 0.5, liftFront: 0, liftBack: 0, crouch: 0, shift: 0.5, twist: 0, head: 0 },
+];
+/** 打擊幀在 8 格中的索引（active 中段，手臂掃到正前方時） */
+export const CREW_MELEE_CONTACT = 4;
+
+/**
+ * 依近戰階段挑身體影格（回傳 0–7 的相對索引）。dir < 0 是反手回掃：
+ * 身體由前壓低姿反扭回來，用同一組影格倒序播。
+ */
+export function crewMeleeFrame(phase: string, k: number, dir = 1): number {
+  const c = Math.min(0.999, Math.max(0, k));
+  let f: number;
+  if (phase === 'ready') f = 0;
+  else if (phase === 'windup') f = c < 0.4 ? 0 : c < 0.75 ? 1 : 2;
+  else if (phase === 'active') f = c < 0.35 ? 3 : c < 0.7 ? CREW_MELEE_CONTACT : 5;
+  else f = c < 0.4 ? 5 : c < 0.75 ? 6 : 7; // recovery
+  return dir < 0 && phase !== 'ready' ? CREW_FRAMES.meleeCount - 1 - f : f;
+}

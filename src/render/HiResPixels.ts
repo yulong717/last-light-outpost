@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { HIRES_K, isHiRes, shrinkTexture } from './HiResAssets';
+import { HIRES_K, MAX_TEXTURE_SIZE, isHiRes, shrinkTexture } from './HiResAssets';
 
 /**
  * 給「直接讀貼圖像素、用 64 座標合成」的程式（ZombieComposer、ZombieGore、CrewArt、MeleeGrip、WeaponArt）用的倍率工具。
@@ -22,14 +22,32 @@ export function texK(scene: Phaser.Scene, key: string): number {
   return isHiRes(scene, key) ? HIRES_K : 1;
 }
 
-/** 讀出貼圖原始像素（不縮） */
+/**
+ * 讀出貼圖原始像素（不縮）。
+ * 超寬影格表被折成多列打包時（HiResAssets.wrapOversizedSheet／下面 addHiResCanvas），
+ * 依影格順序還原成單列，呼叫端照舊用「第 f 格在 x = f × 格寬」讀像素。
+ */
 export function nativePixels(scene: Phaser.Scene, key: string): ImageData {
-  const src = scene.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  const tex = scene.textures.get(key);
+  const src = tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  const K = texK(scene, key);
+  const names = tex.getFrameNames().filter((n) => /^\d+$/.test(n)).sort((a, b) => Number(a) - Number(b));
+  const frames = names.map((n) => tex.get(n));
+  const wrapped = frames.length > 1 && frames.some((f) => f.cutY > 0);
   const cv = document.createElement('canvas');
-  cv.width = src.width;
-  cv.height = src.height;
+  if (!wrapped) {
+    cv.width = src.width;
+    cv.height = src.height;
+    const cx = cv.getContext('2d', { willReadFrequently: true })!;
+    cx.drawImage(src, 0, 0);
+    return cx.getImageData(0, 0, cv.width, cv.height);
+  }
+  const fw = Math.round(frames[0].cutWidth * K);
+  const fh = Math.round(frames[0].cutHeight * K);
+  cv.width = fw * frames.length;
+  cv.height = fh;
   const cx = cv.getContext('2d', { willReadFrequently: true })!;
-  cx.drawImage(src, 0, 0);
+  frames.forEach((f, i) => cx.drawImage(src, f.cutX, f.cutY, fw, fh, i * fw, 0, fw, fh));
   return cx.getImageData(0, 0, cv.width, cv.height);
 }
 
@@ -183,6 +201,39 @@ export function addHiResCanvas(
   K: number,
   frames: [string | number, number, number, number, number][],
 ): Phaser.Textures.CanvasTexture {
+  // 合成結果超寬（霧屍 69 格 × 128 = 8832 > WebGL 上限 8192）會整張變黑：
+  // 依影格折成多列重新打包，讀像素時 nativePixels 會還原成單列
+  if (frames.length > 1 && (cv.width > MAX_TEXTURE_SIZE || cv.height > MAX_TEXTURE_SIZE)) {
+    const packed = document.createElement('canvas');
+    const placed: [string | number, number, number, number, number][] = [];
+    let x = 0;
+    let y = 0;
+    let rowH = 0;
+    let maxX = 0;
+    for (const [n, fx, fy, w, h] of frames) {
+      const pw = w * K;
+      const ph = h * K;
+      if (x + pw > MAX_TEXTURE_SIZE && x > 0) {
+        x = 0;
+        y += rowH;
+        rowH = 0;
+      }
+      placed.push([n, fx, fy, x, y]);
+      x += pw;
+      maxX = Math.max(maxX, x);
+      rowH = Math.max(rowH, ph);
+    }
+    packed.width = maxX;
+    packed.height = y + rowH;
+    const pcx = packed.getContext('2d')!;
+    frames.forEach(([, fx, fy, w, h], i) => {
+      pcx.drawImage(cv, fx * K, fy * K, w * K, h * K, placed[i][3], placed[i][4], w * K, h * K);
+    });
+    const tex = scene.textures.addCanvas(key, packed)!;
+    frames.forEach(([n, , , w, h], i) => tex.add(n, 0, placed[i][3], placed[i][4], w * K, h * K));
+    shrinkTexture(tex, K);
+    return tex;
+  }
   const tex = scene.textures.addCanvas(key, cv)!;
   for (const [n, x, y, w, h] of frames) tex.add(n, 0, x * K, y * K, w * K, h * K);
   shrinkTexture(tex, K);

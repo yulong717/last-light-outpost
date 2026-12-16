@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { LANE_TOP, WORLD_WIDTH, floorOf } from '../../config';
 import { splitUiObjects } from '../../render/RenderScale';
-import { ECONOMY } from '../../data/buildings';
+import { ECONOMY, SLOW_FLOOR, killScrapMul, nightBonusFor } from '../../data/buildings';
 import { scrapFor } from '../../systems/ZombieFactory';
 import { Zombie, type ZombieContext } from '../../entities/Zombie';
 import { GameEvents } from '../../systems/GameEvents';
@@ -38,7 +38,7 @@ export function zombieContext(self: DefenseScene, front: Front = self.fronts[0],
       blockX: stair.x0,
       hitBlock: () => {},
       blockerFor: (x, y) => self.outpost.blockerFor(x, y, stair.x0, front.side),
-      speedMul: (x, y) => self.outpost.speedMul(x, y) * self.terrain.speedMul(x, y),
+      speedMul: (x, y) => Math.max(SLOW_FLOOR, self.outpost.speedMul(x, y) * self.terrain.speedMul(x, y)),
       player: { x: self.player.footX, y: self.player.footY, alive: self.player.alive && same(self.player.footY) },
       hitPlayer: (d, fromX, fromY, src) => (self.heroSys ? self.heroSys.hitPlayer(d, fromX, fromY, src) : self.player.takeDamage(d, fromX, fromY)),
       others: [...self.companions.targets(), ...self.props.lureTargets(), ...(self.rescue?.targets() ?? [])].filter((t) => same(t.y)),
@@ -80,7 +80,7 @@ export function zombieContext(self: DefenseScene, front: Front = self.fronts[0],
   return {
     ...blocker,
     blockerFor: (x, y) => self.outpost.blockerFor(x, y, minFront, front.side),
-    speedMul: (x, y) => self.outpost.speedMul(x, y) * self.terrain.speedMul(x, y),
+    speedMul: (x, y) => Math.max(SLOW_FLOOR, self.outpost.speedMul(x, y) * self.terrain.speedMul(x, y)),
     player: { x: self.player.footX, y: self.player.footY, alive: self.player.alive && same(self.player.footY) },
     // 受擊回饋（震動、紅邊、卡肉）在 wireFeedback() 裡訂閱 player:hurt
     hitPlayer: (d, fromX, fromY, src) => (self.heroSys ? self.heroSys.hitPlayer(d, fromX, fromY, src) : self.player.takeDamage(d, fromX, fromY)),
@@ -269,10 +269,18 @@ export function update(self: DefenseScene, _time: number, deltaMs: number): void
 export function collectScrap(self: DefenseScene): void {
   for (const z of self.zombies) {
     if (!z.dead) continue;
-    const n = scrapFor(z.spec);
+    const base = scrapFor(z.spec);
+    if (base <= 0) continue;
+    // 同夜擊殺遞減：前 30 隻全額、31–60 隻半額、61 隻後四分之一（ECONOMY.killTiers）。
+    // 小數先累積，滿 1 才跳字入帳，低價霧屍在後段不會被捨成 0。
+    self.scrapKillIndex += 1;
+    self.scrapCarry += base * killScrapMul(self.scrapKillIndex);
+    const n = Math.floor(self.scrapCarry);
     if (n <= 0) continue;
+    self.scrapCarry -= n;
     GameState.data.scrap += n;
     self.scrapEarned += n;
+    self.scrapFromKills += n;
     self.fx.popText(z.footX, z.footY - 56 * (z.def.scale ?? 1), `+${n}`, '#f5d76e');
   }
   // 職業霧屍有機率掉出生前的裝備（警察掉手槍彈、士兵掉步槍彈…）
@@ -330,8 +338,19 @@ export function finish(self: DefenseScene, survived: boolean): void {
     self.drops.collectAll(self.player.footX, self.player.footY);
     // 十字弓的箭：天亮後把插在地上、屍體上的都撿回來
     self.bolts?.collectAll();
-    GameState.data.scrap += ECONOMY.nightBonus;
-    self.scrapEarned += ECONOMY.nightBonus;
+    // 守夜獎勵掛鉤路障完整度（所有路障平均；沒有路障的據點算全滿）
+    const bars = self.fronts.map((f) => f.barricade).filter((b) => b !== undefined);
+    const integrity = bars.length ? bars.reduce((a, b) => a + Math.max(0, b.hp) / b.maxHp, 0) / bars.length : 1;
+    const bonus = nightBonusFor(integrity);
+    GameState.data.scrap += bonus;
+    self.scrapEarned += bonus;
+    self.nightBonus = bonus;
+    self.barricadeIntegrity = integrity;
+    // 建築維護費（砲塔／照明燈）：後期出口，天亮一次扣清，不扣成負數
+    const upkeep = Math.min(GameState.data.scrap, self.outpost.nightlyUpkeep());
+    GameState.data.scrap -= upkeep;
+    self.scrapEarned -= upkeep;
+    self.upkeepPaid = upkeep;
     // 拾荒好手：多帶回一點廢料
     for (const b of self.companions.scavengeBonus()) {
       GameState.data.scrap += b.amount;
@@ -341,13 +360,22 @@ export function finish(self: DefenseScene, survived: boolean): void {
     // 新的一天直接在這裡開：探索時段補滿、換情報、負傷隊員休養，再入帳附近撿拾的廢料（結算後自動回路線圖）
     GameState.startNewDay();
     GameState.data.scrap += ECONOMY.dailySalvage;
+    // 撐過了：第一場防守旗標完成、入夜前快照作廢，繼續遊戲回大地圖新的一天
+    GameState.data.flags.firstNightDone = true;
+    delete GameState.data.nightSnapshot;
+    GameState.setResume({ scene: 'exploreMap' });
     GameState.save();
   }
+  // 死亡不存檔：localStorage 留著入夜前快照那份，繼續遊戲／重打今晚都回到入夜前
   const data: GameOverData = {
     survived,
     kills: self.kills,
     headshots: self.headshots,
     scrapEarned: self.scrapEarned,
+    scrapFromKills: self.scrapFromKills,
+    nightBonus: survived ? self.nightBonus : 0,
+    barricadeIntegrity: survived ? self.barricadeIntegrity : undefined,
+    upkeep: survived ? self.upkeepPaid : 0,
     salvage: survived ? ECONOMY.dailySalvage : 0,
   };
   self.time.delayedCall(800, () => self.scene.start('GameOver', data));

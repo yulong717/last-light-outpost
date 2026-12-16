@@ -451,7 +451,7 @@ export class WeaponSystem {
           fx?.freeze(KILL_STOP.ms);
         }
       }
-      GameEvents.of(this.scene).emit('enemy:hit', { enemyId: h.z.def.id, x: h.x, y: h.y, damage: info.amount, headshot: head, killed });
+      GameEvents.of(this.scene).emit('enemy:hit', { enemyId: h.z.def.id, x: h.x, y: h.y, damage: info.amount, headshot: head, killed, armored: h.z.lastArmorRatio });
       if (!fx) this.spawnHitSpark(h.x, h.y, head);
       endX = h.x;
       endY = h.y;

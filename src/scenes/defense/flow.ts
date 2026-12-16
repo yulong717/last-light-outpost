@@ -26,6 +26,7 @@ import { RescueEvent } from '../../systems/RescueEvent';
 import { Tutorial } from '../../systems/Tutorial';
 import type { DefenseScene, DefenseSceneData } from '../DefenseScene';
 import { showSideTags, spawnZombie } from './field';
+import { AudioManager } from '../../audio/AudioManager';
 import { BASE_X } from './shared';
 
 /**
@@ -65,6 +66,7 @@ export function finishTutorial(self: DefenseScene, skipped = false): void {
     for (const b of st.buildings) b.hp = snap.buildings.find((s) => s.slot === b.slot)?.hp ?? b.hp;
   }
   st.tutorialDone = true;
+  GameState.setResume({ scene: 'defenseDay' });
   GameState.save();
   self.fogFront.recede();
   GameEvents.of(self).emit('game:over', { survived: true });
@@ -80,6 +82,10 @@ export function finishTutorial(self: DefenseScene, skipped = false): void {
 /** 白天：布置據點（新的一天在夜晚結算時就開好了，見 update.ts finish） */
 export function startDay(self: DefenseScene): void {
   self.phase = 'day';
+  AudioManager.setMood('day'); // 白天布置：明亮配樂（入夜才切 night）
+  // 存檔落點：繼續遊戲回到據點白天布置（建築／路障狀態都在 GameState 裡）
+  GameState.setResume({ scene: 'defenseDay' });
+  GameState.save();
   // 黃昏的暖色濾鏡，入夜時淡掉
   self.dusk = self.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xff9a4a, 0.1).setOrigin(0).setScrollFactor(0).setDepth(89);
   self.build.enter();
@@ -131,6 +137,7 @@ export function isStoryOpen(self: DefenseScene): boolean {
 export function goExplore(self: DefenseScene): void {
   if (self.phase !== 'day' || self.ended || isStoryOpen(self)) return;
   self.outpost.persist();
+  GameState.setResume({ scene: 'exploreMap' });
   GameState.save();
   self.cameras.main.fadeOut(250, 0, 0, 0);
   self.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => self.scene.start('ExploreMap'));
@@ -159,6 +166,8 @@ export function idleBonus(self: DefenseScene): void {
 export function startNight(self: DefenseScene, tutorial = false): void {
   if (self.phase === 'night' || self.ended || isStoryOpen(self)) return;
   self.phase = 'night';
+  AudioManager.setIntensity(0);
+  AudioManager.setMood('night');
   self.build.exit();
   for (const t of self.sideTags) t.destroy();
   self.sideTags = [];
@@ -174,6 +183,8 @@ export function startNight(self: DefenseScene, tutorial = false): void {
   } else {
     idleBonus(self);
     self.outpost.persist();
+    // 入夜前快照：死亡重打今晚／中途關掉遊戲都回到入夜前的布置狀態
+    GameState.captureNightSnapshot();
     GameState.save();
   }
   self.scene.stop('BuildUI');

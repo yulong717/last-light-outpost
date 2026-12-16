@@ -7,7 +7,7 @@ import type { CrewLook } from '../data/crewLooks';
 import { CREW_BASE_ANCHORS } from '../data/crewBaseAnchors';
 import { isArmless, markArmless } from './WeaponArt';
 import { addHiResCanvas, canvasOf, downK, liftK, nativePixels, texK } from '../render/HiResPixels';
-import { CREW_FRAMES } from './frameAnim';
+import { CREW_FRAMES, CREW_MELEE_POSES } from './frameAnim';
 
 /** 新風格隊員底圖（無手臂）：WeaponRig 前肩離腳底的高度，同新風格阿凱 */
 export const CREW_SHOULDER = 44;
@@ -169,7 +169,7 @@ function paintHangingArms(scene: Phaser.Scene, key: string, colors: PaintedCrew[
   };
   const sy = foot - CREW_SHOULDER;
   for (let f = 0; f < frames; f++) {
-    if (f >= CREW_FRAMES.deathStart && f < CREW_FRAMES.shootStart) continue; // 倒地格不畫站姿手臂
+    if ((f >= CREW_FRAMES.deathStart && f < CREW_FRAMES.shootStart) || f >= CREW_FRAMES.meleeStart) continue; // 倒地／近戰格不畫站姿手臂
     const ox = f * FRAME * K;
     const swing = f >= CREW_FRAMES.walkStart && f < CREW_FRAMES.walkStart + CREW_FRAMES.walkCount
       ? Math.sin(((f - CREW_FRAMES.walkStart) / CREW_FRAMES.walkCount) * Math.PI * 2) * 2
@@ -254,7 +254,8 @@ export function paintedArmColors(key: string): PaintedCrew['colors'] | undefined
 /**
  * 隊員／馬克逐格影格生成（2026-12-16）：底圖只有一張站姿，依錨點把身體分成
  * 上半身與左右腿，烘焙出走路 12 格（雙腿交替剪切＋抬腳、上身起伏前傾）、
- * 受擊 4 格（後仰下蹲）、倒地 8 格（繞腳底逐格倒下）、開火後座 3 格。
+ * 受擊 4 格（後仰下蹲）、倒地 8 格（繞腳底逐格倒下）、開火後座 3 格、
+ * 近戰揮擊 8 格（身體扭轉／前傾／重心移動，見 frameAnim.CREW_MELEE_POSES）。
  * 影格佈局見 frameAnim.CREW_FRAMES；每格都是完整像素圖，播放時不再靠
  * 整體浮動／旋轉冒充動作。換裝在這之前完成，所以每個人外觀都跟著走。
  */
@@ -266,6 +267,9 @@ interface CrewPose {
   liftBack: number;
   crouch: number; // 上半身下壓（邏輯像素）
   rotate: number; // 繞腳底旋轉（度，負 = 往後倒）
+  shift?: number; // 重心水平位移（邏輯像素，正 = 往前壓；腳底位移較小）
+  twist?: number; // 上半身繞垂直軸扭轉（水平壓縮量 0–0.2，負 = 反扭）
+  head?: number; // 頭部相對軀幹的滯後（負）／前探（正，邏輯像素）
 }
 
 function expandCrewFrames(img: ImageData, F: number, a: { cx: number; neckY: number; waistY: number }, K: number): ImageData {
@@ -309,6 +313,8 @@ function expandCrewFrames(img: ImageData, F: number, a: { cx: number; neckY: num
     { bob: 0.5, lean: -3.5, swing: -1.5, liftFront: 0, liftBack: 0, crouch: 1, rotate: 0 },
     { bob: 0, lean: -1, swing: -0.5, liftFront: 0, liftBack: 0, crouch: 0, rotate: 0 },
   );
+  // 近戰揮擊 8 格：備戰 → 蓄力後扭 → 出手 → 打擊幀前壓 → 跟隨 → 收招（參數見 frameAnim）
+  for (const m of CREW_MELEE_POSES) poses.push({ ...m, rotate: 0 });
 
   poses.forEach((pose, frame) => {
     const ox = frame * F;
@@ -330,12 +336,21 @@ function expandCrewFrames(img: ImageData, F: number, a: { cx: number; neckY: num
           let dy = y;
           if (y <= waist) {
             const k = (waist - y) / Math.max(1, waist);
-            dx += pose.lean * K * k;
+            dx += (pose.lean * k + (pose.shift ?? 0)) * K;
+            // 扭轉：越靠肩膀壓得越窄（繞身體中線），像上半身轉過去
+            if (pose.twist) {
+              const axis = cx + (pose.shift ?? 0) * K;
+              dx = axis + (dx - axis) * (1 - pose.twist * k);
+            }
+            // 頭部滯後／前探：脖子以上再多移一點
+            const neck = a.neckY * K;
+            if (pose.head && y < neck) dx += pose.head * K * ((neck - y) / Math.max(1, neck));
             dy += pose.bob * K + pose.crouch * K * k;
           } else {
             const front = x >= cx;
             const k = (y - waist) / Math.max(1, F - waist);
-            dx += (front ? pose.swing : -pose.swing) * K * k;
+            // 重心位移：髖部跟著移、腳底只移三成（前腳踩住、後腳跟抬）
+            dx += ((front ? pose.swing : -pose.swing) * k + (pose.shift ?? 0) * (1 - k * 0.7)) * K;
             dy -= (front ? pose.liftFront : pose.liftBack) * K * k * k;
             dy += pose.bob * K * (1 - k) * 0.4;
           }

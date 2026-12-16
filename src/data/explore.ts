@@ -44,7 +44,8 @@ export const SUPPLIES: Record<SupplyId, SupplyDef> = {
 export const MEDKIT_HEAL = 45;
 
 /** 軍械庫商店的物資價格（廢料）。商店只賣彈藥和物資，武器要自己去撿 */
-export const SUPPLY_PRICE: Record<SupplyId, number> = { medkit: 25, lockpick: 15, decoy: 12 };
+/** 商店定價（廢料）。醫療包回復 45 生命，15 廢料＝3 生命/廢料；舊價 25 比開鎖工具還貴、幾乎沒人買 */
+export const SUPPLY_PRICE: Record<SupplyId, number> = { medkit: 15, lockpick: 15, decoy: 12 };
 
 // ── 掉落 ───────────────────────────────────────────────
 

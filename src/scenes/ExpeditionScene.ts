@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { playComic } from './ComicScene';
 import { storyComic } from '../comic/storyComic';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
@@ -22,6 +23,7 @@ import type { ExploreFieldData, FieldResult } from './ExploreFieldScene';
 import type { QteData } from './QteScene';
 import type { LockData } from './LockScene';
 import type { SiegeData, SiegeResult } from './SiegeScene';
+import { installPause } from './PauseScene';
 
 /** 事件卡放右邊，左邊留給場景插圖（事件寫到的東西都畫在這裡） */
 const CARD_X = 316;
@@ -59,6 +61,10 @@ export class ExpeditionScene extends Phaser.Scene {
     super('Expedition');
   }
 
+  preload(): void {
+    preloadAssetPacks(this, ['exploreArt'], '出發搜刮…');
+  }
+
   create(): void {
     const exp = Expedition.current;
     if (!exp) {
@@ -67,7 +73,7 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     this.exp = exp;
     this.event = null;
-    AudioManager.setMood('menu');
+    AudioManager.setMood('explore');
     this.cameras.main.fadeIn(300, 0, 0, 0);
     this.backdropFor = '';
     this.drawBackdrop(null);
@@ -85,6 +91,12 @@ export class ExpeditionScene extends Phaser.Scene {
 
     this.hud = this.add.container(0, 0).setDepth(100);
     this.card = this.add.container(0, 0).setDepth(100);
+    // 共用暫停（小遊戲／探索關卡進行中 input 被關掉，那時由子場景自己的暫停接手）
+    installPause(this, {
+      mode: 'expedition',
+      title: `探索：${exp.zone.name}`,
+      canPause: () => this.input.enabled,
+    });
     this.refreshHud();
     this.showApproach();
   }
@@ -320,7 +332,7 @@ export class ExpeditionScene extends Phaser.Scene {
       onDone: (r: FieldResult) => {
         this.scene.wake();
         this.cameras.main.fadeIn(250, 0, 0, 0);
-        AudioManager.setMood('menu');
+        AudioManager.setMood('explore');
         if (r.result === 'down') {
           this.exp.hp = 0;
           this.showDown();
@@ -439,7 +451,7 @@ export class ExpeditionScene extends Phaser.Scene {
           onDone: (r: SiegeResult) => {
             this.scene.wake();
             this.cameras.main.fadeIn(250, 0, 0, 0);
-            AudioManager.setMood('menu');
+            AudioManager.setMood('explore');
             if (r === 'down') {
               this.exp.hp = 0;
               this.showDown();
@@ -470,7 +482,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private afterField(ev: ExploreEvent, r: FieldResult, success: Outcome, clean?: Outcome): void {
     this.scene.wake();
     this.cameras.main.fadeIn(250, 0, 0, 0);
-    AudioManager.setMood('menu');
+    AudioManager.setMood('explore');
     if (r.result === 'down') {
       this.exp.hp = 0;
       this.showDown();

@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
 import { isPointerOverUI } from '../input/InputManager';
 
-type HitKind = 'hit' | 'kill' | 'headshot';
+type HitKind = 'hit' | 'kill' | 'headshot' | 'armor';
 
 /**
  * 準星（世界座標，畫在瞄準點上）：
  * - 四根短線的間距反映目前散射：連射、移動時張開，站定後收回
- * - 命中時閃一個 ✕（白＝命中、紅＝擊殺、金＝爆頭），開槍時整個準星彈一下
+ * - 命中時閃一個 ✕（白＝命中、紅＝擊殺、金＝爆頭、灰＝打在護甲上被吸收），開槍時整個準星彈一下
  * 手機版顯示在最後一次瞄準的位置。
  *
  * 電腦版的系統游標不隱藏（隱藏後在近戰模式、結算畫面、暫停時會找不到滑鼠）：
@@ -67,7 +67,8 @@ export class Crosshair {
 
   /** 命中確認；同一槍多次命中取最重要的那種 */
   hit(kind: HitKind): void {
-    const rank = { hit: 0, kill: 1, headshot: 2 };
+    // 護甲灰叉壓過爆頭金叉（打頭盔要先知道沒打穿），擊殺紅叉最高
+    const rank = { hit: 0, headshot: 1, armor: 2, kill: 3 };
     if (this.markT <= 0 || rank[kind] >= rank[this.markKind]) this.markKind = kind;
     this.markT = kind === 'hit' ? 0.12 : 0.22;
   }
@@ -107,9 +108,14 @@ export class Crosshair {
     g.fillStyle(0xffffff, 0.9).fillRect(cx, cy, 1, 1);
 
     if (this.markT > 0) {
-      const color = this.markKind === 'headshot' ? 0xffd24a : this.markKind === 'kill' ? 0xff4b4b : 0xffffff;
+      const color = this.markKind === 'headshot' ? 0xffd24a : this.markKind === 'kill' ? 0xff4b4b : this.markKind === 'armor' ? 0x9aa3ad : 0xffffff;
       const r0 = 3;
       const r1 = this.markKind === 'hit' ? 6 : 8;
+      // 護甲：叉外再加一圈灰菱形，和命中點的灰標記同語言
+      if (this.markKind === 'armor') {
+        g.lineStyle(1, 0x9aa3ad, 0.9);
+        g.strokePoints([{ x: cx, y: cy - 10 }, { x: cx + 8, y: cy }, { x: cx, y: cy + 10 }, { x: cx - 8, y: cy }], true);
+      }
       g.lineStyle(3, 0x000000, 0.5);
       this.drawX(cx, cy, r0, r1);
       g.lineStyle(1, color, 1);

@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { uiButton, uiPanel } from '../explore/ui';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import {
   AMMO,
   FIREARMS,
+  companionGunFor,
   MELEE,
   fullReloadTime,
   getFirearm,
@@ -133,6 +135,10 @@ export class ArmoryScene extends Phaser.Scene {
     super('Armory');
   }
 
+  preload(): void {
+    preloadAssetPacks(this, ['armoryDisplay'], '打開軍械庫…');
+  }
+
   init(data: ArmoryData): void {
     this.onChange = data.onChange;
   }
@@ -162,6 +168,7 @@ export class ArmoryScene extends Phaser.Scene {
   }
 
   private changed(): void {
+    GameState.save();
     this.onChange();
     this.redraw();
   }
@@ -375,7 +382,11 @@ export class ArmoryScene extends Phaser.Scene {
     const reserve = d.infiniteReserve && !st.armory.finitePistol ? '無限' : `${st.armory.ammo[d.ammo]}`;
     y = this.chips(x, y, w, gunTags(d));
     this.text(x, y + 2, `彈匣 ${d.magazine}　${AMMO[d.ammo].name}　備彈 ${reserve}`, 7, '#90a4ae');
-    if (d.scope) this.text(x, y + 14, this.sys.game.device.input.touch ? '「瞄準」鍵開鏡，游標推到畫面邊緣看整張地圖' : 'Z 鍵開鏡，游標推到畫面邊緣看整張地圖', 7, '#ffd180');
+    // 隊員版有類型火力上限（重武器折扣最深），配槍前先講清楚，免得巴雷特給隊員不如預期
+    const cg = companionGunFor(d.id);
+    const scale = cg.damageScale ?? 1;
+    this.text(x, y + 14, `隊員使用：傷害 ×${scale.toFixed(2)}，持續火力上限 ${cg.dpsCap}/秒`, 7, scale < 0.6 ? '#ffcc80' : '#90a4ae');
+    if (d.scope) this.text(x, y + 26, this.sys.game.device.input.touch ? '「瞄準」鍵開鏡，游標推到畫面邊緣看整張地圖' : 'Z 鍵開鏡，游標推到畫面邊緣看整張地圖', 7, '#ffd180');
     const by = PY + PH - 38;
     if (!GameState.owns(d.id)) {
       this.whereHint(x, by, w, d.found.where);

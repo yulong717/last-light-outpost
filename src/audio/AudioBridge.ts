@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config';
 import { GameEvents } from '../systems/GameEvents';
 import { getFirearm } from '../data/weapons';
-import { AudioManager } from './AudioManager';
+import { AudioManager, type Mood } from './AudioManager';
 
 /**
  * 把遊戲事件翻譯成聲音。掛在戰鬥場景上：
@@ -13,7 +13,8 @@ import { AudioManager } from './AudioManager';
  * 換彈聲依武器的裝填方式（換彈匣／一顆顆塞／左輪／雙管／彈鏈）自動挑。
  */
 
-export function attachAudio(scene: Phaser.Scene): void {
+/** mood：進場的音樂氛圍；null = 不切（DefenseScene 白天／夜晚由 flow.ts 依階段切） */
+export function attachAudio(scene: Phaser.Scene, mood: Mood | null = 'night'): void {
   const cam = scene.cameras.main;
   let alive = 0;
 
@@ -122,8 +123,10 @@ export function attachAudio(scene: Phaser.Scene): void {
       play('zombie_groan', e.x, { semitones: kindPitch(e.enemyId) + 4, volume: 0.55 });
     })
     .on('enemy:hit', (e) => {
-      play('flesh_hit', e.x);
-      if (e.headshot) play('headshot', e.x, { volume: e.killed ? 1 : 0.7 });
+      // 打在護甲上：打肉聲壓到幾乎沒有，主角聽到的是 enemy:armor 的金屬鏘
+      const armored = (e.armored ?? 0) >= 0.25;
+      play('flesh_hit', e.x, { volume: armored ? 0.15 : 1 });
+      if (e.headshot && !armored) play('headshot', e.x, { volume: e.killed ? 1 : 0.7 });
     })
     .on('enemy:death', (e) => {
       alive = Math.max(0, alive - 1);
@@ -135,8 +138,11 @@ export function attachAudio(scene: Phaser.Scene): void {
         play('barricade_break', e.x, { semitones: 5, volume: 0.35 });
       }
     })
-    // 打在頭盔／背心上：金屬「鏘」（沿用路障受擊音，拉高音調）；頭盔飛走時更響
-    .on('enemy:armor', (e) => play('barricade_hit', e.x, { semitones: e.part === 'helmet' ? 12 : 8, volume: e.broke ? 0.9 : 0.45 }))
+    // 打在護甲上：專屬金屬鏘（頭盔最高、背心次之、消防衣／硬皮最悶）；打壞換破甲聲
+    .on('enemy:armor', (e) => {
+      if (e.broke) play('armor_break', e.x, { volume: 0.95 });
+      else play('armor_hit', e.x, { semitones: e.part === 'helmet' ? 5 : e.part === 'vest' ? 0 : -6, volume: 0.55 + 0.6 * (e.ratio ?? 0.4) });
+    })
     .on('enemy:burst', (e) => {
       play('barricade_break', e.x, { semitones: -7, volume: 0.9 });
       play('flesh_hit', e.x, { semitones: -5 });
@@ -183,5 +189,5 @@ export function attachAudio(scene: Phaser.Scene): void {
     });
 
   AudioManager.setIntensity(0);
-  AudioManager.setMood('night');
+  if (mood) AudioManager.setMood(mood);
 }

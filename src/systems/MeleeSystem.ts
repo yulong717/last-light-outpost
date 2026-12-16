@@ -68,7 +68,7 @@ const VICTIM_SHAKE = { light: 1, mid: 3, heavy: 4 };
  * - 揮擊中不能開槍；揮擊會打斷換彈匣（白換），一顆顆塞的保留已塞的
  */
 export class MeleeSystem {
-  readonly def: MeleeDef;
+  def: MeleeDef;
   stamina: number = STAMINA.max;
   /** 近戰模式：槍收起來，攻擊鍵改成揮擊 */
   stance = false;
@@ -182,6 +182,18 @@ export class MeleeSystem {
     if (on === this.stance) return;
     this.stance = on;
     GameEvents.of(this.scene).emit('player:weapon-switch', { weaponId: this.def.id });
+  }
+
+  /** 關卡中途撿到近戰武器（好運姐篇第三章的武士刀）：換掉手上這把並切到近戰模式 */
+  equip(id: string): void {
+    const def = getMelee(id);
+    if (!def) return;
+    this.def = def;
+    this.phase = 'idle';
+    this.chainIdx = 0;
+    this.chargeT = -1;
+    this.stanceLocked = false;
+    this.setStance(true);
   }
 
   /** 撿到槍之後解除鎖定，直接換成持槍 */
@@ -568,7 +580,7 @@ export class MeleeSystem {
         killsNow++;
       }
       if (execute) execNow = true;
-      bus.emit('enemy:hit', { enemyId: z.def.id, x: hx, y: hy, damage: info.amount, headshot: false, killed });
+      bus.emit('enemy:hit', { enemyId: z.def.id, x: hx, y: hy, damage: info.amount, headshot: false, killed, armored: z.lastArmorRatio });
       bus.emit('player:melee-hit', { weaponId: d.id, x: hx, y: hy, type: d.damageType, killed, execute, combo: this.chainIdx, finisher: fin });
       // 處決、衝撞不跳字：處決多噴一大片血霧，衝撞讓被撞的腳下揚塵（卡肉也會多頓一拍）
       if (execute) {

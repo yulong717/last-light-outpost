@@ -1,6 +1,7 @@
 import type { Loot } from './explore';
 import type { StageZombie } from './prologue';
 import { CASINO, CASINO_ITEMS } from './interiorCasino';
+import { CHAPTER_ITEMS, MALL, METRO, SHRINE } from './interiorChapters';
 
 /**
  * 好運姐篇的室內關卡：一棟建築＝一關，拆成好幾個房間（企劃見 docs/CAMPAIGNS.md §2、說明見 docs/INTERIOR.md）。
@@ -63,7 +64,13 @@ export type FixtureKind =
    * 老虎機（第二章地下賭場）：按 F 拉桿，中獎音樂響一陣子，把霧屍引過去（跟收音機一樣）。
    * trap：壞掉的機台，有電而且房間燈開著時，主角一走到前面就自己狂響（噪音陷阱）；關燈連機台一起斷電就不會響。
    */
-  | 'slot';
+  | 'slot'
+  /** 近戰武器：撿起來換成這把（第三章神明廳的武士刀）；give 是同時拿到的關卡道具 */
+  | 'melee'
+  /** 擲筊問路（第三章神明廳）：笑筊沒事、聖筊給提示並讓房裡霧屍放鬆警覺、陰筊吵到牠們；結果照次序輪 */
+  | 'divine'
+  /** 順序機關的一盞燈（第三章神明燈）：照 seq 順序點，全對給最後一盞的 give；點錯全部熄掉並出聲 */
+  | 'lamp';
 
 /** 房間裡可以按 F 的東西 */
 export interface Fixture {
@@ -90,6 +97,10 @@ export interface Fixture {
   rounds?: number;
   /** slot：壞掉的機台，走到前面會自己響 */
   trap?: boolean;
+  /** melee：哪把近戰武器（src/data/weapons.ts 的 MELEE） */
+  melee?: string;
+  /** lamp：順序機關的第幾盞（1 起算） */
+  seq?: number;
 }
 
 /**
@@ -115,12 +126,19 @@ export interface LuckSpot {
   art?: string;
   /** 漫畫格的字：竄出來那一格、撞完那一格 */
   lines: [string, string];
+  /** drop：砸下來的是什麼（結算文字用；沒填就是吊燈） */
+  what?: string;
 }
 
-/** 教學提示：主角第一次走到 x 附近時跳出來 */
+/** 教學提示：主角第一次走到 x 附近時進佇列（一次一件事、做到才消失，見 src/ui/TutorialQueue.ts） */
 export interface RoomTip {
   x: number;
+  /** 電腦版文字 */
   text: string;
+  /** 觸控版文字（沒填就用 text） */
+  touch?: string;
+  /** 做到這個動作才消失 */
+  until?: 'move' | 'hide' | 'light' | 'takedown' | 'interact' | 'flashlight';
 }
 
 export interface InteriorRoom {
@@ -171,6 +189,10 @@ export interface InteriorBuilding {
   nextTitle?: { title: string; lines: string[]; objective?: string };
   /** 沒有 next 時的「未完待續」：下一章叫什麼、最後一句旁白 */
   sequel?: { name: string; line: string };
+  /** 霧往上漲（第四章百貨）：每 every 秒霧漲一層，低樓層變暗、霧屍警覺；texts 是每一層的警告 */
+  fogRise?: { every: number; texts: string[] };
+  /** 本篇結尾（第五章三人會合）：逃出後先播這段漫畫，再進結算畫面（可直接接馬克篇） */
+  ending?: { title: string; lines: string[]; objective?: string };
   rooms: InteriorRoom[];
 }
 
@@ -179,6 +201,7 @@ export const INTERIOR_ITEMS: Record<string, InteriorItem> = {
   backkey: { id: 'backkey', name: '後門鑰匙', desc: '掛著「後巷」的小牌子。' },
   ticket: { id: 'ticket', name: '頭獎刮刮樂', desc: '那張還沒刮的刮刮樂。' },
   ...CASINO_ITEMS,
+  ...CHAPTER_ITEMS,
 };
 
 /** 彩券行＋樓上住家（好運姐篇第一章「頭獎」的雛形） */
@@ -366,9 +389,9 @@ const MARKET: InteriorBuilding = {
       ],
       passages: [{ id: 'east', kind: 'path', x: 535, label: '夜市裡面', to: { room: 'food', via: 'west' } }],
       tips: [
-        { x: 60, text: 'A／D 移動。燈下的霧屍走得慢，但牠也看得清楚你' },
-        { x: 140, text: '霧屍走過來了。靠近攤子按 F 躲進去，等牠走開' },
-        { x: 120, text: '按 F 關掉攤子的燈：暗處好藏，但霧屍會變快變兇' },
+        { x: 60, text: 'A／D 移動。燈下的霧屍走得慢，但牠也看得清楚你', touch: '左下搖桿移動。燈下的霧屍走得慢，但牠也看得清楚你', until: 'move' },
+        { x: 140, text: '霧屍走過來了。靠近攤子按 F 躲進去，等牠走開', touch: '霧屍走過來了。靠近攤子，點頭上的圖示躲進去，等牠走開', until: 'hide' },
+        { x: 120, text: '按 F 關掉攤子的燈：暗處好藏，但霧屍會變快變兇', touch: '點開關的圖示關掉攤子的燈：暗處好藏，但霧屍會變快變兇', until: 'light' },
       ],
     },
     {
@@ -398,8 +421,8 @@ const MARKET: InteriorBuilding = {
         { id: 'east', kind: 'path', x: 575, label: '夜市口', to: { room: 'gate', via: 'west' } },
       ],
       tips: [
-        { x: 170, text: '牠背對你。空手也能從背後按 E 撞昏牠（昏 7 秒，殺不死）' },
-        { x: 330, text: '出口那隻不肯走：打開收音機把牠引開，或面向牠推倒攤架砸下去' },
+        { x: 170, text: '牠背對你。空手也能從背後按 E 撞昏牠（昏 7 秒，殺不死）', touch: '牠背對你。空手也能從背後按「近戰」撞昏牠（昏 7 秒，殺不死）', until: 'takedown' },
+        { x: 330, text: '出口那隻不肯走：按 F 打開收音機把牠引開，或面向牠推倒攤架砸下去', touch: '出口那隻不肯走：點收音機的圖示把牠引開，或面向牠推倒攤架砸下去', until: 'interact' },
       ],
     },
     {
@@ -436,14 +459,14 @@ const MARKET: InteriorBuilding = {
         },
       ],
       tips: [
-        { x: 90, text: 'L 開手電筒：照到的霧屍會僵一下，但牠們也看得到你' },
-        { x: 250, text: '三隻擋在路口……躲不過去了' },
+        { x: 90, text: 'L 開手電筒：照到的霧屍會僵一下，但牠們也看得到你', touch: '點「手電」開手電筒：照到的霧屍會僵一下，但牠們也看得到你', until: 'flashlight' },
+        { x: 250, text: '三隻擋在路口……躲不過去了', until: 'move' },
       ],
     },
   ],
 };
 
-export const INTERIORS: Record<string, InteriorBuilding> = { market: MARKET, lottery: LOTTERY, casino: CASINO };
+export const INTERIORS: Record<string, InteriorBuilding> = { market: MARKET, lottery: LOTTERY, casino: CASINO, shrine: SHRINE, mall: MALL, metro: METRO };
 
 export function getRoom(b: InteriorBuilding, id: string): InteriorRoom {
   const r = b.rooms.find((x) => x.id === id);

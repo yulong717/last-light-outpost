@@ -1,4 +1,4 @@
-import { PROFESSIONS } from './zombies';
+import { MUTATIONS, PROFESSIONS, mutationChance, secondMutationChance } from './zombies';
 export interface SpawnGroup {
   enemy: string;
   count: number;
@@ -58,30 +58,80 @@ export function squadScale(readyCrew: number): number {
 }
 
 /**
- * 依天數產生一整夜的波次。第一夜沿用上面手調的 NIGHT_ONE；
- * 之後用「威脅點數預算」挑職業：天數越大預算越多、波數越多，
+ * 整夜總預算（有效威脅，含變異期望值）：以第 2 天為基準、每天 +20% 平滑成長。
+ * 96 是舊公式第 2 天三人隊的整夜總量（base 25 × 波次係數和 3.84），
+ * 第 3 天一人隊員時約 96×1.2×0.74≈85，接在手調第一夜（威脅約 52）之後不跳升。
+ * 舊公式把「天數、波數、每波係數、屍潮倍率」全疊乘，總量第 2 天 71→第 3 天 135（+90%）、
+ * 第 7 天 643；改成先定整夜總量再分波後，波數與屍潮只影響節奏、不再放大總量。
+ * 試算：node tools/balance/night-curve.mjs
+ */
+export const NIGHT_BUDGET = { day2: 96, growth: 1.2 };
+
+/**
+ * 每隻霧屍的變異期望威脅：變異機率 × 已解鎖變異的加權平均威脅（再乘第二變異的期望）。
+ * 出怪挑選時每隻的成本 = 職業威脅 + 這個值，變異率隨天數上升就自動少出幾隻抵銷，
+ * 不再是預算外疊加的強度。
+ */
+export function expectedMutationThreat(day: number): number {
+  const avail = Object.values(MUTATIONS).filter((m) => m.unlockDay <= day);
+  if (!avail.length) return 0;
+  const avg = avail.reduce((a, m) => a + m.threat * m.weight, 0) / avail.reduce((a, m) => a + m.weight, 0);
+  return mutationChance(day) * avg * (1 + secondMutationChance(day));
+}
+
+/**
+ * 據點倍率（雙面／多樓層／單軸的數量倍率，見 scenery.ts outpostWaveMul）
+ * 換算成有效威脅倍率：取平方根。高倍率據點還是比較難（後巷 1.45→約 1.20），
+ * 但 buildNight 先把預算除掉數量倍率、DefenseScene 再把隻數乘回去，
+ * 淨效果只有平方根，不會跟天數成長疊乘失控；出怪間隔照舊除以倍率，
+ * 所以高倍率據點的「密度感」還在，只是總量被抵銷一部分。
+ */
+export function outpostThreatMul(waveMul: number): number {
+  return Math.sqrt(Math.max(1, waveMul));
+}
+
+/** 整夜有效威脅總預算（分波前、據點數量倍率抵銷前）。 */
+export function nightBudget(day: number, readyCrew = 3, waveMul = 1): number {
+  return NIGHT_BUDGET.day2 * Math.pow(NIGHT_BUDGET.growth, Math.max(0, day - 2)) * squadScale(readyCrew) * outpostThreatMul(waveMul);
+}
+
+/**
+ * 依天數產生一整夜的波次。第一場防守（firstNight，見 GameState flags.firstNightDone）
+ * 沿用上面手調的 NIGHT_ONE——不能靠天數判斷：序章結束就第 2 天了，第一場防守在第 2 天夜裡。
+ * 之後先定整夜總預算（nightBudget，含變異期望與據點倍率抵銷）再依波次權重分波：
+ * 後段波次權重較高、屍潮權重 ×1.6、屍潮後一波 ×0.75 喘息，但總和正規化回總預算。
  * 新解鎖的職業在解鎖當天和隔天權重加倍，讓玩家先認識牠。
  * 每一波的第一組永遠是平民霧屍，最後一波保證有一組菁英（威脅 ≥ 5）。
+ * waveMul 是據點的數量倍率（DefenseScene 之後會把每組隻數乘上它）：
+ * 這裡先除掉，淨威脅只剩 outpostThreatMul 的平方根倍率。
  */
-export function buildNight(day: number, rand: () => number = Math.random, readyCrew = 3): WaveDef[] {
-  if (day <= 1) return NIGHT_ONE;
+export function buildNight(day: number, rand: () => number = Math.random, readyCrew = 3, firstNight = false, waveMul = 1): WaveDef[] {
+  if (firstNight || day <= 1) return NIGHT_ONE;
   const waves = Math.min(6, 3 + Math.floor((day - 1) / 2));
-  const base = (13 + 6 * day) * squadScale(readyCrew);
+  // 每隻的變異期望成本：挑怪時一併扣，變異率上升自動換成少幾隻
+  const mutCost = expectedMutationThreat(day);
+  const cost = (id: string) => PROFESSIONS[id].threat + mutCost;
+  // 分波前的預算：整夜總量除以據點數量倍率（DefenseScene 會把隻數乘回去）
+  const total = nightBudget(day, readyCrew, waveMul) / Math.max(1, waveMul);
   const out: WaveDef[] = [];
   const unlocked = Object.values(PROFESSIONS).filter((p) => p.unlockDay <= day);
   // 節奏：最後一波一定是屍潮；五波以上的夜晚中段再來一次。屍潮後那一波稍微放鬆，給玩家喘口氣
   const hordes = new Set([waves - 1]);
   if (waves >= 5) hordes.add(Math.floor(waves / 2));
+  const weights = Array.from({ length: waves }, (_, w) =>
+    (0.6 + 0.4 * w) * (hordes.has(w) ? HORDE.budgetMul : hordes.has(w - 1) ? HORDE.breather : 1),
+  );
+  const weightSum = weights.reduce((a, b) => a + b, 0);
   for (let w = 0; w < waves; w++) {
     const horde = hordes.has(w);
-    let budget = base * (0.6 + 0.4 * w) * (horde ? HORDE.budgetMul : hordes.has(w - 1) ? HORDE.breather : 1);
+    let budget = (total * weights[w]) / weightSum;
     const counts: Record<string, number> = {};
     const add = (id: string) => {
       counts[id] = (counts[id] ?? 0) + 1;
-      budget -= PROFESSIONS[id].threat;
+      budget -= cost(id);
     };
     // 平民墊底：約三分之一預算
-    const civ = Math.max(3, Math.round((budget * 0.35) / PROFESSIONS.basic.threat));
+    const civ = Math.max(3, Math.round((budget * 0.35) / cost('basic')));
     for (let i = 0; i < civ; i++) add('basic');
     if (w === waves - 1) {
       const elites = unlocked.filter((p) => p.threat >= 5);
@@ -91,21 +141,21 @@ export function buildNight(day: number, rand: () => number = Math.random, readyC
     if (horde) for (let i = 0; i < 1 + Math.floor(day / 3); i++) add('sprinter');
     // 第一波不出重型
     const pool = unlocked.filter((p) => p.id !== 'basic' && (w > 0 || p.threat <= 3));
-    let guard = 200;
+    let guard = 400;
     while (budget > 0.5 && guard-- > 0 && pool.length) {
-      const weights = pool.map((p) => p.weight * (day - p.unlockDay <= 1 ? 2 : 1));
-      const total = weights.reduce((a, b) => a + b, 0);
-      let r = rand() * total;
+      const poolWeights = pool.map((p) => p.weight * (day - p.unlockDay <= 1 ? 2 : 1));
+      const poolTotal = poolWeights.reduce((a, b) => a + b, 0);
+      let r = rand() * poolTotal;
       let chosen = pool[pool.length - 1];
       for (let i = 0; i < pool.length; i++) {
-        r -= weights[i];
+        r -= poolWeights[i];
         if (r <= 0) {
           chosen = pool[i];
           break;
         }
       }
-      if (chosen.threat > budget + 1) {
-        // 預算快用完時改補便宜的
+      // 成群的動物整群計價；預算不夠整群（或單隻太貴）時改補便宜的，避免一群把整波預算爆掉
+      if (cost(chosen.id) * (chosen.pack ?? 1) > budget + 1) {
         add('basic');
         continue;
       }

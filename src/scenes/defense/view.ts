@@ -53,7 +53,7 @@ export function updateRig(self: DefenseScene, dt: number, aimX: number, aimY: nu
   const armed = self.weapons ? !self.weapons.unarmed : carriedGuns(GameState.data.armory).length > 0;
   self.rig.setVisible(p.alive && armed && !p.holstered);
   p.syncGun(self.rig, armed);
-  self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, depth: p.sprite.depth, shoulder: p.shoulderLift });
+  self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, leanX: p.meleeLeanX, depth: p.sprite.depth, shoulder: p.shoulderLift });
 }
 
 /** 換彈、上膛的動作跟著武器系統的事件走 */
@@ -85,7 +85,7 @@ export function wireRig(self: DefenseScene): void {
 export function wireFeedback(self: DefenseScene): void {
   const bus = GameEvents.of(self);
   bus.on('enemy:burst', (e) => onBurst(self, e));
-  bus.on('enemy:hit', (e) => self.crosshair.hit(e.headshot ? 'headshot' : e.killed ? 'kill' : 'hit'));
+  bus.on('enemy:hit', (e) => self.crosshair.hit(e.killed ? 'kill' : (e.armored ?? 0) >= 0.25 ? 'armor' : e.headshot ? 'headshot' : 'hit'));
   bus.on('player:hurt', (e) => {
     const h = FEEL.hurt;
     const strength = Math.min(1, e.amount / 15);

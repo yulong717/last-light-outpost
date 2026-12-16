@@ -19,6 +19,8 @@ import { ExploreFieldScene } from './scenes/ExploreFieldScene';
 import { ComicScene } from './scenes/ComicScene';
 import { HeroSelectScene } from './scenes/HeroSelectScene';
 import { InteriorScene } from './scenes/InteriorScene';
+import { AssaultScene } from './scenes/AssaultScene';
+import { PauseScene } from './scenes/PauseScene';
 import { GameState } from './state/GameState';
 import { AudioManager } from './audio/AudioManager';
 import { HiResPlugin, RENDER_SCALE, syncCanvasSmoothing } from './render/RenderScale';
@@ -47,10 +49,11 @@ const game = new Phaser.Game({
   plugins: {
     scene: [{ key: 'HiResPlugin', plugin: HiResPlugin, mapping: 'hiRes' }],
   },
-  scene: [BootScene, MenuScene, DefenseScene, UIScene, BuildUIScene, ArmoryScene, GameOverScene, BestiaryScene, ExploreMapScene, ExpeditionScene, QteScene, LockScene, WiringScene, SiegeScene, ExploreFieldScene, ComicScene, HeroSelectScene, PrologueScene, InteriorScene],
+  // Pause 放最後：共用暫停覆蓋層永遠在所有玩法場景上面（launch 後仍 bringToTop）
+  scene: [BootScene, MenuScene, DefenseScene, UIScene, BuildUIScene, ArmoryScene, GameOverScene, BestiaryScene, ExploreMapScene, ExpeditionScene, QteScene, LockScene, WiringScene, SiegeScene, ExploreFieldScene, ComicScene, HeroSelectScene, PrologueScene, InteriorScene, AssaultScene, PauseScene],
 });
 
 syncCanvasSmoothing(game);
 
 // 開發模式下掛到 window，方便在主控台或自動化測試裡操作場景
-if (import.meta.env.DEV) Object.assign(window, { __game: game, __state: GameState });
+if (import.meta.env.DEV) Object.assign(window, { __game: game, __state: GameState, __audio: AudioManager });

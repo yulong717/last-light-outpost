@@ -19,7 +19,7 @@ import {
 } from '../art/LuckyArt';
 import type { RigColors, WeaponRig } from './WeaponRig';
 import { GRIP_OF, gripKey, gripSheet, type GripAnchor, type GripSheet } from '../art/MeleeGrip';
-import { AKAI_HIT_SEQ, AKAI_MELEE_SEQ, CREW_FRAMES, LUCKY_GUN_INBETWEEN } from '../art/frameAnim';
+import { AKAI_HIT_SEQ, AKAI_MELEE_SEQ, CREW_FRAMES, CREW_MELEE_POSES, LUCKY_GUN_INBETWEEN, crewMeleeFrame } from '../art/frameAnim';
 import { hasCrewFrames } from '../art/CrewArt';
 
 export interface PlayerBounds {
@@ -108,8 +108,11 @@ export class Player {
   crouch = false;
   /** 身體圖來自新風格隊員底圖（本來就沒手臂、6.5 頭身） */
   private readonly armlessBody: boolean;
-  /** 馬克（隊員底圖）：有執行期生成的逐格影格（走路／受擊／倒地） */
+  /** 馬克（隊員底圖）：有執行期生成的逐格影格（走路／受擊／倒地／近戰揮擊） */
   private readonly crewFramed: boolean;
+  /** 馬克近戰身體影格（相對索引 0–7，-1 = 沒在揮）；ready 備戰站姿也算 */
+  private crewMeleeBody = -1;
+  private crewMeleePhase = '';
   /** 近戰備戰（沒在揮）：播哪一張備戰影格，武器照握把資料疊上 */
   private gripReady: 'akai_ready_idle' | 'akai_ready_walk' | null = null;
   /** 受擊影格剩下的秒數 */
@@ -181,14 +184,17 @@ export class Player {
     return this.aiAnim || this.luckyLook || this.crewFramed;
   }
 
-  setMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
+  setMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean; dir?: number } | null): boolean {
     const r = this.applyMeleePose(mp);
     // 立刻換上這一格（player.update 在這之前已經 sync 過，不重畫會慢一格）
     this.sync();
     return r;
   }
 
-  private applyMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean } | null): boolean {
+  private applyMeleePose(mp: { phase: string; k: number; contact?: boolean; step?: number; weapon?: string; dash?: boolean; dir?: number } | null): boolean {
+    // 馬克（隊員底圖）：身體跟著揮（扭轉／前傾／重心），手臂由 WeaponRig 畫、肩膀偏移見 meleeLeanX
+    this.crewMeleeBody = this.crewFramed && mp ? crewMeleeFrame(mp.phase, mp.k, mp.dir ?? 1) : -1;
+    this.crewMeleePhase = mp?.phase ?? '';
     // 新風格：有這把武器握法的空手握姿影格，就用它，武器由 WeaponRig 疊在手上
     this.gripUse = null;
     this.gripReady = null;
@@ -313,7 +319,19 @@ export class Player {
   }
 
   /** 走路上下顛簸（像素），WeaponRig 跟著身體動 */
+  /** 近戰身體影格造成的肩膀水平偏移（邏輯像素，正 = 往面向方向），WeaponRig 手臂跟著身體 */
+  get meleeLeanX(): number {
+    if (this.crewMeleeBody < 0 || this.crewMeleePhase === 'ready') return 0;
+    const m = CREW_MELEE_POSES[this.crewMeleeBody];
+    return m.shift + m.lean * 0.75;
+  }
+
   get bob(): number {
+    // 馬克近戰：身體下蹲時肩膀跟著降
+    if (this.crewMeleeBody >= 0 && this.crewMeleePhase !== 'ready') {
+      const m = CREW_MELEE_POSES[this.crewMeleeBody];
+      return -(m.crouch + m.bob);
+    }
     // AI 影格：依當格頭頂高度（idle 頭頂在第 6 列）讓手臂跟著身體起伏
     if (this.framed) return 0;
     return this.walkPhase > 0 ? Math.abs(Math.sin(this.walkPhase)) * 1.5 : 0;
@@ -520,6 +538,8 @@ export class Player {
       if (this.hitT > 0) {
         const k = 1 - this.hitT / Player.HIT_TIME;
         s.setFrame(CREW_FRAMES.hurtStart + Math.min(CREW_FRAMES.hurtCount - 1, Math.floor(k * CREW_FRAMES.hurtCount)));
+      } else if (this.crewMeleeBody >= 0 && (this.crewMeleePhase !== 'ready' || this.walkPhase === 0)) {
+        s.setFrame(CREW_FRAMES.meleeStart + this.crewMeleeBody);
       } else if (this.walkPhase > 0) {
         const speed = this.dashing ? 1.6 : 1;
         s.setFrame(CREW_FRAMES.walkStart + (Math.floor((this.walkPhase * speed) / (Math.PI * 2) * CREW_FRAMES.walkCount) % CREW_FRAMES.walkCount));

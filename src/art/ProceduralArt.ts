@@ -77,12 +77,13 @@ export function createBarricadeTexture(scene: Phaser.Scene, key = 'barricade'): 
  */
 export function registerHeadFrames(scene: Phaser.Scene, key: string, neckRow: number, frameSize = 64): void {
   const tex = scene.textures.get(key);
-  const total = tex.frameTotal - 1; // 扣掉 __BASE
+  // 只數原始的數字影格：重跑時（載入失敗重試）frameTotal 含已註冊的 head_*，照它迴圈會去拿不存在的影格
+  const total = tex.getFrameNames().filter((n) => /^\d+$/.test(n)).length;
   // 2 倍貼圖（128 試做）：cutX／cutY 是實際像素，大小乘 K 後再縮回顯示尺寸
   const K = texK(scene, key);
   for (let i = 0; i < total; i++) {
-    const fr = tex.get(i);
     if (tex.has(`head_${i}`)) continue;
+    const fr = tex.get(i);
     if (K === 1) tex.add(`head_${i}`, fr.sourceIndex, fr.cutX, fr.cutY, frameSize, neckRow);
     else addLogicalFrame(tex, `head_${i}`, fr.sourceIndex, fr.cutX / K, fr.cutY / K, frameSize, neckRow, K);
   }

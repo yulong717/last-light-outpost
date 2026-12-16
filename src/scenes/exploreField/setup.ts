@@ -20,7 +20,7 @@ import { GameState } from '../../state/GameState';
 import { prewarmLooks, spawnEnemy } from '../../systems/ZombieFactory';
 import { PROFESSIONS } from '../../data/zombies';
 import { pixelText } from '../../utils/text';
-import { Announcer } from '../../ui/Announcer';
+import { TutorialQueue } from '../../ui/TutorialQueue';
 import { propKey } from '../../art/PropArt';
 import { fieldScenery } from '../../scenery/locations';
 import type { PlacedProp } from '../../scenery/SceneryBuilder';
@@ -234,21 +234,20 @@ export function setupStage(self: ExploreFieldScene, st: PrologueStage): void {
   }
 }
 
-/** 教學提示：符合條件的第一次跳出來，蓋掉上一則 */
+/** 教學提示：符合條件的第一次進佇列，一次一件事、做到才進下一條 */
 export function fireHints(self: ExploreFieldScene, match: (w: StageHint['when']) => boolean): void {
   const st = self.stage;
   if (!st) return;
   for (const h of st.hints) {
     if (self.hintsShown.has(h) || !match(h.when)) continue;
     self.hintsShown.add(h);
-    showHint(self, self.sys.game.device.input.touch ? h.touch ?? h.text : h.text);
+    TutorialQueue.of(self).enqueue({
+      id: `${st.id}-${st.hints.indexOf(h)}`,
+      text: self.sys.game.device.input.touch ? h.touch ?? h.text : h.text,
+      until: h.until,
+    });
+    AudioManager.ui('confirm');
   }
-}
-
-export function showHint(self: ExploreFieldScene, text: string): void {
-  // 教學提示同時只留一則：新的取代舊的
-  Announcer.of(self).show([{ text, size: 9, color: '#fff3c4' }], { key: 'hint', panel: 'box', hold: 8000 });
-  AudioManager.ui('confirm');
 }
 
 export function updateHints(self: ExploreFieldScene): void {

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH_FX, clampLaneY, depthForY } from '../config';
 import { CREW_SHOULDER, crewArmColors, crewBreath, crewShootAnim, ensureCrewTexture, hasCrewFrames } from '../art/CrewArt';
-import { CREW_FRAMES } from '../art/frameAnim';
+import { CREW_FRAMES, CREW_MELEE_POSES, crewMeleeFrame } from '../art/frameAnim';
 import type { CompanionRoleDef, CrewMember } from '../data/companions';
 import { AMMO, getFirearm } from '../data/weapons';
 import { IMPROVISED_MELEE, crewWeapon } from '../data/crewLoadout';
@@ -93,6 +93,8 @@ export class Companion {
   private swingT = 0;
   private swingDir = 1;
   private swingHit = new Set<Zombie>();
+  /** 近戰身體影格（相對索引 0–7，-1 = 沒在近戰姿勢）；手臂肩膀偏移也依它算 */
+  private meleeBody = -1;
 
   constructor(private scene: Phaser.Scene, member: CrewMember, def: CompanionRoleDef, x: number, y: number) {
     this.member = member;
@@ -323,10 +325,12 @@ export class Companion {
         }
         break;
     }
-    if (this.rig) {
-      const dur = this.swing === 'windup' ? ms.windup * speed : this.swing === 'active' ? ms.active : ms.recovery * speed;
-      this.rig.setMelee({ id: ms.id, phase: this.swing === 'idle' ? 'recovery' : this.swing, k: this.swing === 'idle' ? 1 : Math.min(1, this.swingT / Math.max(0.01, dur)), dir: this.swingDir });
-    }
+    const dur = this.swing === 'windup' ? ms.windup * speed : this.swing === 'active' ? ms.active : ms.recovery * speed;
+    const k = this.swing === 'idle' ? 0 : Math.min(1, this.swingT / Math.max(0.01, dur));
+    const phase = this.swing === 'idle' ? 'ready' : this.swing;
+    // 身體跟著揮：蓄力後扭、打擊幀前壓（crewMeleeFrame 與手臂同階段挑格）
+    this.meleeBody = crewMeleeFrame(phase, k, this.swingDir);
+    if (this.rig) this.rig.setMelee({ id: ms.id, phase, k, dir: this.swingDir });
     return res.kills || res.headshots ? res : null;
   }
 
@@ -379,7 +383,7 @@ export class Companion {
       fx?.blood(hx, hy, this.facing, z.footY, ms.damageType === 'slash' ? 6 : 3, 0.9);
       const killed = z.takeHit(info);
       if (killed) res.kills++;
-      bus.emit('enemy:hit', { enemyId: z.def.id, x: hx, y: hy, damage: info.amount, headshot: false, killed });
+      bus.emit('enemy:hit', { enemyId: z.def.id, x: hx, y: hy, damage: info.amount, headshot: false, killed, armored: z.lastArmorRatio });
     }
   }
 
@@ -453,7 +457,7 @@ export class Companion {
       const dmg = g.damage * (head ? 2.5 : 1) * (rage ? TRAIT_TUNING.lastStandDamage : 1);
       const killed = hit.z.takeDamage(dmg, g.knockback, { headshot: head, dirX, hitY: hit.y });
       if (killed) result.kills++;
-      GameEvents.of(this.scene).emit('enemy:hit', { enemyId: hit.z.def.id, x: hit.x, y: hit.y, damage: dmg, headshot: head, killed });
+      GameEvents.of(this.scene).emit('enemy:hit', { enemyId: hit.z.def.id, x: hit.x, y: hit.y, damage: dmg, headshot: head, killed, armored: hit.z.lastArmorRatio });
     }
     const endX = hit ? hit.x : ray.x2;
     const endY = hit ? hit.y : ray.y2;
@@ -548,12 +552,14 @@ export class Companion {
     let a = this.aim;
     if (this.facing > 0) a = Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(a), -lim, lim);
     else a = Math.PI + Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(a - Math.PI), -lim, lim);
+    const mp = this.meleeBody >= 0 && this.swing !== 'idle' ? CREW_MELEE_POSES[this.meleeBody] : null;
     this.rig.update(dt, {
       footX: this.footX,
       footY: this.footY,
       facing: this.facing,
       aim: a,
-      bob: this.bob + this.breathLift * this.sprite.scaleY,
+      bob: this.bob + this.breathLift * this.sprite.scaleY - (mp ? (mp.crouch + mp.bob) * this.sprite.scaleY : 0),
+      leanX: mp ? mp.shift + mp.lean * 0.75 : 0,
       depth: this.sprite.depth,
       shoulder: this.shoulder,
       scale: this.sprite.scaleY,
@@ -573,6 +579,8 @@ export class Companion {
       if (this.hurtT > 0) {
         const k = 1 - this.hurtT / 0.3;
         frame = CREW_FRAMES.hurtStart + Math.min(CREW_FRAMES.hurtCount - 1, Math.floor(k * CREW_FRAMES.hurtCount));
+      } else if (this.meleeBody >= 0 && (this.swing !== 'idle' || !moving)) {
+        frame = CREW_FRAMES.meleeStart + this.meleeBody;
       } else if (moving) {
         frame = CREW_FRAMES.walkStart + (Math.floor((this.walkPhase / (Math.PI * 2)) * CREW_FRAMES.walkCount) % CREW_FRAMES.walkCount);
       } else if (this.shootBodyT > 0) {

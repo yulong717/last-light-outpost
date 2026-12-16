@@ -23,6 +23,9 @@ interface Snapshot {
   rooms: Record<string, RoomMemory>;
   /** 身上的槍與子彈（關卡中途撿的槍、打掉的子彈，倒下要還原） */
   armory: ArmoryData;
+  /** 霧往上漲的進度（第四章百貨；倒下回存檔點一起還原） */
+  fogT: number;
+  fogStage: number;
 }
 
 /**
@@ -40,6 +43,9 @@ export class InteriorRun {
   power: boolean;
   hp = 0;
   kills = 0;
+  /** 霧往上漲：累計秒數與已漲層數（building.fogRise；0＝還沒漲） */
+  fogT = 0;
+  fogStage = 0;
   /** 去過的房間（平面圖只畫去過的和相鄰的） */
   seen = new Set<string>();
   private rooms: Record<string, RoomMemory> = {};
@@ -60,6 +66,13 @@ export class InteriorRun {
     return this.items.has(this.b.goal);
   }
 
+  /** 這一層被霧淹了沒（霧從最低層往上漲：stage 1 淹最低層、stage 2 再上一層…） */
+  fogged(floor: number): boolean {
+    if (!this.b.fogRise || this.fogStage <= 0) return false;
+    const floors = [...new Set(this.b.rooms.map((r) => r.floor))].sort((a, z) => a - z);
+    return floors.indexOf(floor) < this.fogStage;
+  }
+
   mem(room = this.room): RoomMemory {
     return (this.rooms[room] ??= { dead: [], used: [] });
   }
@@ -71,6 +84,12 @@ export class InteriorRun {
   use(id: string, room = this.room): void {
     const m = this.mem(room);
     if (!m.used.includes(id)) m.used.push(id);
+  }
+
+  /** 拿掉一個用過記號（順序機關點錯要全部熄掉重來） */
+  unuse(id: string, room = this.room): void {
+    const m = this.mem(room);
+    m.used = m.used.filter((u) => u !== id);
   }
 
   /** 這個房間的燈現在亮不亮（沒電一律不亮） */
@@ -96,6 +115,8 @@ export class InteriorRun {
       power: this.power,
       rooms: JSON.parse(JSON.stringify(this.rooms)),
       armory: JSON.parse(JSON.stringify(GameState.data.armory)),
+      fogT: this.fogT,
+      fogStage: this.fogStage,
     };
   }
 
@@ -109,5 +130,7 @@ export class InteriorRun {
     this.power = s.power;
     this.rooms = JSON.parse(JSON.stringify(s.rooms));
     GameState.data.armory = JSON.parse(JSON.stringify(s.armory));
+    this.fogT = s.fogT ?? 0;
+    this.fogStage = s.fogStage ?? 0;
   }
 }

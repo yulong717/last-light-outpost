@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import type { SiegeSpec } from '../data/explore';
@@ -16,6 +17,7 @@ import { rumble } from '../feel/Haptics';
 import { tone } from '../art/Painter';
 import { pixelText } from '../utils/text';
 import { addUiCamera, setViewZoom, toLogical } from '../render/RenderScale';
+import { installPause } from './PauseScene';
 
 export type SiegeResult = 'win' | 'failed' | 'down';
 
@@ -191,6 +193,10 @@ export class SiegeScene extends Phaser.Scene {
     super('Siege');
   }
 
+  preload(): void {
+    preloadAssetPacks(this, ['siegeArt', 'animal'], '趕往救援…');
+  }
+
   init(d: SiegeData): void {
     this.d = d;
     this.L = LAYOUTS[d.spec.layout];
@@ -234,6 +240,7 @@ export class SiegeScene extends Phaser.Scene {
     this.makePlayer();
     this.makeHud();
     this.bindInput();
+    installPause(this, { mode: 'siege', title: '圍困救援', canPause: () => !this.over, buttonLayer: this.hud });
     this.intro();
   }
 

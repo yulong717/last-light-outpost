@@ -549,10 +549,20 @@ export function updateAbilities(self: Zombie, dt: number, ctx: ZombieContext): v
     self.healTimer -= dt;
     if (self.healTimer <= 0) {
       self.healTimer = HEAL_AURA.interval;
+      // 只治最傷的幾隻（血量比例最低優先）：整群回血會讓護理師變成 DPS 檢查，
+      // 上限後牠是「優先目標」而不是「不先殺就打不動」
+      const targets = ctx.zombies
+        .filter(
+          (z) =>
+            z !== self &&
+            !z.dead &&
+            z.hp < z.maxHp &&
+            Math.hypot(z.footX - self.footX, (z.footY - self.footY) * 1.6) <= HEAL_AURA.radius,
+        )
+        .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.hp - b.hp)
+        .slice(0, HEAL_AURA.maxTargets);
       let n = 0;
-      for (const z of ctx.zombies) {
-        if (z === self || z.dead || z.hp >= z.maxHp) continue;
-        if (Math.hypot(z.footX - self.footX, (z.footY - self.footY) * 1.6) > HEAL_AURA.radius) continue;
+      for (const z of targets) {
         z.hp = Math.min(z.maxHp, z.hp + HEAL_AURA.amount);
         Fx.of(self.scene)?.popText(z.footX, z.footY - 52 * z.s, '+', '#7aff9a');
         n++;

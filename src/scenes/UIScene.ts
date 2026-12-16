@@ -14,6 +14,10 @@ import type { HudData } from './DefenseScene';
 import type { TutorialHud } from '../systems/Tutorial';
 import type { TutorialFocus } from '../data/tutorial';
 import { ControlSettings } from '../state/ControlSettings';
+import { controlSections } from '../ui/controls';
+import { quitToTitle } from './PauseScene';
+import { TutorialQueue, maybeFirstGunHint } from '../ui/TutorialQueue';
+import type { DefenseScene } from './DefenseScene';
 
 type Rect = { x: number; y: number; w: number; h: number };
 
@@ -84,7 +88,10 @@ export class UIScene extends Phaser.Scene {
   private pauseLayer?: Phaser.GameObjects.Container;
   private pauseBars: PixelBar[] = [];
   private pauseRects: (() => void)[] = [];
+  private pauseView: 'menu' | 'controls' = 'menu';
   private tutorialMode = false;
+  /** 左上常駐：F 在夜晚是夥伴指令（和探索的 F 互動分開標示） */
+  private orderText!: Phaser.GameObjects.Text;
 
   constructor() {
     super('UI');
@@ -101,6 +108,7 @@ export class UIScene extends Phaser.Scene {
     this.pauseLayer = undefined;
     this.pauseBars = [];
     this.pauseRects = [];
+    this.pauseView = 'menu';
     this.baseHit = 0;
     this.tutorialMode = !!data.tutorial;
     this.touchUI = this.sys.game.device.input.touch;
@@ -128,7 +136,12 @@ export class UIScene extends Phaser.Scene {
     });
     this.applyOrientation(isPortraitNow());
 
-    const defense = this.scene.get('Defense');
+    const defense = this.scene.get('Defense') as DefenseScene;
+    // 第一次拿槍提示（阿凱在夜晚才第一次有槍時；教學戰鬥已有自己的步驟就跳過）
+    if (!data.tutorial) {
+      TutorialQueue.of(this, defense).bindPlayerX(() => defense.player?.footX ?? 0);
+      maybeFirstGunHint(this, defense);
+    }
     defense.events.on('hud', this.onHud, this);
     defense.events.on('wave-start', this.onWaveStart, this);
     defense.events.on('horde-warning', this.onHordeWarning, this);
@@ -171,6 +184,7 @@ export class UIScene extends Phaser.Scene {
     this.wavePips = this.add.graphics().setDepth(99);
     // 小隊指令等短暫提示
     this.toast = pixelText(this, GAME_WIDTH / 2, 18, '', 8, '#f2c14e').setOrigin(0.5, 0).setStroke('#000000', 3).setDepth(99).setAlpha(0);
+    this.orderText = pixelText(this, 8, 3, '', 7, '#b8ab98').setStroke('#000000', 3).setDepth(99);
   }
 
   private drawWavePips(wave: number, total: number): void {
@@ -292,7 +306,11 @@ export class UIScene extends Phaser.Scene {
   // ───────────────────────── 暫停畫面 ─────────────────────────
 
   private togglePause(): void {
-    if (this.pausedForRotate) return;
+    if (this.pauseLayer && this.pauseView === 'controls') {
+      this.pauseView = 'menu';
+      this.rebuildPause();
+      return;
+    }
     if (this.pauseLayer) this.closePause();
     else this.openPause();
   }
@@ -302,18 +320,22 @@ export class UIScene extends Phaser.Scene {
     if (!defense.scene.isActive() || !this.last) return;
     defense.scene.pause();
     AudioManager.ui('tap');
+    AudioManager.setPaused(true);
+    this.pauseView = 'menu';
     this.buildPauseLayer(this.last);
   }
 
   private closePause(): void {
+    if (this.pausedForRotate) return; // 直向中：轉回橫向後由玩家按繼續，不自動恢復
     this.pauseLayer?.destroy(true);
     this.pauseLayer = undefined;
     this.pauseBars.forEach((b) => b.g.destroy());
     this.pauseBars = [];
     this.pauseRects.forEach((fn) => fn());
     this.pauseRects = [];
+    AudioManager.setPaused(false);
     const defense = this.scene.get('Defense');
-    if (defense.scene.isPaused() && !this.pausedForRotate) defense.scene.resume();
+    if (defense.scene.isPaused()) defense.scene.resume();
   }
 
   /**
@@ -329,14 +351,19 @@ export class UIScene extends Phaser.Scene {
     };
     const txt = (x: number, y: number, s: string, size = 8, color = '#e8e0d0') => add(pixelText(this, x, y, s, size, color));
     add(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x08090c, 0.82).setOrigin(0).setInteractive());
+    if (this.pauseView === 'controls') {
+      this.buildControlsLayer(add, txt);
+      return;
+    }
     const st = GameState.data;
 
     // 左：標題與選單
     const lx = 24;
     txt(lx, 24, '暫停', 8, '#8a8070');
     txt(lx, 36, h.tutorial ? '開局教學' : `第 ${st.day} 夜・波 ${h.wave}/${h.totalWaves}`, 13, '#f2ece0');
+    if (this.pausedForRotate) txt(lx, 58, '請轉回橫向再繼續', 8, '#f2c14e');
     const items: { label: string; sub?: string; act: () => void; accent?: boolean }[] = [
-      { label: '繼續', sub: this.touchUI ? undefined : 'Esc', act: () => this.closePause(), accent: true },
+      { label: this.pausedForRotate ? '繼續（先轉橫向）' : '繼續', sub: this.touchUI ? undefined : 'Esc', act: () => this.closePause(), accent: true },
     ];
     if (h.companions.length > 0) {
       items.push({
@@ -370,6 +397,24 @@ export class UIScene extends Phaser.Scene {
       });
     }
     if (this.tutorialMode) items.push({ label: '跳過教學', act: () => (this.closePause(), this.scene.get('Defense').events.emit('tutorial-skip')) });
+    items.push({
+      label: '操作一覽',
+      act: () => {
+        this.pauseView = 'controls';
+        this.rebuildPause();
+      },
+    });
+    items.push({
+      label: '回標題（進度已存）',
+      act: () => {
+        // 夜晚打到一半離開：還原入夜前快照，繼續遊戲回到白天布置（和關掉遊戲重開一致）
+        const defense = this.scene.get('Defense') as DefenseScene;
+        quitToTitle(this, () => {
+          if (defense.phase === 'night' && !this.tutorialMode && GameState.restoreNightSnapshot()) return;
+          GameState.save();
+        });
+      },
+    });
     items.forEach((it, i) => {
       const y = 76 + i * 26;
       const w = 132;
@@ -488,6 +533,34 @@ export class UIScene extends Phaser.Scene {
     this.buildPauseLayer(this.last);
   }
 
+  /** 操作一覽（和共用暫停 PauseScene 同一份資料，依夜晚防守模式顯示） */
+  private buildControlsLayer(
+    add: <T extends Phaser.GameObjects.GameObject>(o: T) => T,
+    txt: (x: number, y: number, s: string, size?: number, color?: string) => Phaser.GameObjects.Text,
+  ): void {
+    const cx = GAME_WIDTH / 2;
+    txt(cx, 26, '操作一覽・夜晚防守', 14, '#f2ece0').setOrigin(0.5, 0);
+    let y = 58;
+    for (const sec of controlSections('defense', this.touchUI)) {
+      for (const [key, action] of sec.rows) {
+        txt(cx - 150, y, key, 9, '#f2c14e').setOrigin(0, 0);
+        txt(cx - 10, y, action, 9, '#e8e0d0').setOrigin(0, 0);
+        y += 19;
+      }
+    }
+    const w = 140;
+    const by = GAME_HEIGHT - 44;
+    const g = add(this.add.graphics());
+    drawPlate(g, cx - w / 2, by, w, 26, { accent: PAL.amber });
+    txt(cx, by + 13, this.touchUI ? '返回' : '返回（Esc）', 10).setOrigin(0.5);
+    const hit = add(this.add.zone(cx - w / 2, by, w, 26).setOrigin(0).setInteractive({ useHandCursor: true }));
+    hit.on('pointerdown', () => {
+      this.pauseView = 'menu';
+      this.rebuildPause();
+    });
+    this.pauseRects.push(registerUIRect({ x: cx - w / 2, y: by, w, h: 26 }));
+  }
+
   // ───────────────────────── 教學 ─────────────────────────
 
   /** 開局教學：上方提示框＋右上「跳過教學」 */
@@ -592,6 +665,10 @@ export class UIScene extends Phaser.Scene {
       this.wavePips.clear();
     } else this.drawWavePips(h.wave, h.totalWaves);
 
+    // 左上常駐標示目前指令與按鍵語意：夜晚的 F 是夥伴指令（探索的 F 是互動）
+    this.orderText.setText(
+      h.companions.length > 0 ? `${this.touchUI ? '小隊' : 'F 小隊'}：${h.companionOrder === 'hold' ? '固守' : '跟隨'}` : '',
+    );
     // 小隊指令切換（F 或暫停畫面）：上方短暫提示
     const order = h.companions.length > 0 ? h.companionOrder : undefined;
     if (order && this.lastOrder && order !== this.lastOrder) this.showToast(`小隊：${order === 'hold' ? '固守' : '跟隨'}`);
@@ -670,20 +747,32 @@ export class UIScene extends Phaser.Scene {
   private buildRotateHint(): void {
     const bg = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.9).setOrigin(0);
     const text = pixelText(this, GAME_WIDTH / 2, GAME_HEIGHT / 2, '請將手機轉為橫向', 16).setOrigin(0.5);
-    this.rotateHint = this.add.container(0, 0, [bg, text]).setDepth(1000);
+    this.rotateHint = this.add.container(0, 0, [bg, text]).setDepth(1000).setVisible(false);
   }
 
   private applyOrientation(portraitNow: boolean): void {
     const portrait = this.sys.game.device.input.touch && portraitNow;
-    this.rotateHint.setVisible(portrait);
     const defense = this.scene.get('Defense');
-    if (portrait && defense.scene.isActive()) {
-      defense.scene.pause();
+    if (portrait) {
+      // 轉直向自動暫停：開暫停畫面（還沒有 HUD 資料時退回全屏提示）
       this.pausedForRotate = true;
-    } else if (!portrait && this.pausedForRotate) {
-      // 只恢復「因為直向而暫停」的情況，不誤解除其他暫停（暫停畫面開著就維持暫停）
+      if (defense.scene.isActive() && this.last && !this.pauseLayer) this.openPause();
+      else if (defense.scene.isActive()) {
+        defense.scene.pause();
+        AudioManager.setPaused(true);
+      }
+      this.rotateHint.setVisible(!this.pauseLayer);
+      if (this.pauseLayer) this.rebuildPause();
+    } else if (this.pausedForRotate) {
+      // 轉回橫向不自動恢復：暫停畫面留著，由玩家按「繼續」
       this.pausedForRotate = false;
-      if (defense.scene.isPaused() && !this.pauseLayer) defense.scene.resume();
+      this.rotateHint.setVisible(false);
+      if (this.pauseLayer) this.rebuildPause();
+      else if (defense.scene.isPaused()) {
+        // 沒有暫停畫面的退路（HUD 還沒來）：直接恢復，免得卡死
+        AudioManager.setPaused(false);
+        defense.scene.resume();
+      }
     }
   }
 }

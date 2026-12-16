@@ -61,6 +61,14 @@ export function syncGear(self: Zombie): void {
         .setDepth(self.depth + 0.001);
     } else self.hat.setVisible(false);
   }
+  if (self.healMark) {
+    // 綠十字壓在頭飾／變異標記上方，輕輕脈動；趴著時貼回身體上方
+    const bob = Math.sin(self.scene.time.now / 280) * 1.5;
+    const px = hp ? hp.x : self.footX;
+    const py = (hp ? hp.y - (self.hat ? 24 : 18) * self.s : self.footY - 26 * self.s) + bob;
+    const pulse = 1 + 0.12 * Math.sin(self.scene.time.now / 280);
+    self.healMark.setPosition(px, py).setScale(pulse).setDepth(self.depth + 0.003).setVisible(!self.dead);
+  }
   if (self.mark && hp) {
     const bob = Math.sin(self.walkPhase * 0.7) * 1;
     const pulse = self.spec.burst === 'small' ? 1 + 0.25 * Math.abs(Math.sin(self.scene.time.now / 160)) : 1;
@@ -217,6 +225,7 @@ export function mitigate(self: Zombie, amount: number, info: HitInfo): number {
   const fx = Fx.of(self.scene);
   const dir = Math.sign(info.dirX ?? 1) || 1;
   let dmg = amount;
+  self.lastArmorRatio = 0;
   if (info.headshot && !blast && self.helmet) {
     const piece = self.helmet;
     const a = armorAfter(piece.armor, info.type, pen);
@@ -226,10 +235,15 @@ export function mitigate(self: Zombie, amount: number, info: HitInfo): number {
     piece.hp -= absorbed * (info.type === 'blunt' ? 2 : 1) + 1;
     const hp = headPoint(self) ?? { x: self.footX, y: self.footY - 50 * self.s };
     fx?.sparks(hp.x, hp.y + 3, info.dirX ?? 1, self.footY, 5);
+    if (a > 0) fx?.armorMark(hp.x, hp.y + 3);
     const broke = piece.hp <= 0;
-    if (broke) knockOffHat(self, dir, 1.2);
-    bus.emit('enemy:armor', { enemyId: self.def.id, x: hp.x, y: hp.y, part: 'helmet', broke });
+    if (broke) {
+      knockOffHat(self, dir, 1.2);
+      fx?.popText(hp.x, hp.y - 14, '頭盔飛了', '#b8bec8');
+    }
+    bus.emit('enemy:armor', { enemyId: self.def.id, x: hp.x, y: hp.y, part: 'helmet', broke, ratio: a });
   } else if (!info.headshot || blast) {
+    const hadVest = !!self.vest;
     if (self.vest) {
       const piece = self.vest;
       const a = armorAfter(piece.armor, info.type, pen);
@@ -246,12 +260,20 @@ export function mitigate(self: Zombie, amount: number, info: HitInfo): number {
       }
       if (a > 0) {
         fx?.sparks(self.footX, self.footY - 30 * self.s, info.dirX ?? 1, self.footY, 3);
-        bus.emit('enemy:armor', { enemyId: self.def.id, x: self.footX, y: self.footY - 30 * self.s, part: 'vest', broke });
+        fx?.armorMark(self.footX, self.footY - 30 * self.s);
+        if (broke) fx?.popText(self.footX, self.footY - 52 * self.s, '防彈衣破了', '#b8bec8');
+        bus.emit('enemy:armor', { enemyId: self.def.id, x: self.footX, y: self.footY - 30 * self.s, part: 'vest', broke, ratio: a });
       }
     }
     const body = armorAfter(self.spec.bodyArmor, info.type, pen);
+    if (body > 0 && !hadVest) {
+      // 天生減傷（消防衣／硬皮）以前完全沒回饋：一樣給灰標記＋護甲聲（音調低一點）
+      fx?.armorMark(self.footX, self.footY - 30 * self.s);
+      bus.emit('enemy:armor', { enemyId: self.def.id, x: self.footX, y: self.footY - 30 * self.s, part: 'body', broke: false, ratio: body });
+    }
     dmg *= 1 - body;
   }
+  self.lastArmorRatio = amount > 0 ? Math.max(0, Math.min(1, 1 - dmg / amount)) : 0;
   return dmg;
 }
 
@@ -297,6 +319,8 @@ export function takeDamage(self: Zombie, amount: number, knockback: number, info
     knockOffHat(self, dir, info.headshot ? 1.3 : 0.7);
     self.mark?.destroy();
     self.mark = null;
+    self.healMark?.destroy();
+    self.healMark = null;
     self.alertIcon?.destroy();
     self.alertIcon = null;
     self.dashLine?.destroy();

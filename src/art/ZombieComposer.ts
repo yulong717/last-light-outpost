@@ -260,10 +260,10 @@ function loadBase(scene: Phaser.Scene, spec: ZombieBaseSpec = ZOMBIE_BASES.basic
   if (!cache) baseCache.set(tm, (cache = new Map()));
   if (cache.has(spec.key)) return cache.get(spec.key)!;
   const F = spec.size;
-  const tex = tm.get(spec.key);
   // 2 倍底圖：在縮回 64 的複本上分類、合成（src/render/HiResPixels.ts）
   const K = texK(scene, spec.key);
-  const img = K === 1 ? (tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement) : logicalSource(scene, spec.key);
+  // 超寬影格表被折列打包時，nativePixels／logicalSource 會還原成單列再給這裡讀
+  const img = K === 1 ? canvasOf(nativePixels(scene, spec.key)) : logicalSource(scene, spec.key);
   if (!img || img.width < F * MIN_FRAMES || img.height < F) {
     cache.set(spec.key, null);
     return null;
@@ -886,7 +886,8 @@ function registerAnims(scene: Phaser.Scene, key: string, n: number): void {
 /** 往前撲倒的死亡：踉蹌 → 往前倒 → 臉朝下趴地（Fx.fall 依倒的方向選這個或 _death） */
 export function registerProneDeath(scene: Phaser.Scene, key: string): void {
   if (scene.anims.exists(`${key}_death_fwd`)) return;
-  const total = scene.textures.get(key).frameTotal - 1;
+  // 只數原始數字影格：frameTotal 含 registerHeadFrames 加的 head_*，重跑時會把不存在的影格算進來
+  const total = scene.textures.get(key).getFrameNames().filter((n) => /^\d+$/.test(n)).length;
   const frames = zombieSeqs(36).proneDeath.filter((f) => f < total).map((frame) => ({ key, frame }));
   scene.anims.create({ key: `${key}_death_fwd`, frames, frameRate: 16 });
 }

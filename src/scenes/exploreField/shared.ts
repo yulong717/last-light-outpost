@@ -57,6 +57,9 @@ export interface Follower {
   y: number;
   cd: number;
   down: boolean;
+  /** 守住指令（馬克篇 G）：守在這個位置，不跟著主角 */
+  holdX?: number;
+  holdY?: number;
 }
 
 export function shellKey(def: FirearmDef): string {

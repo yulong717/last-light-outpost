@@ -23,6 +23,8 @@ export interface RigPose {
   aim: number;
   /** 走路上下顛簸（像素） */
   bob: number;
+  /** 身體前傾／重心位移造成的肩膀水平偏移（邏輯像素，正 = 往面向方向；近戰身體影格用） */
+  leanX?: number;
   depth: number;
   /** 前肩離腳底多高（像素，預設 35；新風格阿凱 44） */
   shoulder?: number;
@@ -272,9 +274,10 @@ export class WeaponRig {
     // 位置以 128 阿凱量測（肩高 44：後肩 -7、前肩 +5），其他身形依肩高等比
     const lift = pose.shoulder ?? 35;
     const bk = lift / 44;
-    const sx = pose.footX + SHOULDER_BACK * bk * flip * s;
+    const leanX = (pose.leanX ?? 0) * flip * s;
+    const sx = pose.footX + SHOULDER_BACK * bk * flip * s + leanX;
     const sy = pose.footY - lift * s - pose.bob;
-    const s2x = pose.footX + SHOULDER_FRONT * bk * flip * s;
+    const s2x = pose.footX + SHOULDER_FRONT * bk * flip * s + leanX;
     const s2y = pose.footY - (lift - 1) * s - pose.bob;
 
     if (this.framed && !this.melee) {

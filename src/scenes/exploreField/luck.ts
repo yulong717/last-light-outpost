@@ -181,7 +181,7 @@ function dropOn(self: ExploreFieldScene, l: LuckSpot, x: number): void {
       (self.room!.run.mem().wrecks ??= {})[l.id] = Math.round(x);
       rt.luckBusy = false;
       self.paused = false;
-      say(self, `好運巧合！吊燈壓扁了 ${n} 隻霧屍`, '#f5d76e', 3600);
+      say(self, `好運巧合！${l.what ?? '吊燈'}壓扁了 ${n} 隻霧屍`, '#f5d76e', 3600);
     },
   });
 }

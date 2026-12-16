@@ -36,11 +36,21 @@ export interface Front {
   baseX: number;
 }
 
+/**
+ * 隻數乘倍率的隨機捨入：期望值等於 count×mul。
+ * 直接 Math.round 會讓小組（菁英 1 隻、動物一群 3 隻）在低倍率據點系統性少怪，
+ * 整夜總量跟 buildNight 的預算抵銷對不起來（見 data/waves.ts）。
+ */
+function scaledCount(count: number, mul: number): number {
+  const exact = count * mul;
+  return Math.max(1, Math.floor(exact) + (Math.random() < exact % 1 ? 1 : 0));
+}
+
 /** 雙面據點：每組霧屍數量乘上倍率（兩邊分攤，總量稍多） */
 export function scaleNight(night: WaveDef[], mul: number): WaveDef[] {
   return night.map((w) => ({
     ...w,
-    groups: w.groups.map((g) => ({ ...g, count: Math.max(1, Math.round(g.count * mul)), interval: g.interval / mul })),
+    groups: w.groups.map((g) => ({ ...g, count: scaledCount(g.count, mul), interval: g.interval / mul })),
   }));
 }
 
@@ -53,7 +63,7 @@ export function singleLaneNight(night: WaveDef[], single?: { waves: number; runn
   return night.map((w) => ({
     ...w,
     groups: w.groups.flatMap((g) => {
-      const count = Math.max(1, Math.round(g.count * single.waves));
+      const count = scaledCount(g.count, single.waves);
       if (g.enemy !== 'basic') return [{ ...g, count }];
       const runners = Math.round(count * single.runners);
       const out = [{ ...g, count: count - runners, interval: g.interval / single.waves }];

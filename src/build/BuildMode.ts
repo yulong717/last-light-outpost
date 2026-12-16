@@ -4,6 +4,7 @@ import { BUILDINGS, activeSlots, type BuildingKind } from '../data/buildings';
 import { Fx } from '../fx/Fx';
 import { isPointerOverUI } from '../input/InputManager';
 import type { Outpost } from './Outpost';
+import { GameState } from '../state/GameState';
 
 /** barricade 的 side：-1 = 第二道路障（雙面據點的左側、多樓層據點的 2F），不填 = 主路障 */
 export type Selection = { type: 'slot'; id: string } | { type: 'barricade'; side?: -1 } | { type: 'wall' } | null;
@@ -239,6 +240,8 @@ export class BuildMode {
 
   /** 操作結果：成功跳出花費字樣，失敗（多半是廢料不足）跳紅字 */
   private result(ok: boolean, text: string): void {
+    // 建築／路障／外牆的變更立刻存檔（outpost 已 persist 到 GameState）
+    if (ok) GameState.save();
     const pos = this.anchor();
     const fx = Fx.of(this.scene);
     if (ok) fx?.popText(pos.x, pos.y, `${text} 廢料`, '#f5d76e');

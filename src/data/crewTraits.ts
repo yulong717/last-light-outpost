@@ -1,6 +1,6 @@
 import type { CompanionGunDef, CompanionRole, CompanionRoleDef } from './companions';
 import { BACKGROUND_BY_ID, BODIES, PROF_EFFECT, weaponGroup, type BodyType, type Proficiency } from './crewBody';
-import { companionGunFor, getFirearm, getMelee, type MeleeDef } from './weapons';
+import { capCompanionGun, companionGunFor, getFirearm, getMelee, type MeleeDef } from './weapons';
 import type { BodyGearId, FaceGearId } from './crewLooks';
 
 /**
@@ -240,7 +240,11 @@ export function resolveCrewStats(def: CompanionRoleDef, profile: CrewProfile, we
       Math.max(0, baseGun.headChance + PER_STAR.headChance * d('aim') + PROF_EFFECT.headChance * pl + m.headChance),
     ),
     knockback: baseGun.knockback * m.knockback,
+    dpsCap: baseGun.dpsCap,
+    damageScale: baseGun.damageScale,
   };
+  // 特質／屬性／熟練把射速、爆頭率推上去後再壓一次，隊員版上限不被疊穿
+  if (fire) capCompanionGun(gun, fire.cls);
 
   let melee: CrewMeleeStats | undefined;
   if (meleeDef) {

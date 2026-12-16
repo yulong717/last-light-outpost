@@ -8,6 +8,7 @@ import { uiButton, uiPanel } from '../explore/ui';
 import { GameState } from '../state/GameState';
 import { rumble } from '../feel/Haptics';
 import { pixelText } from '../utils/text';
+import { installPause } from './PauseScene';
 
 export interface WiringData {
   spec: LockSpec;
@@ -89,6 +90,7 @@ export class WiringScene extends Phaser.Scene {
     this.refreshMistakes();
     this.setupWires();
     this.timeLeft = this.totalTime;
+    installPause(this, { mode: 'minigame', title: '電箱接線', canPause: () => !this.done });
     this.drawFooter();
   }
 

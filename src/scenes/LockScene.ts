@@ -8,6 +8,7 @@ import { uiButton, uiPanel } from '../explore/ui';
 import { GameState } from '../state/GameState';
 import { rumble } from '../feel/Haptics';
 import { pixelText } from '../utils/text';
+import { installPause } from './PauseScene';
 
 export interface LockData {
   spec: LockSpec;
@@ -155,6 +156,7 @@ export class LockScene extends Phaser.Scene {
     this.timeLeft = this.totalTime;
     this.refreshMistakes();
     this.bindInput();
+    installPause(this, { mode: 'minigame', title: '開鎖', canPause: () => !this.done });
     this.drawFooter();
     this.draw();
   }

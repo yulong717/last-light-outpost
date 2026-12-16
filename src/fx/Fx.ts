@@ -543,6 +543,30 @@ export class Fx {
     }
   }
 
+  /** 護甲命中標記：命中點閃一個灰色菱形框（和打肉的血花、準星白叉都分得開） */
+  armorMark(x: number, y: number): void {
+    const g = this.scene.add.graphics().setDepth(61);
+    g.lineStyle(1.5, 0xb8bec8, 0.95);
+    g.strokePoints(
+      [
+        { x: 0, y: -6 },
+        { x: 5, y: 0 },
+        { x: 0, y: 6 },
+        { x: -5, y: 0 },
+      ],
+      true,
+    );
+    g.setPosition(x, y);
+    this.scene.tweens.add({
+      targets: g,
+      scale: 1.7,
+      alpha: 0,
+      duration: 220,
+      ease: 'Quad.easeOut',
+      onComplete: () => g.destroy(),
+    });
+  }
+
   /** 腐液爆開：綠色噴濺＋擴散的圈，地上留一灘綠漬 */
   burst(x: number, y: number, floorY: number, radius: number): void {
     const ring = this.scene.add.circle(x, y, 4, 0x9aff4a, 0.5).setDepth(DEPTH_BURST).setStrokeStyle(2, 0xd8ff8a, 0.9);

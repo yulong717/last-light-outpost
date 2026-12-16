@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import { getZone } from '../data/explore';
@@ -28,6 +29,11 @@ export class PrologueScene extends Phaser.Scene {
 
   constructor() {
     super('Prologue');
+  }
+
+  preload(): void {
+    // 序章樓層場景用到建築模組與室內牆，進序章前先載好
+    preloadAssetPacks(this, ['outpostArt', 'interiorArt', 'animal'], '序章…');
   }
 
   create(data: PrologueData = {}): void {
@@ -112,6 +118,7 @@ export class PrologueScene extends Phaser.Scene {
     // 路線圖從市立高中出發，還沒有任何據點
     gs.data.route = { node: heroStartNode('student'), hours: 0 };
     gs.startNewDay();
+    gs.setResume({ scene: 'exploreMap' });
     gs.save();
     playComic(this, {
       script: storyComic({ id: 'prologue_outro', ...PROLOGUE_OUTRO, zone: 'school', hero: 'student' }),

@@ -149,6 +149,10 @@ export class Zombie extends Phaser.GameObjects.Sprite {
   stunTimer = 0;
   hat: Phaser.GameObjects.Image | null = null;
   mark: Phaser.GameObjects.Image | null = null;
+  /** 治療型（護理師）的優先目標圖示：頭上綠十字圈，位置由 zombieBody.syncGear 跟 */
+  healMark: Phaser.GameObjects.Container | null = null;
+  /** 最近一次受擊被護甲吸收的比例 0..1（0 = 打肉；命中回饋讀這個，見 zombieBody.mitigate） */
+  lastArmorRatio = 0;
   enraged = false;
   sinceHit = 99;
   healTimer = Math.random() * HEAL_AURA.interval;
@@ -221,6 +225,14 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     if (spec.mutations.length && scene.textures.exists(GEAR_TEXTURE)) {
       this.mark = scene.add.image(x, y, GEAR_TEXTURE, 'mark').setTint(spec.mutations[0].mark);
     }
+    if (spec.profession.ability === 'heal_aura') {
+      // 優先目標圖示：綠十字＋圈，屍群裡一眼認出要先打誰（程式繪圖，不加貼圖）
+      const g = scene.add.graphics();
+      g.fillStyle(0x0d2818, 0.75).fillCircle(0, 0, 7);
+      g.lineStyle(1.5, 0x7aff9a, 0.95).strokeCircle(0, 0, 7);
+      g.fillStyle(0x7aff9a, 1).fillRect(-1.5, -4.5, 3, 9).fillRect(-4.5, -1.5, 9, 3);
+      this.healMark = scene.add.container(x, y - 64, [g]);
+    }
     restoreTint(this);
     if (scene.anims.exists(this.walkKey)) {
       this.play({ key: this.walkKey, startFrame: Phaser.Math.Between(0, 3) });
@@ -237,6 +249,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     this.once(Phaser.GameObjects.Events.DESTROY, () => {
       this.hat?.destroy();
       this.mark?.destroy();
+      this.healMark?.destroy();
       this.crowShadow?.destroy();
       this.alertIcon?.destroy();
       this.dashLine?.destroy();

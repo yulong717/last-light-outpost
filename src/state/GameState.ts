@@ -1,7 +1,7 @@
 import { MAX_DEPLOYED, crewReady, deployedCrew, makeCrewMember, upgradeCrewMember, type CompanionRole, type CrewMember } from '../data/companions';
 import { randomSeed } from '../utils/rng';
 import { BACKGROUND_BY_ID, canWield } from '../data/crewBody';
-import { BARRICADE_LEVELS, BUILDINGS, ECONOMY, type BuildingKind } from '../data/buildings';
+import { BARRICADE_LEVELS, BUILDINGS, ECONOMY, refundFor, type BuildingKind } from '../data/buildings';
 import { DAY_HOURS, ROUTE_NODES, getNode, stageOpen } from '../data/route';
 import { EXPLORE_TIME, SUPPLIES, SUPPLY_PRICE, ZONES, INTEL, type IntelKind, type Loot, type SupplyId } from '../data/explore';
 import { CHAPTERS, chaptersFor, startZones, type Chapter } from '../data/story';
@@ -55,6 +55,52 @@ export interface GameStateData {
   supplyCap: Partial<Record<SupplyId, number>>;
   /** 已經看過開場標題卡的路線段（STAGES 的索引） */
   stagesSeen: number[];
+  /** 哪一篇（主選單「繼續」顯示用；好運姐篇不走路線圖，靠 resume.building 分章） */
+  campaign: CampaignId;
+  /** 繼續遊戲要回到哪個流程狀態（見 ResumePoint） */
+  resume: ResumePoint;
+  /** 一次性教學旗標：第一次進建造、第一次守夜（不靠天數判斷，序章結束就第 2 天了） */
+  flags: ProgressFlags;
+  /** 入夜前快照（不含自己的 nightSnapshot）：夜晚死亡「重打今晚」還原到這裡 */
+  nightSnapshot?: GameStateData;
+}
+
+export type CampaignId = 'akai' | 'lucky' | 'mark';
+
+/**
+ * 繼續遊戲的落點，只記「流程狀態」不記場景內部進度：
+ * prologue = 序章重打、exploreMap = 大地圖、defenseDay = 據點白天布置、
+ * interior = 好運姐篇某棟建築的入口（章節開頭重打）、assault = 馬克篇進攻的某一段開頭。
+ * 探索／守夜打到一半關掉遊戲，回到最近的這種落點（守夜回到入夜前布置）。
+ */
+export interface ResumePoint {
+  scene: 'prologue' | 'exploreMap' | 'defenseDay' | 'interior' | 'assault';
+  /** interior：哪棟建築（src/data/interiors.ts 的 INTERIORS） */
+  building?: string;
+  /** interior：開場播好運姐篇序章劇情 */
+  intro?: boolean;
+  /** interior：開場播的章節標題（上一棟的 nextTitle） */
+  title?: { title: string; lines: string[]; objective?: string };
+  /** assault：進攻的第幾段（src/data/assault.ts 的 ASSAULT_SEGMENTS） */
+  segment?: number;
+}
+
+export interface ProgressFlags {
+  /** 已經進過白天布置（建造提示只在第一次顯示） */
+  buildSeen: boolean;
+  /** 已經撐過第一場防守（之後才用預算生成波；第一場用手調的 NIGHT_ONE） */
+  firstNightDone: boolean;
+  /** 第一次拿槍的瞄準／換彈提示跳過了（阿凱／好運姐兩篇共用，不重複跳） */
+  gunHintSeen?: boolean;
+}
+
+/** 主選單「繼續」按鈕要顯示的存檔摘要（peekSave 回傳，不載入遊戲狀態） */
+export interface SaveSummary {
+  campaign: CampaignId;
+  day: number;
+  /** 章節標題（阿凱篇看 story.chapter，好運姐篇看 resume.building） */
+  chapterTitle: string;
+  resume: ResumePoint;
 }
 
 export interface RouteState {
@@ -164,6 +210,14 @@ function fresh(hero: HeroId = 'soldier'): GameStateData {
     explored: {},
     supplyCap: {},
     stagesSeen: [],
+    campaign: hero === 'lucky' ? 'lucky' : hero === 'student' ? 'akai' : 'mark',
+    resume:
+      hero === 'lucky'
+        ? { scene: 'interior', building: 'market', intro: true }
+        : hero === 'student'
+          ? { scene: 'prologue' }
+          : { scene: 'assault', segment: 0 },
+    flags: { buildSeen: false, firstNightDone: false },
   };
 }
 
@@ -337,8 +391,14 @@ class GameStateStore {
     if (getNode(to)?.kind === 'outpost') r.lastOutpost = to;
   }
 
+  /** 現在所有建築拆掉能退回多少（換據點面板預覽用，和 settleAt 實際入帳一致） */
+  buildingRefundTotal(): number {
+    return this.data.buildings.reduce((a, b) => a + refundFor(b.kind, b.level), 0);
+  }
+
   /**
-   * 在這個據點過夜。換了據點的話，舊據點的建築拆掉、退回一半的廢料，路障重新架（不帶走升級）。
+   * 在這個據點過夜。換了據點的話，舊據點的建築拆掉、退回投入的 80%（ECONOMY.refundRatio），
+   * 路障重新架（不帶走升級——這是換據點的主要成本，所以建築退款不再只給一半）。
    * 回傳退回的廢料（沒換據點是 0）。
    */
   settleAt(nodeId: string): number {
@@ -350,9 +410,7 @@ class GameStateStore {
       d.route.lastOutpost = nodeId;
     }
     if (d.outpostMap === node.map) return 0;
-    let refund = 0;
-    for (const b of d.buildings) refund += BUILDINGS[b.kind].cost * (1 + (b.level * (b.level - 1)) / 2);
-    refund = Math.floor(refund / 2);
+    const refund = this.buildingRefundTotal();
     d.scrap += refund;
     d.buildings = [];
     d.barricadeLevel = 1;
@@ -546,39 +604,173 @@ class GameStateStore {
     }
   }
 
-  load(): boolean {
+  /** 記下繼續遊戲的落點（呼叫端接著 save()，或由場景進入時的存檔點寫入） */
+  setResume(resume: ResumePoint): void {
+    this.data.resume = resume;
+  }
+
+  /**
+   * 入夜前快照：startNight 在留守整備、建築狀態寫回之後呼叫，接著 save()。
+   * 夜晚死亡「重打今晚」與守夜中途關掉遊戲都回到這份狀態（白天布置）。
+   */
+  captureNightSnapshot(): void {
+    this.data.resume = { scene: 'defenseDay' };
+    const snap = structuredClone(this.data);
+    delete snap.nightSnapshot;
+    this.data.nightSnapshot = snap;
+  }
+
+  /** 還原入夜前快照（重打今晚）；沒有快照回傳 false */
+  restoreNightSnapshot(): boolean {
+    const snap = this.data.nightSnapshot;
+    if (!snap) return false;
+    this.data = normalizeSave(structuredClone(snap)) ?? structuredClone(snap);
+    // 快照留著：布置完再入夜會重新拍，沒入夜就關掉也能再重打
+    this.data.nightSnapshot = structuredClone(snap);
+    this.normalizeDeploy();
+    this.save();
+    return true;
+  }
+
+  /** 刪掉存檔（好運姐篇打完「未完待續」：沒有可繼續的進度了） */
+  clearSave(): void {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return false;
-      const parsed = JSON.parse(raw) as GameStateData;
-      // 開發中不做舊存檔轉換：版本不同就當作沒有存檔（v6：槍改成主武器＋副武器兩格）
-      if (parsed.version !== SAVE_VERSION) return false;
-      if (!parsed.armory) parsed.armory = freshArmory('soldier');
-      parsed.hero ??= 'soldier';
-      // 之後新增的彈種：補 0
-      for (const t of Object.keys(AMMO) as AmmoType[]) parsed.armory.ammo[t] ??= 0;
-      if (!Array.isArray(parsed.crew)) parsed.crew = [];
-      // 主線之前的存檔：當作主線已完成
-      parsed.story ??= finishedStory();
-      // 舊隊員沒有外觀與能力：用 id 固定種子補上
-      parsed.crew = parsed.crew.map((c) => upgradeCrewMember(c));
-      // 探索模式之前的存檔：補上用品、時段
-      parsed.supplies ??= freshSupplies();
-      for (const s of Object.keys(SUPPLIES) as SupplyId[]) parsed.supplies[s] ??= 0;
-      // 手榴彈已移除：舊存檔裡的數量直接丟掉
-      for (const k of Object.keys(parsed.supplies)) if (!(k in SUPPLIES)) delete (parsed.supplies as Record<string, number>)[k];
-      parsed.dayTime ??= EXPLORE_TIME.slotsPerDay;
-      parsed.exploredToday ??= [];
-      parsed.explored ??= {};
-      parsed.supplyCap ??= {};
-      parsed.stagesSeen ??= [];
-      this.data = parsed;
-      this.normalizeDeploy();
-      return true;
+      localStorage.removeItem(SAVE_KEY);
     } catch {
-      return false;
+      // 忽略
     }
   }
+
+  /** 只看存檔摘要（主選單「繼續」顯示、開新遊戲覆蓋確認），不動目前的遊戲狀態 */
+  peekSave(): SaveSummary | null {
+    const parsed = readSave();
+    if (!parsed) return null;
+    return {
+      campaign: parsed.campaign,
+      day: parsed.day,
+      chapterTitle: chapterTitleOf(parsed),
+      resume: parsed.resume,
+    };
+  }
+
+  load(): boolean {
+    const parsed = readSave();
+    if (!parsed) return false;
+    this.data = parsed;
+    this.normalizeDeploy();
+    return true;
+  }
+}
+
+/** 好運姐篇的章節依建築分（序章夜市攤棚→第一章彩券行→第二章地下賭場） */
+const LUCKY_CHAPTERS: Record<string, string> = {
+  market: '序章　爆發當晚',
+  lottery: '第一章　頭獎',
+  casino: '第二章　地下賭場',
+  shrine: '第三章　角頭神明廳',
+  mall: '第四章　百貨大樓',
+  metro: '第五章　出夜市',
+};
+
+function chapterTitleOf(d: GameStateData): string {
+  if (d.campaign === 'lucky') return LUCKY_CHAPTERS[d.resume.building ?? 'market'] ?? '好運姐篇';
+  if (d.campaign === 'mark') return ['街口據點', '車陣防線', '霧巢'][d.resume.segment ?? 0] ?? '進攻';
+  if (d.resume.scene === 'prologue') return '序章　殺出校園';
+  const chapters = chaptersFor(d.hero);
+  return chapters[d.story.chapter]?.title ?? '主線完成';
+}
+
+function readSave(): GameStateData | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    return normalizeSave(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+
+/**
+ * 存檔欄位補齊與防呆：缺欄位給安全預設、不崩潰（開發階段不保證舊存檔能玩，
+ * 但主選單至少不能因為一份壞存檔掛掉）。版本不同就當作沒有存檔。
+ */
+function normalizeSave(raw: unknown): GameStateData | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const parsed = raw as GameStateData;
+  // 開發中不做舊存檔轉換：版本不同就當作沒有存檔（v6：槍改成主武器＋副武器兩格）
+  if (parsed.version !== SAVE_VERSION) return null;
+  parsed.hero = parsed.hero === 'student' || parsed.hero === 'lucky' ? parsed.hero : 'soldier';
+  parsed.day = Math.max(1, Math.floor(num(parsed.day, 1)));
+  parsed.baseMaxHp = Math.max(1, num(parsed.baseMaxHp, 100));
+  parsed.baseHp = Math.min(parsed.baseMaxHp, Math.max(0, num(parsed.baseHp, parsed.baseMaxHp)));
+  parsed.barricadeLevel = Math.min(BARRICADE_LEVELS.length, Math.max(1, Math.floor(num(parsed.barricadeLevel, 1))));
+  parsed.barricadeMaxHp = Math.max(1, num(parsed.barricadeMaxHp, BARRICADE_LEVELS[parsed.barricadeLevel - 1].maxHp));
+  parsed.barricadeHp = Math.max(0, num(parsed.barricadeHp, parsed.barricadeMaxHp));
+  if (parsed.barricadeHpL !== undefined) parsed.barricadeHpL = Math.max(0, num(parsed.barricadeHpL, parsed.barricadeMaxHp));
+  parsed.scrap = Math.max(0, num(parsed.scrap, 0));
+  parsed.buildings = (Array.isArray(parsed.buildings) ? parsed.buildings : []).filter(
+    (b) => b && typeof b.slot === 'string' && !!BUILDINGS[b.kind] && Number.isFinite(b.level) && Number.isFinite(b.hp),
+  );
+  if (!parsed.armory || typeof parsed.armory !== 'object') parsed.armory = freshArmory(parsed.hero);
+  parsed.armory.owned = Array.isArray(parsed.armory.owned) ? parsed.armory.owned.filter((id) => !!getWeapon(id)) : [];
+  parsed.armory.primary = parsed.armory.primary && getFirearm(parsed.armory.primary) ? parsed.armory.primary : null;
+  parsed.armory.secondary = parsed.armory.secondary && getFirearm(parsed.armory.secondary) ? parsed.armory.secondary : null;
+  if (!getMelee(parsed.armory.melee)) parsed.armory.melee = freshArmory(parsed.hero).melee;
+  parsed.armory.ammo ??= {} as Record<AmmoType, number>;
+  // 之後新增的彈種：補 0
+  for (const t of Object.keys(AMMO) as AmmoType[]) parsed.armory.ammo[t] = Math.max(0, num(parsed.armory.ammo[t], 0));
+  if (!Array.isArray(parsed.crew)) parsed.crew = [];
+  // 舊隊員沒有外觀與能力：用 id 固定種子補上；缺 id/名字/職業的殘缺紀錄直接丟掉，
+  // 不然 upgradeCrewMember 會丟例外、整份存檔被 readSave 當壞檔（tests/save.test.ts）
+  parsed.crew = parsed.crew
+    .filter((c) => c && typeof c.id === 'string' && typeof c.name === 'string' && (c.role === 'shooter' || c.role === 'medic' || c.role === 'engineer'))
+    .map((c) => upgradeCrewMember(c));
+  // 主線之前的存檔：當作主線已完成
+  if (!parsed.story || typeof parsed.story !== 'object') parsed.story = finishedStory();
+  parsed.story.chapter = Math.max(0, Math.floor(num(parsed.story.chapter, 0)));
+  parsed.story.zones = Array.isArray(parsed.story.zones) ? parsed.story.zones : [];
+  parsed.story.introSeen = Math.max(0, Math.floor(num(parsed.story.introSeen, 0)));
+  // 探索模式之前的存檔：補上用品、時段
+  if (!parsed.supplies || typeof parsed.supplies !== 'object') parsed.supplies = freshSupplies();
+  for (const s of Object.keys(SUPPLIES) as SupplyId[]) parsed.supplies[s] = Math.max(0, num(parsed.supplies[s], 0));
+  // 手榴彈已移除：舊存檔裡的數量直接丟掉
+  for (const k of Object.keys(parsed.supplies)) if (!(k in SUPPLIES)) delete (parsed.supplies as Record<string, number>)[k];
+  parsed.dayTime = Math.max(0, num(parsed.dayTime, EXPLORE_TIME.slotsPerDay));
+  parsed.exploredToday = Array.isArray(parsed.exploredToday) ? parsed.exploredToday : [];
+  parsed.explored = parsed.explored && typeof parsed.explored === 'object' ? parsed.explored : {};
+  parsed.supplyCap = parsed.supplyCap && typeof parsed.supplyCap === 'object' ? parsed.supplyCap : {};
+  parsed.stagesSeen = Array.isArray(parsed.stagesSeen) ? parsed.stagesSeen : [];
+  if (parsed.route && (typeof parsed.route.node !== 'string' || !getNode(parsed.route.node))) delete parsed.route;
+  if (parsed.route) parsed.route.hours = Math.max(0, num(parsed.route.hours, DAY_HOURS));
+  // 篇章／落點／教學旗標（這批新增）：缺了就從既有欄位推測
+  parsed.campaign = parsed.campaign === 'lucky' || parsed.campaign === 'mark' || parsed.campaign === 'akai' ? parsed.campaign : parsed.hero === 'lucky' ? 'lucky' : parsed.hero === 'student' ? 'akai' : 'mark';
+  if (!parsed.resume || typeof parsed.resume !== 'object' || !['prologue', 'exploreMap', 'defenseDay', 'interior', 'assault'].includes(parsed.resume.scene)) {
+    parsed.resume =
+      parsed.campaign === 'lucky'
+        ? { scene: 'interior', building: 'market', intro: true }
+        : parsed.campaign === 'mark'
+          ? { scene: 'assault', segment: 0 }
+          : parsed.route
+          ? { scene: 'exploreMap' }
+          : { scene: 'prologue' };
+  }
+  if (!parsed.flags || typeof parsed.flags !== 'object') {
+    // 沒有旗標的舊存檔：第 3 天起代表已經撐過一夜（序章結束第 2 天、第一場防守在第 2 天夜裡），
+    // 蓋過建築代表進過布置；不要讓老玩家重吃教學夜
+    parsed.flags = { buildSeen: parsed.buildings.length > 0 || parsed.day >= 3, firstNightDone: parsed.day >= 3 };
+  }
+  parsed.flags.buildSeen = !!parsed.flags.buildSeen;
+  parsed.flags.firstNightDone = !!parsed.flags.firstNightDone;
+  parsed.flags.gunHintSeen = !!parsed.flags.gunHintSeen;
+  // 快照本身不該再帶快照；壞掉的快照直接丟掉（重打今晚不可用而已）
+  if (parsed.nightSnapshot) {
+    const snap = normalizeSave({ ...parsed.nightSnapshot, nightSnapshot: undefined });
+    if (snap) parsed.nightSnapshot = snap;
+    else delete parsed.nightSnapshot;
+  }
+  return parsed;
 }
 
 export const GameState = new GameStateStore();

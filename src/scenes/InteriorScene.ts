@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import { storyComic } from '../comic/storyComic';
@@ -12,6 +13,7 @@ import { pixelText } from '../utils/text';
 import type { ExploreFieldData, FieldResult } from './ExploreFieldScene';
 import { playComic } from './ComicScene';
 import { drawFloorMap } from './interior/floorMap';
+import { startMarkCampaign } from './AssaultScene';
 
 export interface InteriorData {
   /** 哪棟建築（src/data/interiors.ts 的 INTERIORS） */
@@ -34,8 +36,16 @@ export class InteriorScene extends Phaser.Scene {
     super('Interior');
   }
 
+  preload(): void {
+    // 好運姐篇：動作影格＋室內房間背景（最大的一包）進章前才載
+    preloadAssetPacks(this, ['lucky', 'luckyInterior', 'interiorArt'], '進入好運姐篇…');
+  }
+
   create(data: InteriorData = {}): void {
     const id = data.building && INTERIORS[data.building] ? data.building : 'market';
+    // 存檔落點：繼續遊戲回到這棟建築的入口（章節開頭，含開場劇情）
+    GameState.setResume({ scene: 'interior', building: id, intro: data.intro, title: data.title });
+    GameState.save();
     const run = new InteriorRun(id);
     this.run = run;
     InteriorRun.current = run;
@@ -109,13 +119,33 @@ export class InteriorScene extends Phaser.Scene {
     const run = this.run;
     const exp = Expedition.current;
     if (exp) GameState.addLoot(exp.bag);
-    GameState.save();
+    // 落點先推進到下一棟（轉場中關掉遊戲也直接進下一章）；沒有下一棟＝本篇打完，存檔清掉
+    if (run.b.next) {
+      GameState.setResume({ scene: 'interior', building: run.b.next, title: run.b.nextTitle });
+      GameState.save();
+    } else {
+      GameState.clearSave();
+    }
     Expedition.current = null;
     InteriorRun.current = null;
     AudioManager.play('stinger_win');
+    if (run.b.next) return this.toNext(run.b.next);
+    // 本篇結尾（第五章三人會合）：先播會合漫畫，再進結算畫面
+    if (run.b.ending) {
+      playComic(this, {
+        script: storyComic({ id: `ending_${run.b.id}`, ...run.b.ending, zone: run.b.zone }),
+        onDone: () => this.showEnd(),
+      });
+      return;
+    }
+    this.showEnd();
+  }
+
+  /** 最後一棟逃出後的結算畫面：未完待續（sequel）或本篇完（ending，可直接接馬克篇） */
+  private showEnd(): void {
+    const run = this.run;
     const cx = GAME_WIDTH / 2;
     const cy = GAME_HEIGHT / 2;
-    if (run.b.next) return this.toNext(run.b.next);
     const objs: Phaser.GameObjects.GameObject[] = [
       pixelText(this, cx, cy - 60, run.b.doneText, 20, '#9ad17a').setOrigin(0.5).setStroke('#000000', 4),
       pixelText(this, cx, cy - 30, `打倒霧屍 ${run.kills} 隻・拿到 ${run.items.size} 樣關鍵道具`, 9, '#d8d8d8').setOrigin(0.5),
@@ -123,8 +153,11 @@ export class InteriorScene extends Phaser.Scene {
     // 未完待續：好運姐篇做到哪一章，最後一棟的 sequel 寫下一章（docs/CAMPAIGNS.md §2.6）
     const tail: (Phaser.GameObjects.Rectangle | Phaser.GameObjects.Text)[] = [
       this.add.rectangle(cx, cy + 4, 220, 1, 0xd05a8a, 0.6),
-      pixelText(this, cx, cy + 26, '好運姐篇　未完待續', 16, '#f5d76e').setOrigin(0.5).setStroke('#000000', 4),
+      pixelText(this, cx, cy + 26, run.b.ending ? '好運姐篇　完' : '好運姐篇　未完待續', 16, '#f5d76e').setOrigin(0.5).setStroke('#000000', 4),
     ];
+    if (run.b.ending) {
+      tail.push(pixelText(this, cx, cy + 52, '三人會合。馬克篇（進攻模式）已開放', 9, '#9ad17a').setOrigin(0.5));
+    }
     if (run.b.sequel) {
       tail.push(
         pixelText(this, cx, cy + 52, `下一章：${run.b.sequel.name}`, 9, '#d05a8a').setOrigin(0.5),
@@ -134,9 +167,6 @@ export class InteriorScene extends Phaser.Scene {
     tail.forEach((t) => t.setAlpha(0));
     this.tweens.add({ targets: tail, alpha: 1, delay: 1200, duration: 900 });
     objs.push(...tail);
-    const hint = pixelText(this, cx, GAME_HEIGHT - 30, '點一下回到標題', 8, '#6a7078').setOrigin(0.5).setAlpha(0);
-    this.tweens.add({ targets: hint, alpha: 1, delay: 2200, duration: 400 });
-    objs.push(hint);
     let gone = false;
     const leave = () => {
       if (gone) return;
@@ -147,6 +177,29 @@ export class InteriorScene extends Phaser.Scene {
         this.scene.start('Menu');
       });
     };
+    if (run.b.ending) {
+      // 會合後明確落點：直接進馬克篇，或回標題（選篇卡也能進馬克篇）
+      const btn = (x: number, label: string, fn: () => void) => {
+        const bg = this.add.rectangle(x, cy + 96, 180, 30, 0x2e4a2a, 0.92).setStrokeStyle(1, 0xf5d76e, 0.7).setInteractive({ useHandCursor: true }).setAlpha(0);
+        const t = pixelText(this, x, cy + 96, label, 11, '#ffffff').setOrigin(0.5).setAlpha(0);
+        bg.on('pointerdown', () => {
+          if (gone) return;
+          gone = true;
+          fn();
+        });
+        this.tweens.add({ targets: [bg, t], alpha: 1, delay: 1600, duration: 500 });
+        objs.push(bg, t);
+      };
+      btn(cx - 100, '進馬克篇', () => startMarkCampaign(this));
+      btn(cx + 100, '回到標題', () => {
+        gone = false;
+        leave();
+      });
+      return;
+    }
+    const hint = pixelText(this, cx, GAME_HEIGHT - 30, '點一下回到標題', 8, '#6a7078').setOrigin(0.5).setAlpha(0);
+    this.tweens.add({ targets: hint, alpha: 1, delay: 2200, duration: 400 });
+    objs.push(hint);
     this.time.delayedCall(2200, () => {
       this.input.once('pointerdown', leave);
       this.input.keyboard?.once('keydown-SPACE', leave);

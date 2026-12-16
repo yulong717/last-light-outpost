@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
 import type { QteGrade, QteSpec } from '../data/explore';
@@ -9,6 +10,7 @@ import { uiPanel } from '../explore/ui';
 import { pixelText } from '../utils/text';
 import { rumble } from '../feel/Haptics';
 import { DODGE } from '../data/minigames';
+import { installPause } from './PauseScene';
 
 export interface QteData {
   spec: QteSpec;
@@ -135,6 +137,10 @@ export class QteScene extends Phaser.Scene {
     super('Qte');
   }
 
+  preload(): void {
+    preloadAssetPacks(this, ['exploreArt'], '事件發生…');
+  }
+
   init(data: QteData): void {
     this.data0 = data;
     this.done = false;
@@ -180,6 +186,7 @@ export class QteScene extends Phaser.Scene {
     else this.setupDodge();
     // 漫畫模式：QTE 的元件先藏起來，動作格滑進來之後才出現
     if (this.comic) this.setWidgetsAlpha(0);
+    installPause(this, { mode: 'minigame', title: '事件', canPause: () => !this.done });
   }
 
   /** QTE 元件（深度 100 以上）一起顯示／隱藏 */

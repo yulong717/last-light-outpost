@@ -32,7 +32,8 @@ export function buildHud(self: ExploreFieldScene): void {
     ? self.spec.title
     : self.spec.mode === 'stealth' ? `潛入：${self.spec.title}` : self.spec.meleeOnly ? `${self.spec.title}（禁止開槍）` : self.spec.title;
   self.goalText = fix(pixelText(self, GAME_WIDTH / 2, 6, title, 8, '#ffd24a').setOrigin(0.5, 0).setStroke('#000000', 3));
-  self.infoText = fix(pixelText(self, GAME_WIDTH - 6, 6, '', 7).setOrigin(1, 0).setStroke('#000000', 3));
+  // 右上角留給暫停按鈕（PauseScene.installPause）
+  self.infoText = fix(pixelText(self, GAME_WIDTH - 56, 6, '', 7).setOrigin(1, 0).setStroke('#000000', 3));
   if (self.spec.walk) {
     // 路程線：畫面最上緣一條細線，起點 → 下一站
     const x0 = GAME_WIDTH / 2 - 90;
@@ -44,16 +45,13 @@ export function buildHud(self: ExploreFieldScene): void {
   // 彈藥改到準星旁邊（src/ui/AimReadout.ts）
   self.aim = new AimReadout(self);
   self.status = new HeroStatus(self, self.player.sprite);
-  const help = self.room
+  // 序章／好運姐序章（夜市）由教學佇列一次教一件事，底部不再疊一整行操作說明（全表在暫停的操作一覽）
+  const help = self.stage || self.room?.run.b.id === 'market'
+    ? ''
+    : self.room
     ? touch
       ? '靠近東西點頭上的圖示互動'
       : 'A／D 移動・F 互動（開門、躲藏、開燈）・背後按 E 暗殺・L 手電筒・H 醫療包'
-    : self.stage
-    ? touch
-      ? ''
-      : self.spec.mode === 'stealth'
-        ? 'A／D 左右移動・躲進陰影・從背後按 E 暗殺・H 醫療包'
-        : 'A／D 左右移動・左鍵揮棒（按住連揮）・F 互動・H 醫療包'
     : self.single
     ? touch
       ? '只能左右移動・路邊的箱子可以打開'
@@ -224,7 +222,7 @@ export function makeLight(self: ExploreFieldScene): LightField {
 
 export function wireFeedback(self: ExploreFieldScene): void {
   const bus = GameEvents.of(self);
-  bus.on('enemy:hit', (e) => self.crosshair.hit(e.headshot ? 'headshot' : e.killed ? 'kill' : 'hit'));
+  bus.on('enemy:hit', (e) => self.crosshair.hit(e.killed ? 'kill' : (e.armored ?? 0) >= 0.25 ? 'armor' : e.headshot ? 'headshot' : 'hit'));
   bus.on('player:hurt', (e) => {
     const h = FEEL.hurt;
     const strength = Math.min(1, e.amount / 15);
@@ -266,7 +264,7 @@ export function updateRig(self: ExploreFieldScene, dt: number, aimX: number, aim
   else a = Math.PI + Phaser.Math.Clamp(Phaser.Math.Angle.Wrap(a - Math.PI), -lim, lim);
   self.rig.setVisible(p.alive && !self.weapons?.unarmed && !p.holstered);
   p.syncGun(self.rig, !self.weapons?.unarmed);
-  self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, depth: p.sprite.depth, shoulder: p.shoulderLift });
+  self.rig.update(dt, { footX: p.footX, footY: p.footY, facing: p.facing, aim: a, bob: p.bob, leanX: p.meleeLeanX, depth: p.sprite.depth, shoulder: p.shoulderLift });
 }
 
 /** 換彈、上膛的動作跟著武器系統的事件走 */

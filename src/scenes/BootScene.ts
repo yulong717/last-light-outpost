@@ -10,11 +10,12 @@ import { ZOMBIE_SHEETS } from '../art/sprites';
 import { createFxTextures } from '../fx/FxTextures';
 import { createPropTextures } from '../art/PropArt';
 import { createHeroTextures } from '../art/HeroArt';
-import { createLuckyAnims, loadLuckySheets } from '../art/LuckyArt';
+import { createLuckyAnims } from '../art/LuckyArt';
 import { facModuleFiles } from '../scenery/FacadeModules';
 import { ILLUS_ASSETS } from '../art/illusAssets';
-import { STAGE_ART } from '../data/route';
 import { applyHiResAssets, loadHiRes, shrinkTexture } from '../render/HiResAssets';
+import { GUN_IDS, MELEE_IDS, packOfKey } from '../render/assetPacks';
+import { showLoading, type LoadingUi } from '../render/loadingUi';
 import { AKAI_DEATH_SEQ, AKAI_HIT_SEQ, AKAI_IDLE_SEQ, AKAI_WALK_SEQ, PLAYER_RELOAD_SEQ, PLAYER_SHOOT_SEQ, zombieSeqs } from '../art/frameAnim';
 
 /** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
@@ -47,10 +48,10 @@ const INTERIOR_IMAGES = [
 ];
 const SIGN_STYLES = ['box', 'tin', 'faded', 'cracked', 'wood'];
 /** 新風格近戰武器圖 */
-const NEW_MELEE = ['knife', 'machete', 'bat', 'axe', 'katana'];
+const NEW_MELEE = MELEE_IDS;
 /** 新風格槍枝（tools/art/ai/build_guns.py）：gun_<id>.json 列出有哪些部件，部件 PNG 載成 wpn_<id>_<part> */
 const DISPLAY_VARIANTS = ['disp', 'big'];
-const NEW_GUNS = ['m1911', 'python', 'mp5', 'm4a1', 'ak47', 'coach', 'm1014', 'barrett', 'm249', 'crossbow'];
+const NEW_GUNS = GUN_IDS;
 
 /** 新風格阿凱的影格表：'grip' 表示有同名 .json 握把資料 */
 const AKAI_NEW_SHEETS: [string, 'grip' | ''][] = [
@@ -74,13 +75,23 @@ const AKAI_WEAPON_SHEETS: [string, string[]][] = [
 ];
 
 export class BootScene extends Phaser.Scene {
+  private loadingUi: LoadingUi | null = null;
+  private loadErrors: string[] = [];
+
   constructor() {
     super('Boot');
   }
 
   preload(): void {
-    // 128 試做：HIRES 打開時先排 2 倍素材，同 key 的 64 版會被略過（src/render/HiResAssets.ts）
-    loadHiRes(this.load);
+    // 載入進度條＋提示文字，不再黑畫面等（src/render/loadingUi.ts）
+    this.loadErrors = [];
+    this.loadingUi = showLoading(this, '載入中…');
+    this.load.on('progress', (v: number) => this.loadingUi?.setProgress(v));
+    this.load.on('loaderror', (file: Phaser.Loader.File) => this.loadErrors.push(file.key));
+    // 只載核心包（選單／序章／阿凱前期／第一夜）：後期章節資產分包延遲載入，
+    // 各場景進場前用 preloadAssetPacks 載（src/render/assetPacks.ts）。
+    // 128 版先排，同 key 的 64 版會被 Loader 當重複略過（src/render/HiResAssets.ts）
+    loadHiRes(this.load, (key) => packOfKey(key) === null);
     // PixelLab 產生的像素圖；之後有動畫時改用 this.load.aseprite(...)
     // 主角：3 格 64×64（0 待機瞄準、1 開火火光、2 後座力上揚）
     this.load.spritesheet('player', 'assets/sprites/player_shoot.png', { frameWidth: 64, frameHeight: 64 });
@@ -122,20 +133,20 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(k, `assets/sprites/akai/${k}.png`, { frameWidth: 64, frameHeight: 64 });
       if (n === 'grip') this.load.json(`${k}_data`, `assets/sprites/akai/${k}.json`);
     }
-    loadLuckySheets(this.load);
+    // 好運姐影格與室內圖是延遲包（lucky／luckyInterior），進好運姐篇前才載
     // 新風格物件與路障（art/ai/out/props）：尺寸與格數同 PropArt，載入後程式就不再畫那幾個
-    for (const [id, w, h] of NEW_PROPS) this.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
+    for (const [id, w, h] of NEW_PROPS)
+      if (!packOfKey(`prop_${id}`)) this.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
     this.load.spritesheet('barricade', 'assets/sprites/props/barricade.png', { frameWidth: 28, frameHeight: 56 });
     // 新風格靜態插圖（首頁、序章、章節、事件分鏡、QTE 漫畫）：同名 key 優先於程式畫的占位圖
-    for (const k of ILLUS_ASSETS) this.load.image(k, `assets/sprites/illus/${k}.png`);
-    for (const a of STAGE_ART) {
-      this.load.image(`stage_${a}`, `assets/sprites/stage/stage_${a}.png`);
-      this.load.image(`stagebn_${a}`, `assets/sprites/stage/stagebn_${a}.png`);
-    }
+    // 插圖只載核心（選單、序章劇情格、章節插圖）；事件分鏡／QTE 漫畫（exploreArt）與大地圖章節圖（stageArt）延遲
+    for (const k of ILLUS_ASSETS) if (!packOfKey(k)) this.load.image(k, `assets/sprites/illus/${k}.png`);
     for (const n of SCENERY_IMAGES) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
-    for (const n of SCENERY_IMAGES_2) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
+    // 後期據點建築模組／替代背景（outpostArt）與圍困背景（siegeArt）延遲
+    for (const n of SCENERY_IMAGES_2) if (!packOfKey(`scenery_${n}`)) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
     // 新風格室內牆（9 種）與室內地板（4 種）
-    for (const n of INTERIOR_IMAGES) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
+    // 一般室內牆（interiorArt）與好運姐室內背景（luckyInterior）延遲
+    for (const n of INTERIOR_IMAGES) if (!packOfKey(`scenery_${n}`)) this.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
     for (const st of NEW_BARRICADES) this.load.spritesheet(`barricade_${st}`, `assets/sprites/props/barricade_${st}.png`, { frameWidth: 28, frameHeight: 56 });
     // 街道招牌模組（tools/art/ai/build_signs.py）：每張 2×2 格（上排框、下排灰階面；左亮／右熄燈或破損）
     for (const st of SIGN_STYLES) for (const w of [112, 140, 176]) this.load.spritesheet(`sign_${st}_${w}`, `assets/sprites/scenery/signs/sign_${st}_${w}.png`, { frameWidth: w, frameHeight: 24 });
@@ -145,10 +156,14 @@ export class BootScene extends Phaser.Scene {
     // 新風格近戰武器圖（art/ai/out/weapons）：wpn_<id>_body 與圖示共用同一張，握把點在 json
     for (const id of NEW_GUNS) {
       const key = `gun_${id}_data`;
-      // json 載完才知道有哪些部件，再把部件圖排進同一輪載入
-      this.load.once(`filecomplete-json-${key}`, (_k: string, _t: string, d: GunArtData) => {
+      const queueParts = (d: GunArtData | undefined) => {
         for (const p of Object.keys(d?.parts ?? {})) this.load.image(`wpn_${id}_${p}`, `assets/sprites/weapons/gun_${id}_${p}.png`);
-      });
+      };
+      // json 載完才知道有哪些部件，再把部件圖排進同一輪載入；
+      // 重試載入時 json 已在快取、filecomplete 不會再觸發，直接用快取排部件
+      const cached = this.cache.json.get(key) as GunArtData | undefined;
+      if (cached) queueParts(cached);
+      else this.load.once(`filecomplete-json-${key}`, (_k: string, _t: string, d: GunArtData) => queueParts(d));
       this.load.json(key, `assets/sprites/weapons/gun_${id}.json`);
     }
     for (const id of NEW_MELEE) {
@@ -156,8 +171,7 @@ export class BootScene extends Phaser.Scene {
       this.load.image(`wpn_${id}_icon`, `assets/sprites/weapons/wpn_${id}_body.png`);
       this.load.json(`wpn_${id}_body_data`, `assets/sprites/weapons/wpn_${id}_body.json`);
     }
-    // 軍械庫展示圖（tools/art/ai/build_weapon_display.py）：牆上 _disp、詳細頁 _big，都是 2 倍密度，create 時顯示尺寸減半
-    for (const id of [...NEW_GUNS, ...NEW_MELEE]) for (const v of DISPLAY_VARIANTS) this.load.image(`wpn_${id}_${v}`, `assets/sprites/weapons/display/wpn_${id}_${v}.png`);
+    // 軍械庫展示圖（牆上 _disp、詳細頁 _big）是延遲包（armoryDisplay），進軍械庫前才載
     this.load.spritesheet('player_reload', 'assets/sprites/player_reload.png', { frameWidth: 64, frameHeight: 64 });
     // 霧屍底圖：一般霧屍 64×64、巨屍 72×72（H3 生成的 26 格，見 ZOMBIE_BASES）；跑屍是舊的 15 格
     for (const key of ZOMBIE_SHEETS) {
@@ -169,7 +183,11 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     applyHiResAssets(this);
     for (const id of [...NEW_GUNS, ...NEW_MELEE]) {
-      for (const v of DISPLAY_VARIANTS) if (this.textures.exists(`wpn_${id}_${v}`)) shrinkTexture(this.textures.get(`wpn_${id}_${v}`), 2);
+      for (const v of DISPLAY_VARIANTS) {
+        const key = `wpn_${id}_${v}`;
+        if (this.textures.exists(key) && !(this.textures.get(key) as unknown as { __hires?: true }).__hires)
+          shrinkTexture(this.textures.get(key), 2);
+      }
     }
     createFxTextures(this);
     // 有新風格路障圖就不再用程式畫
@@ -198,14 +216,14 @@ export class BootScene extends Phaser.Scene {
     for (const e of Object.values(ENEMIES)) {
       this.placeholder(e.texture, e.width, e.height, e.color, true);
     }
-    if (this.textures.get('player').frameTotal > 2) {
+    if (this.textures.get('player').frameTotal > 2 && !this.anims.exists('player_shoot')) {
       this.anims.create({
         key: 'player_shoot',
         frames: PLAYER_SHOOT_SEQ.filter((f) => f < this.textures.get('player').frameTotal - 1).map((frame) => ({ key: 'player', frame })),
         frameRate: 32,
       });
     }
-    if (this.textures.get('player_reload').frameTotal > 2) {
+    if (this.textures.get('player_reload').frameTotal > 2 && !this.anims.exists('player_reload')) {
       this.anims.create({
         key: 'player_reload',
         frames: PLAYER_RELOAD_SEQ.filter((f) => f < this.textures.get('player_reload').frameTotal - 1).map((frame) => ({ key: 'player_reload', frame })),
@@ -245,17 +263,29 @@ export class BootScene extends Phaser.Scene {
       const seqs = zombieSeqs(original);
       const total = this.textures.get(key).frameTotal - 1;
       const fr = (list: number[]) => list.filter((f) => f < total).map((frame) => ({ key, frame }));
-      this.anims.create({ key: `${key}_walk`, frames: fr(seqs.walk), frameRate: 18, repeat: -1 });
+      if (!this.anims.exists(`${key}_walk`)) this.anims.create({ key: `${key}_walk`, frames: fr(seqs.walk), frameRate: 18, repeat: -1 });
       // 攻擊：蓄力停一下 → 前撲 → 回到站姿（命中格仍是原第 5 格）
-      this.anims.create({ key: `${key}_attack`, frames: fr(seqs.attack), frameRate: 25 });
+      if (!this.anims.exists(`${key}_attack`)) this.anims.create({ key: `${key}_attack`, frames: fr(seqs.attack), frameRate: 25 });
       // 倒地：原 9 格 + 補幀 8 格（中槍後退、膝蓋一軟、倒地）
-      if (total > 14) this.anims.create({ key: `${key}_death`, frames: fr(seqs.death), frameRate: 30 });
+      if (total > 14 && !this.anims.exists(`${key}_death`)) this.anims.create({ key: `${key}_death`, frames: fr(seqs.death), frameRate: 30 });
       // 往前撲倒的死亡（有趴姿格 26–35 的底圖）
       if (total > 35) registerProneDeath(this, key);
       const base = zombieBaseOf(key);
       if (base.key === key) registerHeadFrames(this, key, base.neck, base.size);
       else registerHeadFrames(this, key, 22);
     }
+    // 有檔案載入失敗：顯示錯誤與重試，不卡死黑畫面；重試會重跑 preload（已載好的會被略過，只補失敗的）
+    if (this.loadErrors.length && this.loadingUi) {
+      const errors = this.loadErrors;
+      this.loadingUi.showError(
+        errors,
+        () => this.scene.restart(),
+        () => this.scene.start('Menu'),
+      );
+      return;
+    }
+    this.loadingUi?.destroy();
+    this.loadingUi = null;
     this.scene.start('Menu');
   }
 

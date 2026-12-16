@@ -87,18 +87,21 @@ const ALL_SHEETS: [string, number, number, boolean][] = [...SHEETS, ...HIRES_GEN
 const KEYS = new Set<string>([...ALL_IMAGES, ...ALL_SHEETS.map((s) => s[0]), ...[...MELEE_ICON].map((id) => `wpn_${id}_icon`)]);
 
 /**
- * 在 BootScene.preload() 最前面呼叫：先排進 2 倍版，之後同 key 的 64 版會被 Loader 當成重複而略過。
+ * 先排進 2 倍版，之後同 key 的 64 版會被 Loader 當成重複而略過。
+ * include 不給 = 全部；分包延遲載入時（src/render/assetPacks.ts）只排該包的 key，
+ * BootScene 只排核心包，後期章節資產進章前再載。
  */
-export function loadHiRes(load: Phaser.Loader.LoaderPlugin): void {
+export function loadHiRes(load: Phaser.Loader.LoaderPlugin, include?: (key: string) => boolean): void {
   if (!HIRES) return;
   patchCrop();
-  for (const k of ALL_IMAGES) load.image(k, `${DIR}/${k}.png`);
+  for (const k of ALL_IMAGES) if (!include || include(k)) load.image(k, `${DIR}/${k}.png`);
   // 近戰武器的圖示和本體是同一張圖（BootScene 也是這樣載）
   for (const k of ALL_IMAGES) {
     const m = /^wpn_(\w+)_body$/.exec(k);
-    if (m && MELEE_ICON.has(m[1])) load.image(`wpn_${m[1]}_icon`, `${DIR}/${k}.png`);
+    if (m && MELEE_ICON.has(m[1]) && (!include || include(k))) load.image(`wpn_${m[1]}_icon`, `${DIR}/${k}.png`);
   }
   for (const [k, w, h, grip] of ALL_SHEETS) {
+    if (include && !include(k)) continue;
     load.spritesheet(k, `${DIR}/${k}.png`, { frameWidth: w * HIRES_K, frameHeight: h * HIRES_K });
     if (grip) load.json(`${k}_data`, `${DIR}/${k}.json`);
   }
@@ -125,15 +128,71 @@ export function shrinkTexture(tex: Phaser.Textures.Texture, K: number, frames?: 
   (tex as unknown as { __hires?: true }).__hires = true;
 }
 
-/** BootScene.create() 最前面呼叫：載入成功的 2 倍貼圖縮成 64 版的顯示尺寸，握把 json 換算回 64 座標 */
+/**
+ * WebGL 貼圖邊長上限（多數裝置 8192，iPhone 尤其）。逐格補幀後 zombie_basic 的
+ * 128 版影格表寬 8832px 超過上限，上傳失敗整張變黑矩形（只剩另外畫的帽子）。
+ * 超寬的影格表在執行期折成多列重新打包、影格 cut 座標跟著改，檔案不用動；
+ * 讀像素合成的程式（ZombieComposer 等）由 HiResPixels.nativePixels 還原成單列。
+ */
+export const MAX_TEXTURE_SIZE = 8192;
+
+function wrapOversizedSheet(scene: Phaser.Scene, tex: Phaser.Textures.Texture): void {
+  const src = tex.source[0];
+  if (src.width <= MAX_TEXTURE_SIZE && src.height <= MAX_TEXTURE_SIZE) return;
+  const names = tex.getFrameNames().filter((n) => /^\d+$/.test(n)).sort((a, b) => Number(a) - Number(b));
+  if (names.length < 2) return; // 單張圖超限沒辦法折（目前沒有這種素材）
+  const frames = names.map((n) => tex.get(n));
+  const fw = frames[0].cutWidth;
+  const fh = frames[0].cutHeight;
+  const rows = Math.ceil((names.length * fw) / MAX_TEXTURE_SIZE);
+  const cols = Math.ceil(names.length / rows);
+  const cv = document.createElement('canvas');
+  cv.width = cols * fw;
+  cv.height = rows * fh;
+  const cx = cv.getContext('2d')!;
+  const img = tex.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+  frames.forEach((f, i) => {
+    const dx = (i % cols) * fw;
+    const dy = Math.floor(i / cols) * fh;
+    cx.drawImage(img, f.cutX, f.cutY, fw, fh, dx, dy, fw, fh);
+    f.cutX = dx;
+    f.cutY = dy;
+  });
+  // 換掉來源圖並重建 GL 貼圖（舊的超寬上傳已經是黑的）
+  src.image = cv;
+  src.source = cv;
+  src.width = cv.width;
+  src.height = cv.height;
+  src.isCanvas = true;
+  src.isPowerOf2 = (cv.width & (cv.width - 1)) === 0 && (cv.height & (cv.height - 1)) === 0;
+  if (src.glTexture) {
+    src.glTexture.gl.deleteTexture(src.glTexture.webGLTexture);
+    src.glTexture = null;
+    src.init(scene.game);
+  }
+  const base = tex.get('__BASE');
+  base.cutWidth = cv.width;
+  base.cutHeight = cv.height;
+  base.width = cv.width;
+  base.height = cv.height;
+  for (const f of tex.getFrameNames(true).map((n) => tex.get(n))) f.updateUVs();
+}
+
+/**
+ * 載入成功的 2 倍貼圖縮成 64 版的顯示尺寸，握把 json 換算回 64 座標。
+ * BootScene.create() 與每個延遲載入包完成後都呼叫；已縮過的（__hires 標記）跳過，可重複呼叫。
+ */
 export function applyHiResAssets(scene: Phaser.Scene): void {
   if (!HIRES) return;
   for (const key of KEYS) {
     if (!scene.textures.exists(key)) continue;
     const tex = scene.textures.get(key);
     if (tex.source[0].width < 2) continue;
+    if ((tex as unknown as { __hires?: true }).__hires) continue;
     // TileSprite 會照影格的 cut 範圍把來源複製成平鋪用貼圖，縮過的影格只會複製到左上 1/4：另存一份原尺寸給平鋪用
-    if (key.startsWith('scenery_') && ALL_IMAGES.includes(key)) scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
+    if (key.startsWith('scenery_') && ALL_IMAGES.includes(key) && !scene.textures.exists(`${key}__full`))
+      scene.textures.addImage(`${key}__full`, tex.getSourceImage() as HTMLImageElement);
+    wrapOversizedSheet(scene, tex);
     shrinkTexture(tex, HIRES_K);
   }
   for (const [k, , , grip] of SHEETS) {

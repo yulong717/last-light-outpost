@@ -9,7 +9,9 @@ import {
   SANDBAG_HALF_H,
   ALL_SLOTS,
   SPIKES,
+  combineSlows,
   investedCost,
+  refundFor,
   type BuildingKind,
   type SlotDef,
 } from '../data/buildings';
@@ -84,13 +86,24 @@ export class Outpost {
   }
 
   speedMul(x: number, y: number): number {
-    let mul = 1;
+    // 減速疊加遞減（最強全額、其餘打折、設下限，見 data/buildings.ts combineSlows）
+    const slows: number[] = [];
     for (const b of this.buildings.values()) {
       if (!b.working) continue;
-      if (b.kind === 'spikes' && b.covers(x, y)) mul *= SPIKES.slow[b.level - 1];
-      else if (b.kind === 'lamp' && b.lit(x, y)) mul *= LAMP.slow[b.level - 1];
+      if (b.kind === 'spikes' && b.covers(x, y)) slows.push(SPIKES.slow[b.level - 1]);
+      else if (b.kind === 'lamp' && b.lit(x, y)) slows.push(LAMP.slow[b.level - 1]);
     }
-    return mul;
+    return combineSlows(slows);
+  }
+
+  /** 每晚維護費總額（砲塔／照明燈依等級，天亮結算扣，見 ECONOMY.upkeep） */
+  nightlyUpkeep(): number {
+    let n = 0;
+    for (const b of this.buildings.values()) {
+      if (b.kind === 'turret') n += ECONOMY.upkeep.turretPerLevel * b.level;
+      else if (b.kind === 'lamp') n += ECONOMY.upkeep.lampPerLevel * b.level;
+    }
+    return n;
   }
 
   /** 回傳這一幀被建築擊殺的數量 */
@@ -121,12 +134,12 @@ export class Outpost {
     if (!b || !b.canBreak) return { cost: 0, blocked: '不需要修理' };
     const missing = 1 - b.hp / b.maxHp;
     if (missing <= 0) return { cost: 0, blocked: '耐久全滿' };
-    return { cost: Math.max(1, Math.ceil(BUILDINGS[b.kind].cost * ECONOMY.repairRatio * missing)) };
+    return { cost: Math.max(1, Math.ceil(investedCost(b.kind, b.level) * ECONOMY.repairRatio * missing)) };
   }
 
   refund(slotId: string): number {
     const b = this.buildings.get(slotId);
-    return b ? Math.floor(investedCost(b.kind, b.level) * ECONOMY.refundRatio) : 0;
+    return b ? refundFor(b.kind, b.level) : 0;
   }
 
   build(slotId: string, kind: BuildingKind): boolean {

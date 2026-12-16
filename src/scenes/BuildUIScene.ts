@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { uiButton, uiPanel } from '../explore/ui';
 import { PAL } from '../ui/theme';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
-import { BARRICADE_LEVELS, BUILDINGS, LAMP, SPIKES, TURRET, type BuildingKind } from '../data/buildings';
+import { BARRICADE_LEVELS, BUILDINGS, ECONOMY, LAMP, SPIKES, TURRET, type BuildingKind } from '../data/buildings';
 import type { BuildMode } from '../build/BuildMode';
 import type { Quote } from '../build/Outpost';
 import { registerUIRect } from '../input/InputManager';
@@ -18,6 +18,7 @@ import { pixelText } from '../utils/text';
 import { EXPLORE_TIME, getZone } from '../data/explore';
 import { crewReady } from '../data/companions';
 import type { ArmoryData } from './ArmoryScene';
+import { installPause } from './PauseScene';
 
 export interface BuildUIData {
   mode: BuildMode;
@@ -43,7 +44,7 @@ export class BuildUIScene extends Phaser.Scene {
   private panel!: Phaser.GameObjects.Container;
   private hint!: Phaser.GameObjects.Text;
   private objective?: Phaser.GameObjects.Text;
-  /** 操作提示（只有第一天顯示） */
+  /** 操作提示（只有第一次進布置顯示，旗標存檔；序章結束就第 2 天，不能看天數） */
   private hintOn = true;
   private drawInfoPlate: () => void = () => {};
   private panelRects: (() => void)[] = [];
@@ -96,7 +97,7 @@ export class BuildUIScene extends Phaser.Scene {
     bottom(122, H - 21, 56, 18, '軍械庫', true, () => this.openArmory(), 0x3a4a2a);
     bottom(182, H - 21, 56, 18, `隊伍 ${GameState.data.crew.length}`, true, () => this.toggleRoster());
 
-    // 操作提示只在第一天出現
+    // 操作提示只在第一次進布置出現；看過就記旗標存檔，之後不再跳
     this.hint = pixelText(
       this,
       GAME_WIDTH / 2,
@@ -105,7 +106,11 @@ export class BuildUIScene extends Phaser.Scene {
       8,
       '#c8c8c8',
     ).setOrigin(0.5, 0);
-    this.hintOn = GameState.data.day <= 1;
+    this.hintOn = !GameState.data.flags.buildSeen;
+    if (this.hintOn) {
+      GameState.data.flags.buildSeen = true;
+      GameState.save();
+    }
     this.hint.setStroke('#000000', 3);
     this.tweens.add({ targets: this.hint, alpha: 0.4, duration: 900, yoyo: true, repeat: 4 });
     // 看一下就收起來，不一直壓在二樓陽台、天空的槽位上
@@ -123,6 +128,13 @@ export class BuildUIScene extends Phaser.Scene {
 
     this.panel = this.add.container(0, 0);
     this.mode.events.on('changed', this.refresh, this);
+    // 共用暫停：軍械庫開著時 Esc 先關軍械庫、選著槽位時 Esc 先取消選擇
+    installPause(this, {
+      mode: 'build',
+      title: '白天布置',
+      alsoPause: ['Defense'],
+      canPause: () => !this.scene.isActive('Armory') && !this.scene.isActive('Comic') && !this.mode.selection && !this.rosterOpen,
+    });
     this.input.keyboard?.on('keydown-ENTER', this.onStartNight);
     this.refresh();
 
@@ -178,7 +190,7 @@ export class BuildUIScene extends Phaser.Scene {
       const def = BUILDINGS[b.kind];
       this.frame(90);
       this.text(PANEL_X + 10, PANEL_Y + 7, `${def.name}　Lv${b.level}${b.level >= def.maxLevel ? '（滿級）' : ''}`, 9, '#f5d76e');
-      const status = b.canBreak ? `耐久 ${b.hp} / ${b.maxHp}${b.working ? '' : '　已損壞，夜裡不會生效'}` : '不會被破壞';
+      const status = b.canBreak ? `耐久 ${Math.ceil(b.hp)} / ${b.maxHp}${b.working ? '' : '　已損壞，夜裡不會生效'}` : '不會被破壞';
       this.text(PANEL_X + 10, PANEL_Y + 23, status, 8, b.working ? '#c8c8c8' : '#ff8a80');
       this.text(PANEL_X + 10, PANEL_Y + 38, this.effectLine(b.kind, b.level), 8, '#9ad17a');
       const up = out.upgradeQuote(sel.id);
@@ -187,7 +199,7 @@ export class BuildUIScene extends Phaser.Scene {
       const by = PANEL_Y + 58;
       this.actionButton(PANEL_X + 8, by, bw, '升級', up, () => this.mode.upgrade());
       this.actionButton(PANEL_X + 8 + (bw + 8), by, bw, '修理', rep, () => this.mode.repair());
-      this.addButton(PANEL_X + 8 + (bw + 8) * 2, by, bw, 24, `拆除 +${out.refund(sel.id)}`, true, () => this.mode.demolish());
+      this.addButton(PANEL_X + 8 + (bw + 8) * 2, by, bw, 24, `拆除 +${out.refund(sel.id)}（80%）`, true, () => this.mode.demolish());
       return;
     }
 
@@ -201,7 +213,8 @@ export class BuildUIScene extends Phaser.Scene {
       const label = floorLv ? `${floorLv.name} 路障` : out.barricadeL ? (side < 0 ? '左側路障' : '右側路障') : '主路障';
       this.frame(74);
       this.text(PANEL_X + 10, PANEL_Y + 7, `${label}　Lv${lv}${lv >= BARRICADE_LEVELS.length ? '（滿級）' : ''}`, 9, '#f5d76e');
-      this.text(PANEL_X + 10, PANEL_Y + 24, `耐久 ${bar.hp} / ${bar.maxHp}${bar.alive ? '' : '　已倒塌！'}`, 8, bar.alive ? '#c8c8c8' : '#ff8a80');
+      const nextMax = lv < BARRICADE_LEVELS.length ? `　強化後上限 ${BARRICADE_LEVELS[lv].maxHp}` : '';
+      this.text(PANEL_X + 10, PANEL_Y + 24, `耐久 ${bar.hp} / ${bar.maxHp}${nextMax}${bar.alive ? '' : '　已倒塌！'}`, 8, bar.alive ? '#c8c8c8' : '#ff8a80');
       const bw = (PANEL_W - 16 - 8) / 2;
       const by = PANEL_Y + 42;
       this.actionButton(PANEL_X + 8, by, bw, '強化', out.barricadeUpgradeQuote(), () => this.mode.upgrade());
@@ -344,11 +357,11 @@ export class BuildUIScene extends Phaser.Scene {
       case 'sandbag':
         return '擋住同一排的霧屍';
       case 'spikes':
-        return `每 ${SPIKES.interval} 秒刺 ${SPIKES.damage[i]}　減速 ${Math.round((1 - SPIKES.slow[i]) * 100)}%`;
+        return `每 ${SPIKES.interval} 秒刺 ${SPIKES.damage[i]}　減速 ${Math.round((1 - SPIKES.slow[i]) * 100)}%（疊加遞減）　刺中越多壞越快`;
       case 'lamp':
-        return `光圈 ${LAMP.radius[i]}　減速 ${Math.round((1 - LAMP.slow[i]) * 100)}%`;
+        return `光圈 ${LAMP.radius[i]}　減速 ${Math.round((1 - LAMP.slow[i]) * 100)}%（疊加遞減）　維護 ${ECONOMY.upkeep.lampPerLevel * level}/晚`;
       case 'turret':
-        return `傷害 ${TURRET.damage[i]}　每 ${TURRET.interval[i]} 秒一發　射程 ${TURRET.range[i]}`;
+        return `傷害 ${TURRET.damage[i]}　每 ${TURRET.interval[i]} 秒一發　射程 ${TURRET.range[i]}　維護 ${ECONOMY.upkeep.turretPerLevel * level}/晚`;
     }
   }
 

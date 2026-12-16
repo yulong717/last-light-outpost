@@ -373,9 +373,9 @@ export const FIREARMS: FirearmDef[] = [
     name: 'MP5',
     model: 'H&K MP5A3・9mm',
     cls: 'smg',
-    desc: '每分鐘 800 發但幾乎不跳，邊退邊掃最穩',
+    desc: '每分鐘 800 發但幾乎不跳，邊退邊掃最穩；9mm 最便宜、換彈最快，拿到步槍後仍是省錢的清小怪槍',
     ammo: '9mm',
-    damage: 7,
+    damage: 8,
     penetration: 0.1,
     pierce: 1,
     stopping: 0.25,
@@ -388,8 +388,8 @@ export const FIREARMS: FirearmDef[] = [
     fireRate: 13.3,
     magazine: 30,
     reload: 'magazine',
-    reloadTime: 2.0,
-    reloadEmptyTime: 2.6,
+    reloadTime: 1.8,
+    reloadEmptyTime: 2.3,
     spread: 2,
     bloomPerShot: 0.35,
     bloomMax: 4,
@@ -675,9 +675,9 @@ export const FIREARMS: FirearmDef[] = [
     name: '十字弓',
     model: '複合十字弓・獵用箭',
     cls: 'bow',
-    desc: '完全無聲，潛入時射倒巡邏的霧屍也不會驚動其他隻。射出去的箭留在地上或屍體上，走過去撿回來',
+    desc: '完全無聲，潛入時一箭放倒中階霧屍也不會驚動其他隻（爆頭連腫脹都一箭）。射出去的箭留在地上或屍體上，走過去撿回來',
     ammo: 'bolt',
-    damage: 42,
+    damage: 50,
     penetration: 0.35,
     pierce: 1,
     stopping: 0.5,
@@ -693,8 +693,8 @@ export const FIREARMS: FirearmDef[] = [
     magazine: 1,
     chamber: false,
     reload: 'whole',
-    reloadTime: 1.3,
-    reloadEmptyTime: 1.3,
+    reloadTime: 1.15,
+    reloadEmptyTime: 1.15,
     spread: 0.4,
     bloomPerShot: 0,
     bloomMax: 0,
@@ -1023,12 +1023,47 @@ export function fullReloadTime(def: FirearmDef, loaded: number): number {
 }
 
 /**
- * 夥伴拿這把槍時的數值。夥伴不吃彈藥、不會打斷換彈，所以把操作細節攤平成平均值；
- * 傷害略低於玩家（打折 0.8），避免 AI 比玩家還會打。
+ * 隊員版持續火力上限（期望 DPS：打完一匣含換彈、含爆頭期望 1+1.5×headChance）。
+ * 沒有上限時巴雷特隊員版約 93 DPS（期望含爆頭約 156），是預設隨身槍（約 12）的十幾倍，
+ * 配重武器給隊員變成支配性選項、主角反而沒槍可用。上限依類型分：重武器仍最強，
+ * 但只剩約 3 倍，且照樣吃據點彈藥（巴雷特一發 .50 要 3.6 廢料）。
+ * 試算：node tools/balance/economy-dominance.mjs
+ */
+export const COMPANION_DPS_CAP: Record<WeaponClass, number> = {
+  pistol: 26,
+  revolver: 30,
+  smg: 30,
+  rifle: 38,
+  shotgun: 40,
+  sniper: 42,
+  lmg: 40,
+  bow: 24,
+};
+
+/** 隊員版槍的期望持續 DPS（含換彈與爆頭期望，不含散布打空） */
+export function companionDps(g: Pick<CompanionGunDef, 'damage' | 'fireRate' | 'magazine' | 'reloadTime' | 'headChance'>): number {
+  const cycle = g.magazine / g.fireRate + g.reloadTime;
+  return (g.damage * g.magazine * (1 + 1.5 * g.headChance)) / cycle;
+}
+
+/** 把隊員版槍壓到類型上限內（原地縮傷害，回傳折扣；resolveCrewStats 套完特質後再壓一次） */
+export function capCompanionGun(g: CompanionGunDef, cls: WeaponClass): number {
+  const cap = COMPANION_DPS_CAP[cls];
+  g.dpsCap = cap;
+  const dps = companionDps(g);
+  const scale = dps > cap ? cap / dps : 1;
+  if (scale < 1) g.damage = Math.round(g.damage * scale * 10) / 10;
+  g.damageScale = (g.damageScale ?? 1) * scale;
+  return scale;
+}
+
+/**
+ * 夥伴拿這把槍時的數值。夥伴照樣吃據點彈藥、換彈不能打斷，所以把操作細節攤平成平均值；
+ * 傷害先打 0.8 折，再壓進 COMPANION_DPS_CAP 的類型上限（重武器折扣最深）。
  */
 export function companionGunFor(id: string): CompanionGunDef {
   const d = getFirearm(id) ?? FIREARMS[0];
-  return {
+  const g: CompanionGunDef = {
     weaponId: d.id,
     damage: Math.round(d.damage * d.pellets * 0.8 * 10) / 10,
     // 全自動 AI 打短點放，射速打 6 折
@@ -1039,7 +1074,10 @@ export function companionGunFor(id: string): CompanionGunDef {
     spread: d.spread + d.bloomMax * 0.4,
     headChance: d.cls === 'sniper' ? 0.45 : d.cls === 'shotgun' ? 0.05 : 0.18,
     knockback: d.knockback * Math.min(3, d.pellets),
+    damageScale: 1,
   };
+  capCompanionGun(g, d.cls);
+  return g;
 }
 
 /** 撿到已經有的武器：拆成廢料 */

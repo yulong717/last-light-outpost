@@ -18,11 +18,11 @@ export function drawFloorMap(scene: Phaser.Scene, run: InteriorRun, note?: strin
   const cols = Math.max(...b.rooms.map((r) => r.col)) + 1;
   const w = cols * CELL_W + (cols - 1) * GAP_X;
   const x0 = (GAME_WIDTH - w) / 2 + 20;
-  // 三層以上（地下賭場 1F／B1／B2）把格子壓扁一點，底下的目標與道具欄才放得下
+  // 三層以上（地下賭場 1F／B1／B2）把格子壓扁一點，底下的目標與道具欄才放得下；四層以上（百貨）再壓
   const tall = floors.length >= 3;
-  const cellH = tall ? 38 : CELL_H;
-  const gapY = tall ? 18 : GAP_Y;
-  const y0 = tall ? 74 : 92;
+  const cellH = floors.length >= 4 ? 30 : tall ? 38 : CELL_H;
+  const gapY = floors.length >= 4 ? 12 : tall ? 18 : GAP_Y;
+  const y0 = floors.length >= 4 ? 64 : tall ? 74 : 92;
   const pos = (r: InteriorRoom) => ({
     x: x0 + r.col * (CELL_W + GAP_X),
     y: y0 + floors.indexOf(r.floor) * (cellH + gapY),
@@ -92,7 +92,8 @@ export function drawFloorMap(scene: Phaser.Scene, run: InteriorRun, note?: strin
   objs.push(pixelText(scene, GAME_WIDTH / 2, bottom, `目標：${goal}`, 9, '#ffd24a').setOrigin(0.5));
   const items = [...run.items].map((id) => INTERIOR_ITEMS[id]?.name ?? id);
   objs.push(pixelText(scene, GAME_WIDTH / 2, bottom + 18, items.length ? `道具：${items.join('、')}` : '道具：（無）', 8, '#c8c0b0').setOrigin(0.5));
-  objs.push(pixelText(scene, GAME_WIDTH / 2, bottom + 34, run.power ? '整棟有電' : '整棟停電', 7, run.power ? '#9ad17a' : '#90caf9').setOrigin(0.5));
+  const fogNote = b.fogRise ? `・霧已漲 ${run.fogStage} 層` : '';
+  objs.push(pixelText(scene, GAME_WIDTH / 2, bottom + 34, (run.power ? '整棟有電' : '整棟停電') + fogNote, 7, run.power ? '#9ad17a' : '#90caf9').setOrigin(0.5));
   if (note) objs.push(pixelText(scene, GAME_WIDTH / 2, 56, note, 9, '#ff8a80').setOrigin(0.5).setStroke('#000000', 3));
   objs.push(pixelText(scene, GAME_WIDTH / 2, GAME_HEIGHT - 18, '點一下或按空白鍵繼續', 7, '#6a7078').setOrigin(0.5));
   return objs;

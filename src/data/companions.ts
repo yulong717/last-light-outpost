@@ -28,6 +28,10 @@ export interface CompanionGunDef {
   /** 瞄頭的機率（0~1） */
   headChance: number;
   knockback: number;
+  /** 隊員版持續火力上限（期望 DPS，含爆頭期望；隨身手槍沒有） */
+  dpsCap?: number;
+  /** 隊員版傷害折扣（1 = 沒打折；軍械庫顯示用） */
+  damageScale?: number;
 }
 
 export interface CompanionRoleDef {

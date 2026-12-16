@@ -1,0 +1,163 @@
+import Phaser from 'phaser';
+import { createLuckyAnims, loadLuckySheets } from '../art/LuckyArt';
+import { ILLUS_ASSETS } from '../art/illusAssets';
+import { STAGE_ART } from '../data/route';
+import { facModuleFiles } from '../scenery/FacadeModules';
+import { applyHiResAssets, loadHiRes, shrinkTexture } from './HiResAssets';
+import { showLoading } from './loadingUi';
+
+/**
+ * 資產分包延遲載入。
+ *
+ * 開機（BootScene）只載核心包：選單、序章、阿凱前期與第一夜防守要用的圖。
+ * 後期章節資產拆成下面的包，各場景在 preload() 呼叫 preloadAssetPacks，
+ * 進場前才載並顯示進度；已經載過的包直接跳過（Loader 會略過已存在的 key）。
+ *
+ * 每個包同時排 128 版（hires manifest，HIRES 開啟時）與 64 版備用圖：
+ * 先排 128、同 key 的 64 版被 Loader 當重複略過，?hires=0 時只排 64 版，
+ * 兩條路徑都齊全。載完呼叫 finalizeAssetPacks 做縮圖與動畫註冊。
+ */
+
+export type AssetPack =
+  | 'lucky' // 好運姐動作影格＋彩券行互動物件（小包，選角也要用）
+  | 'luckyInterior' // 好運姐篇室內房間背景 30 張（最大的一包，約 12.6MiB）
+  | 'exploreArt' // 探索事件分鏡、QTE 漫畫格
+  | 'stageArt' // 大地圖章節插圖與面板圖
+  | 'outpostArt' // 後期據點建築模組與替代遠景／地面
+  | 'interiorArt' // 一般室內牆與地板（探索室內事件、好運姐房間備用牆）
+  | 'siegeArt' // 圍困救援背景
+  | 'animal' // 屍犬／屍鴉／屍熊（只有 128 版，64 模式由 AnimalArt 程式畫）
+  | 'armoryDisplay'; // 軍械庫武器展示圖
+
+/** 軍械庫展示圖涵蓋的武器（BootScene 的槍枝／近戰清單同源） */
+export const GUN_IDS = ['m1911', 'python', 'mp5', 'm4a1', 'ak47', 'coach', 'm1014', 'barrett', 'm249', 'crossbow'];
+export const MELEE_IDS = ['knife', 'machete', 'bat', 'axe', 'katana'];
+
+/** 好運姐篇室內房間背景的房間名（彩券行、夜市、地下賭場），每間開燈／沒電兩張 */
+const LT_ROOMS = ['shop', 'back', 'living', 'bath', 'bedroom', 'stall', 'food', 'gate', 'kiosk', 'cage', 'slots', 'hall', 'office', 'cctv', 'kitchen'];
+/** 好運姐篇彩券行互動物件：[id, 每格寬, 每格高]（同 BootScene NEW_PROPS） */
+const LT_PROPS: [string, number, number][] = [
+  ['lt_wardrobe', 35, 66], ['lt_counter', 47, 40], ['lt_safe', 23, 32], ['lt_fusebox', 21, 29], ['lt_radio', 13, 22],
+  ['lt_calendar', 18, 20], ['lt_switch', 5, 9],
+];
+const INTERIOR_NAMES = [
+  ...['store', 'ward', 'precinct', 'house', 'garage', 'bunker', 'warehouse', 'lobby', 'classroom'].map((n) => `int_${n}`),
+  ...['tile', 'linoleum', 'wood', 'checker'].map((n) => `floor_${n}`),
+];
+const OUTPOST_NAMES = ['far_hills', 'far_industrial', 'mid_suburb', 'ground_dirt', 'ground_concrete', 'ground_court', 'ground_asphalt'];
+const SIEGE_NAMES = ['siege_street', 'siege_bus', 'siege_store'];
+
+/** 這個貼圖 key 屬於哪個延遲包；null = 核心包（開機就載） */
+export function packOfKey(key: string): AssetPack | null {
+  if (/^scenery_lt_/.test(key)) return 'luckyInterior';
+  if (/^lucky_/.test(key) || /^prop_lt_/.test(key)) return 'lucky';
+  if (/^(comic_|evart_|qte_)/.test(key)) return 'exploreArt';
+  if (/^stagebn?_/.test(key)) return 'stageArt';
+  if (/^scenery_(fac_|far_hills|far_industrial|mid_suburb|ground_(dirt|concrete|court|asphalt))/.test(key)) return 'outpostArt';
+  if (/^scenery_(int_|floor_)/.test(key)) return 'interiorArt';
+  if (/^scenery_siege_/.test(key)) return 'siegeArt';
+  if (/^animal_/.test(key)) return 'animal';
+  if (/^wpn_.+_(disp|big)$/.test(key)) return 'armoryDisplay';
+  return null;
+}
+
+/** 把一個包的 128 版＋64 版備用圖排進 Loader；回傳實際排入的檔案數（已載過的會被略過） */
+export function queueAssetPacks(scene: Phaser.Scene, packs: AssetPack[]): number {
+  const before = scene.load.list.size;
+  const want = new Set(packs);
+  loadHiRes(scene.load, (key) => {
+    const pack = packOfKey(key);
+    return pack !== null && want.has(pack);
+  });
+  for (const pack of packs) {
+    switch (pack) {
+      case 'lucky':
+        loadLuckySheets(scene.load);
+        for (const [id, w, h] of LT_PROPS)
+          scene.load.spritesheet(`prop_${id}`, `assets/sprites/props/prop_${id}.png`, { frameWidth: w, frameHeight: h });
+        break;
+      case 'luckyInterior':
+        for (const r of LT_ROOMS)
+          for (const v of ['lit', 'dark']) scene.load.image(`scenery_lt_${r}_${v}`, `assets/sprites/scenery/lt_${r}_${v}.png`);
+        break;
+      case 'exploreArt':
+        for (const k of ILLUS_ASSETS) if (packOfKey(k) === 'exploreArt') scene.load.image(k, `assets/sprites/illus/${k}.png`);
+        break;
+      case 'stageArt':
+        for (const a of STAGE_ART) {
+          scene.load.image(`stage_${a}`, `assets/sprites/stage/stage_${a}.png`);
+          scene.load.image(`stagebn_${a}`, `assets/sprites/stage/stagebn_${a}.png`);
+        }
+        break;
+      case 'outpostArt':
+        for (const n of [...OUTPOST_NAMES, ...facModuleFiles()]) scene.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
+        break;
+      case 'interiorArt':
+        for (const n of INTERIOR_NAMES) scene.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
+        break;
+      case 'siegeArt':
+        for (const n of SIEGE_NAMES) scene.load.image(`scenery_${n}`, `assets/sprites/scenery/${n}.png`);
+        break;
+      case 'animal':
+        break; // 只有 128 版（上面 loadHiRes 已排）；?hires=0 時 AnimalArt 程式畫
+      case 'armoryDisplay':
+        for (const id of [...GUN_IDS, ...MELEE_IDS])
+          for (const v of ['disp', 'big']) scene.load.image(`wpn_${id}_${v}`, `assets/sprites/weapons/display/wpn_${id}_${v}.png`);
+        break;
+    }
+  }
+  return scene.load.list.size - before;
+}
+
+/** 包載完後的收尾：128 貼圖縮成顯示尺寸、好運姐動畫、軍械庫展示圖縮半。可重複呼叫。 */
+export function finalizeAssetPacks(scene: Phaser.Scene, packs: AssetPack[]): void {
+  applyHiResAssets(scene);
+  if (packs.includes('lucky')) createLuckyAnims(scene);
+  if (packs.includes('armoryDisplay')) {
+    for (const id of [...GUN_IDS, ...MELEE_IDS]) {
+      for (const v of ['disp', 'big']) {
+        const key = `wpn_${id}_${v}`;
+        if (!scene.textures.exists(key)) continue;
+        const tex = scene.textures.get(key);
+        if ((tex as unknown as { __hires?: true }).__hires) continue;
+        shrinkTexture(tex, 2);
+      }
+    }
+  }
+}
+
+/**
+ * 場景 preload() 裡呼叫：排入指定的包並顯示載入進度。
+ * 全部已載過就直接收尾、不顯示畫面。載入失敗時顯示錯誤與重試按鈕（覆蓋層留在場景上擋點擊，
+ * 重試成功或按「先繼續」才收掉），不會卡死黑畫面。
+ */
+export function preloadAssetPacks(scene: Phaser.Scene, packs: AssetPack[], label: string): void {
+  if (queueAssetPacks(scene, packs) === 0) {
+    finalizeAssetPacks(scene, packs);
+    return;
+  }
+  const ui = showLoading(scene, label);
+  const attempt = (manualStart: boolean) => {
+    const errors: string[] = [];
+    const onProgress = (v: number) => ui.setProgress(v);
+    const onError = (file: Phaser.Loader.File) => errors.push(file.key);
+    scene.load.on('progress', onProgress);
+    scene.load.on('loaderror', onError);
+    scene.load.once('complete', () => {
+      scene.load.off('progress', onProgress);
+      scene.load.off('loaderror', onError);
+      finalizeAssetPacks(scene, packs);
+      if (!errors.length) return ui.destroy();
+      ui.showError(
+        errors,
+        () => {
+          if (queueAssetPacks(scene, packs) === 0) return ui.destroy();
+          attempt(true);
+        },
+        () => undefined,
+      );
+    });
+    if (manualStart) scene.load.start();
+  };
+  attempt(false);
+}

@@ -10,9 +10,10 @@ import { applySlotLights, drawSlot, pullSlot, updateSlots } from './slots';
 import { LightField } from '../../explore/LightField';
 import type { InteriorRun } from '../../explore/InteriorRun';
 import { mergeLoot, describeLoot } from '../../explore/Expedition';
-import { getFirearm, gunSlot, type AmmoType } from '../../data/weapons';
+import { getFirearm, getMelee, gunSlot, type AmmoType } from '../../data/weapons';
 import { GameState } from '../../state/GameState';
 import { Announcer } from '../../ui/Announcer';
+import { TutorialQueue, maybeFirstGunHint } from '../../ui/TutorialQueue';
 import type { IconName } from '../../ui/theme';
 import { pixelText } from '../../utils/text';
 import type { ExploreFieldScene } from '../ExploreFieldScene';
@@ -140,7 +141,7 @@ function roomLight(self: ExploreFieldScene): LightField {
     shadows: () => self.shadows,
     player: self.player,
     battery: { get: () => self.exp.flashlight, set: (v) => (self.exp.flashlight = v) },
-    ambient: () => (run.lit() ? LIGHT.roomLit : room.darkLevel ?? LIGHT.indoorDeep),
+    ambient: () => (run.fogged(room.floor) ? Math.min(room.darkLevel ?? LIGHT.indoorDeep, 0.22) : run.lit() ? LIGHT.roomLit : room.darkLevel ?? LIGHT.indoorDeep),
   });
 }
 
@@ -200,7 +201,13 @@ function drawFixture(self: ExploreFieldScene, f: Fixture): RoomRuntime['fixtures
     mark = drawSlot(self, f);
   } else if (f.kind === 'switch' && !img) {
     mark = self.add.rectangle(f.x, y - 40, 6, 9, 0xd8d0b8).setStrokeStyle(1, 0x2a2622).setDepth(4);
-  } else if ((f.kind === 'item' || f.kind === 'gun') && !used) {
+  } else if (f.kind === 'lamp') {
+    // 神明燈：一小簇火光；照順序點亮的會變亮（進度記在 used 的 lamp:<seq>）
+    const on = used || run.isUsed(`lamp:${f.seq}`);
+    const flame = self.add.rectangle(f.x, y - 46, 7, 11, on ? 0xffd24a : 0x6a4a3a).setDepth(6);
+    if (on) self.tweens.add({ targets: flame, alpha: 0.55, duration: 420, yoyo: true, repeat: -1 });
+    mark = flame;
+  } else if ((f.kind === 'item' || f.kind === 'gun' || f.kind === 'melee') && !used) {
     // 地上／桌上閃一下的小東西
     const s = self.add.star(f.x, y - 22, 4, 1.5, 4, 0xfff3a0).setDepth(6);
     self.tweens.add({ targets: s, alpha: 0.2, scale: 0.6, duration: 600, yoyo: true, repeat: -1 });
@@ -259,7 +266,10 @@ function fixtureLabel(self: ExploreFieldScene, f: Fixture): string {
     case 'slot':
       return self.roomRt?.radio ? '' : f.label;
     case 'note':
+    case 'divine':
       return f.label;
+    case 'lamp':
+      return used ? '' : f.label;
     default:
       return used ? '' : f.label;
   }
@@ -269,8 +279,9 @@ function fixtureIcon(f: Fixture): IconName {
   if (f.kind === 'hide') return 'moon';
   if (f.kind === 'switch' || f.kind === 'fusebox') return 'bolt';
   if (f.kind === 'radio' || f.kind === 'slot') return 'sound';
-  if (f.kind === 'note') return 'scope';
-  if (f.kind === 'gun') return 'gun';
+  if (f.kind === 'note' || f.kind === 'divine') return 'scope';
+  if (f.kind === 'lamp') return 'bolt';
+  if (f.kind === 'gun' || f.kind === 'melee') return 'gun';
   if (f.kind === 'topple') return 'fist';
   return 'scrap';
 }
@@ -341,6 +352,7 @@ function useFixture(self: ExploreFieldScene, f: Fixture): void {
         return say(self, '按了沒反應：沒有電', '#90caf9');
       }
       run.mem().lightOn = !run.lit();
+      TutorialQueue.of(self).notify('light');
       AudioManager.play('reload_in', { semitones: 9, volume: 0.4 });
       self.light?.refresh();
       applyLights(self);
@@ -374,7 +386,8 @@ function useFixture(self: ExploreFieldScene, f: Fixture): void {
       AudioManager.ui('confirm');
       rt.fixtures.find((x) => x.f === f)?.mark?.destroy();
       self.fx.popText(f.x, wallY(self) - 40, `得到 ${it?.name ?? '道具'}`, '#f5d76e');
-      if (it) say(self, `${it.name}：${it.desc}`);
+      if (f.item === run.b.goal) goalReached(self, it?.name);
+      else if (it) say(self, `${it.name}：${it.desc}`);
       return;
     }
     case 'loot': {
@@ -395,6 +408,95 @@ function useFixture(self: ExploreFieldScene, f: Fixture): void {
       return topple(self, f);
     case 'slot':
       return pullSlot(self, f);
+    case 'melee': {
+      run.use(f.id);
+      rt.fixtures.find((x) => x.f === f)?.mark?.destroy();
+      return pickUpMelee(self, f);
+    }
+    case 'divine':
+      return divine(self, f);
+    case 'lamp':
+      return lamp(self, f);
+  }
+}
+
+/** 拿到大獎：目標換成逃出去（item／melee／safe 共用） */
+function goalReached(self: ExploreFieldScene, name?: string): void {
+  const { run } = self.room!;
+  self.goalText.setText(run.b.escapeText).setColor('#ffd24a');
+  say(self, `拿到${name ?? '大獎'}了！${run.b.escapeText}`, '#f5d76e', 4200);
+}
+
+/** 撿到近戰武器（第三章武士刀）：換掉手上這把，之後章節照帶 */
+function pickUpMelee(self: ExploreFieldScene, f: Fixture): void {
+  const { run } = self.room!;
+  const def = getMelee(f.melee ?? 'knife');
+  if (!def) return;
+  const a = GameState.data.armory;
+  if (!a.owned.includes(def.id)) a.owned.push(def.id);
+  a.melee = def.id;
+  self.melee.equip(def.id);
+  self.rig.setWeapon(def.id);
+  if (f.give) run.items.add(f.give);
+  AudioManager.play('reload_in', { semitones: 6, volume: 0.7 });
+  self.fx.popText(f.x, wallY(self) - 44, `得到 ${def.name}`, '#f5d76e');
+  if (f.give === run.b.goal) goalReached(self, def.name);
+  else say(self, `${def.name}：按住攻擊鍵蓄力，放開一閃。子彈留給真的躲不掉的時候`, '#f5d76e', 4200);
+}
+
+/**
+ * 擲筊問路（CAMPAIGNS §2.3 宮廟關）：結果照次序輪——笑筊什麼都沒有、
+ * 聖筊給提示（fixture.text）並讓房裡霧屍放鬆警覺、陰筊的聲音吵到牠們。
+ */
+function divine(self: ExploreFieldScene, f: Fixture): void {
+  const { run } = self.room!;
+  const n = run.mem().used.filter((u) => u.startsWith('_divine')).length;
+  run.use(`_divine${n}`);
+  AudioManager.play('barricade_hit', { volume: 0.35, semitones: 8 });
+  const outcome = n % 3;
+  if (outcome === 0) return say(self, '笑筊。筊杯在地上轉了兩圈，神明好像在笑。', '#c8d0d8', 3200);
+  if (outcome === 1) {
+    for (const s of self.sleepers) s.alert = Math.max(0, s.alert - 0.5);
+    return say(self, f.text ?? '聖筊！', '#f5d76e', 6500);
+  }
+  for (const s of self.sleepers) if (!s.z.dead) s.alert = Math.min(0.95, s.alert + 0.4);
+  return say(self, '陰筊！筊杯砸在磚地上，聲音好大——有什麼被吵到了。', '#ff8a80', 3600);
+}
+
+/**
+ * 順序機關（神明燈）：照 seq 點，進度記在房間 used 的 lamp:<seq>。
+ * 點錯全部熄掉、出聲引警覺；全對給最後一盞的 give（後殿鑰匙）。
+ */
+function lamp(self: ExploreFieldScene, f: Fixture): void {
+  const { run, room } = self.room!;
+  const lamps = room.fixtures.filter((x) => x.kind === 'lamp');
+  const litCount = lamps.filter((x) => run.isUsed(`lamp:${x.seq}`)).length;
+  const refreshMarks = () => {
+    for (const { f: lf, mark } of self.roomRt!.fixtures) {
+      if (lf.kind !== 'lamp' || !mark) continue;
+      const on = run.isUsed(lf.id) || run.isUsed(`lamp:${lf.seq}`);
+      (mark as Phaser.GameObjects.Rectangle).setFillStyle(on ? 0xffd24a : 0x6a4a3a);
+    }
+  };
+  if ((f.seq ?? 0) !== litCount + 1) {
+    for (const x of lamps) run.unuse(`lamp:${x.seq}`);
+    AudioManager.play('barricade_hit', { volume: 0.5, semitones: -4 });
+    for (const s of self.sleepers) if (!s.z.dead) s.alert = Math.min(0.9, s.alert + 0.3);
+    refreshMarks();
+    return say(self, '順序錯了，神明燈全熄了……聲音還吵到了東西。', '#ff8a80', 3200);
+  }
+  run.use(`lamp:${f.seq}`);
+  AudioManager.play('reload_in', { semitones: 10 + (f.seq ?? 0) * 2, volume: 0.5 });
+  refreshMarks();
+  if (litCount + 1 < lamps.length) return say(self, `${f.label.replace('點', '')}亮了（${litCount + 1}／${lamps.length}）`, '#ffe9a0', 2200);
+  for (const x of lamps) run.use(x.id);
+  refreshMarks();
+  AudioManager.play('stinger_win', { volume: 0.6 });
+  if (f.give) {
+    run.items.add(f.give);
+    const it = INTERIOR_ITEMS[f.give];
+    self.fx.popText(f.x, wallY(self) - 64, `得到 ${it?.name ?? '道具'}！`, '#f5d76e');
+    say(self, `神明燈全亮，神桌下彈出一把${it?.name ?? '鑰匙'}！`, '#f5d76e', 4200);
   }
 }
 
@@ -419,6 +521,8 @@ function pickUpGun(self: ExploreFieldScene, f: Fixture): void {
   AudioManager.play('reload_in', { semitones: 0, volume: 0.7 });
   self.fx.popText(f.x, wallY(self) - 40, `得到 ${def.name}`, '#f5d76e');
   say(self, `${def.name}：裡面只剩 ${roundsLeft(self)} 發。槍聲很大，留給真的躲不掉的時候`, '#f5d76e', 4200);
+  // 第一次拿槍：瞄準／換彈一次性提示（旗標存 GameState）
+  maybeFirstGunHint(self);
 }
 
 /** 架子躺下來的樣子：以底邊中點轉 90 度，再往上提半個寬度貼回地面 */
@@ -492,6 +596,7 @@ function hide(self: ExploreFieldScene, f: Fixture): void {
   rt.calm = CALM_SECS;
   p.footX = f.x;
   p.setHidden(true);
+  TutorialQueue.of(self).notify('hide');
   self.rig.setVisible(false);
   AudioManager.play('reload_in', { semitones: -2, volume: 0.35 });
   say(self, self.alerted ? '躲起來了……別出聲，等牠們走開' : '躲起來了：霧屍看不到你', '#9ad17a', 1800);
@@ -516,6 +621,7 @@ export function isHiding(self: ExploreFieldScene): boolean {
 export function updateRoom(self: ExploreFieldScene, dt: number): boolean {
   const rt = self.roomRt;
   if (!rt) return false;
+  updateFog(self, dt);
   updateTips(self);
   updateLuck(self);
   updateSlots(self);
@@ -529,15 +635,39 @@ export function updateRoom(self: ExploreFieldScene, dt: number): boolean {
   return true;
 }
 
-/** 序章的教學提示：主角第一次往右走到 x 就跳出來（記在房間的 used，回存檔點不會再跳） */
+/**
+ * 序章的教學提示：主角第一次往右走到 x 就進佇列（記在房間的 used，回存檔點不會再跳）。
+ * 一次一件事、做到才進下一條（src/ui/TutorialQueue.ts），觸控顯示觸控版文字。
+ */
 function updateTips(self: ExploreFieldScene): void {
   const { run, room } = self.room!;
+  const touch = self.sys.game.device.input.touch;
   room.tips?.forEach((t, i) => {
     const id = `_tip${i}`;
     if (self.player.footX < t.x || run.isUsed(id)) return;
     run.use(id);
-    Announcer.of(self).show([{ text: t.text, size: 8, color: '#b3e5fc' }], { key: `tip${i}`, panel: 'box', hold: 5200 });
+    TutorialQueue.of(self).enqueue({
+      id: `${room.id}-tip${i}`,
+      text: touch ? t.touch ?? t.text : t.text,
+      until: t.until,
+    });
   });
+}
+
+/** 霧往上漲（第四章百貨）：時間一到霧淹一層，淹到的樓層變暗（roomLight）、房裡霧屍警覺 */
+function updateFog(self: ExploreFieldScene, dt: number): void {
+  const { run, room } = self.room!;
+  const fog = run.b.fogRise;
+  if (!fog || run.fogStage >= fog.texts.length) return;
+  run.fogT += dt;
+  if (run.fogT < fog.every * (run.fogStage + 1)) return;
+  run.fogStage++;
+  AudioManager.play('barricade_hit', { volume: 0.4, semitones: -10 });
+  say(self, fog.texts[run.fogStage - 1], '#90caf9', 5200);
+  if (run.fogged(room.floor)) {
+    self.light?.refresh();
+    for (const s of self.sleepers) if (!s.z.dead) s.alert = Math.min(0.9, s.alert + 0.35);
+  }
 }
 
 /** 收音機正在響的位置（潛行的霧屍被吸過去，和車子警報一樣） */
@@ -669,10 +799,7 @@ function openKeypad(self: ExploreFieldScene, f: Fixture): void {
     if (f.gun) pickUpGun(self, f);
     const it = f.give ? INTERIOR_ITEMS[f.give] : undefined;
     if (it) self.fx.popText(f.x, wallY(self) - 64, `得到 ${it.name}！`, '#f5d76e');
-    if (f.give === run.b.goal) {
-      self.goalText.setText(run.b.escapeText).setColor('#ffd24a');
-      say(self, `拿到${it?.name ?? '大獎'}了！${run.b.escapeText}`, '#f5d76e', 4000);
-    }
+    if (f.give === run.b.goal) goalReached(self, it?.name);
   }
 }
 

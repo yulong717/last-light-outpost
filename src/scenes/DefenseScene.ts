@@ -1,4 +1,5 @@
 import { ScopeView } from '../systems/ScopeView';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { BoltPickups } from '../systems/BoltPickups';
 import { heroRigColors } from '../art/HeroArt';
 import { barricadeKey } from '../art/ProceduralArt';
@@ -13,7 +14,7 @@ import {
   setFloors,
   setSingleLane,
 } from '../config';
-import { barricadeFloors, getOutpostMap, type FloorsDef } from '../data/scenery';
+import { barricadeFloors, getOutpostMap, outpostWaveMul, type FloorsDef } from '../data/scenery';
 import { FLOORS_PAD } from '../scenery/FloorsStructure';
 import { DUAL, setActiveSlots } from '../data/buildings';
 import { addUiCamera, setViewZoom } from '../render/RenderScale';
@@ -171,8 +172,18 @@ export class DefenseScene extends Phaser.Scene {
   dusk?: Phaser.GameObjects.Rectangle;
   /** 遠方濃霧與霧中人影（src/fx/FogFront.ts） */
   fogFront!: FogFront;
-  /** 今晚賺到的廢料（擊殺＋撐過的獎勵），結算畫面顯示 */
+  /** 今晚賺到的廢料（擊殺＋撐過的獎勵－維護費），結算畫面顯示 */
   scrapEarned = 0;
+  /** 結算明細：擊殺廢料（遞減後） */
+  scrapFromKills = 0;
+  /** 今晚已結算幾隻擊殺廢料（遞減分段用，見 ECONOMY.killTiers） */
+  scrapKillIndex = 0;
+  /** 遞減後的小數累積，滿 1 才入帳（不無條件捨去） */
+  scrapCarry = 0;
+  /** 結算明細：守夜獎勵、路障完整度、維護費 */
+  nightBonus = 0;
+  barricadeIntegrity = 1;
+  upkeepPaid = 0;
   camFeel!: CameraFeel;
   crosshair!: Crosshair;
   /** 主角腳下的生命光圈與體力弧（入夜才建立） */
@@ -202,6 +213,12 @@ export class DefenseScene extends Phaser.Scene {
     super('Defense');
   }
 
+  preload(): void {
+    // 後期據點建築模組與動物霧屍延遲載入（街口據點用核心包的街道圖，不必等）
+    const map = getOutpostMap(GameState.data.outpostMap);
+    preloadAssetPacks(this, map.id === 'street' ? ['animal'] : ['outpostArt', 'animal'], '前往據點…');
+  }
+
   create(data: DefenseSceneData = {}): void {
     this.zombies = [];
     this.rescue = undefined;
@@ -212,6 +229,12 @@ export class DefenseScene extends Phaser.Scene {
     this.ended = false;
     this.phase = 'day';
     this.scrapEarned = 0;
+    this.scrapFromKills = 0;
+    this.scrapKillIndex = 0;
+    this.scrapCarry = 0;
+    this.nightBonus = 0;
+    this.barricadeIntegrity = 1;
+    this.upkeepPaid = 0;
 
     // 單軸據點（窄巷）：大家都在同一條線上、只開放部分槽位；場景結束還原
     const map = getOutpostMap(GameState.data.outpostMap);
@@ -343,7 +366,7 @@ export class DefenseScene extends Phaser.Scene {
     wireFeedback(this);
     wireRig(this);
     // 音效：訂閱 GameEvents，依鏡頭位置做左右聲道（見 src/audio/、docs/AUDIO.md）
-    attachAudio(this);
+    attachAudio(this, null); // 音樂氛圍由 flow.ts 依白天／夜晚階段切（day／night）
 
     // NPC 夥伴：白天就站在固守位置，入夜才開始行動
     this.companions = new CompanionSystem(this, {
@@ -353,8 +376,10 @@ export class DefenseScene extends Phaser.Scene {
       dual: this.dual ? { center: DUAL.center, barricadeXL: barXL } : undefined,
       floors: map.floors ? { ys: map.floors.levels.map((l) => l.y), bands: map.floors.levels.map((l) => !!l.band), holdMinX: map.floors.levels.map((l) => (l.from === -1 ? (l.barricadeX ?? 0) + 24 : 0)), from: map.floors.levels.map((l) => l.from ?? 1), crewFloors: map.floors.crewFloors } : undefined,
     });
-    // 夜晚強度依可出戰的隊員人數縮放（單人開局比較溫和）
-    const base = buildNight(GameState.data.day, Math.random, deployedCrew(GameState.data.crew).length);
+    // 夜晚強度依可出戰的隊員人數縮放（單人開局比較溫和）；第一場防守用手調的教學波次（旗標，不看天數）。
+    // 據點數量倍率先交給 buildNight 計入整夜預算抵銷（淨威脅只剩平方根倍率，見 waves.ts），
+    // 之後 singleLaneNight／scaleNight 再把隻數乘回去。單軸把平民換成跑者的額外威脅用估計值一併計入。
+    const base = buildNight(GameState.data.day, Math.random, deployedCrew(GameState.data.crew).length, !GameState.data.flags.firstNightDone, outpostWaveMul(map));
     const lane = singleLaneNight(base, map.single);
     const night = map.dual ? scaleNight(lane, map.dual.waves) : map.floors ? scaleNight(lane, map.floors.waves) : lane;
     prewarmLooks(this, night.flatMap((w) => w.groups.map((g) => g.enemy)));

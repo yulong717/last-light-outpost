@@ -27,7 +27,16 @@ export const CASINO: InteriorBuilding = {
   goalText: '找到老闆辦公室的槍櫃，拿到 AK-47',
   escapeText: '樓梯被堵了，從後廚的防火巷出去',
   doneText: '逃出地下賭場',
-  sequel: { name: '角頭神明廳', line: '她扛著那把 AK 鑽出防火巷，巷尾宮廟的香爐還在冒煙。' },
+  next: 'shrine',
+  nextTitle: {
+    title: '第三章　角頭神明廳',
+    lines: [
+      '她扛著那把 AK 鑽出防火巷，巷尾宮廟的香爐還在冒煙。',
+      '夜市的人都知道，角頭在神明廳後殿供了一把武士刀。',
+      '子彈總會打完。刀不會。',
+    ],
+    objective: '點亮神明燈進後殿，拿到武士刀，從後巷離開',
+  },
   rooms: [
     {
       id: 'kiosk',

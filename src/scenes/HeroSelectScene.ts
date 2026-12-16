@@ -1,4 +1,5 @@
 import { ensureHeroTexture, heroBuild } from '../art/HeroArt';
+import { preloadAssetPacks } from '../render/assetPacks';
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
 import { AudioManager } from '../audio/AudioManager';
@@ -24,6 +25,11 @@ export class HeroSelectScene extends Phaser.Scene {
 
   constructor() {
     super('HeroSelect');
+  }
+
+  preload(): void {
+    // 好運姐立繪要用到她的動作影格（小包）
+    preloadAssetPacks(this, ['lucky'], '選擇主角…');
   }
 
   create(): void {

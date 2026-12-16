@@ -549,6 +549,58 @@ export const EVENT_SETS: Record<string, SetDressing> = {
     noExtras: true,
   },
 
+
+  // ── 好運姐篇第三～五章（src/data/interiorChapters.ts）：借既有室內牆＋程式道具佈置，不新增背景圖 ──
+  sh_court: { setting: 'ext', facade: 'market', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'shrine', x: 0.5, lane: 'wall', kind: null }, { prop: 'bench', x: 0.22, lane: 'back', kind: null },
+    { prop: 'plant', x: 0.78, lane: 'wall', kind: null }, { prop: 'lamppost', x: 0.92, lane: 'back', kind: null }] },
+  sh_hall: { setting: 'int', interior: 'house', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'shrine', x: 0.32, lane: 'wall', kind: null }, { prop: 'bench', x: 0.62, lane: 'back', kind: null },
+    { prop: 'plant', x: 0.88, lane: 'wall', kind: null }] },
+  sh_wing: { setting: 'int', interior: 'house', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'desk', x: 0.42, lane: 'back', kind: null }, { prop: 'sofa', x: 0.72, lane: 'back', kind: null }] },
+  sh_loft: { setting: 'int', interior: 'house', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'bed', x: 0.55, lane: 'back', kind: null }, { prop: 'tv', x: 0.8, lane: 'wall', kind: null }] },
+  sh_inner: { setting: 'int', interior: 'warehouse', mood: 'dark', noExtras: true, pieces: [
+    { prop: 'shrine', x: 0.5, lane: 'wall', kind: null }, { prop: 'boxes', x: 0.82, lane: 'back', kind: null }] },
+  ml_lobby: { setting: 'int', interior: 'lobby', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'plant', x: 0.3, lane: 'wall', kind: null }, { prop: 'bench', x: 0.55, lane: 'back', kind: null },
+    { prop: 'noticeboard', x: 0.72, lane: 'wall', kind: null }] },
+  ml_park: { setting: 'int', interior: 'garage', mood: 'dark', noExtras: true, pieces: [
+    { prop: 'car_red', x: 0.55, lane: 'back', kind: null }, { prop: 'tires', x: 0.85, lane: 'back', kind: null },
+    { prop: 'cone', x: 0.35, lane: 'mid', kind: null }] },
+  ml_power: { setting: 'int', interior: 'bunker', mood: 'dark', noExtras: true, pieces: [
+    { prop: 'locker', x: 0.75, lane: 'wall', kind: null }, { prop: 'barrel', x: 0.88, lane: 'back', kind: null }] },
+  ml_clothes: { setting: 'int', interior: 'store', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'shelf', x: 0.3, lane: 'wall', kind: null }, { prop: 'shelf_low', x: 0.58, lane: 'back', kind: null },
+    { prop: 'counter', x: 0.82, lane: 'back', kind: null }] },
+  ml_guard: { setting: 'int', interior: 'precinct', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'desk', x: 0.45, lane: 'back', kind: null }, { prop: 'noticeboard', x: 0.7, lane: 'wall', kind: null }] },
+  ml_food: { setting: 'int', interior: 'lobby', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'bench', x: 0.35, lane: 'back', kind: null }, { prop: 'plant', x: 0.68, lane: 'wall', kind: null },
+    { prop: 'counter', x: 0.88, lane: 'back', kind: null }] },
+  ml_office: { setting: 'int', interior: 'house', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'desk', x: 0.5, lane: 'back', kind: null }, { prop: 'filecab', x: 0.78, lane: 'wall', kind: null },
+    { prop: 'plant', x: 0.92, lane: 'wall', kind: null }] },
+  mt_entry: { setting: 'ext', facade: 'street', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'shutter', x: 0.55, lane: 'wall', kind: null }, { prop: 'bench', x: 0.8, lane: 'back', kind: null }] },
+  mt_concourse: { setting: 'int', interior: 'lobby', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'bench', x: 0.45, lane: 'back', kind: null }, { prop: 'noticeboard', x: 0.68, lane: 'wall', kind: null },
+    { prop: 'plant', x: 0.85, lane: 'wall', kind: null }] },
+  mt_shops: { setting: 'int', interior: 'store', mood: 'dark', noExtras: true, pieces: [
+    { prop: 'shutter', x: 0.3, lane: 'wall', kind: null }, { prop: 'shutter', x: 0.62, lane: 'wall', kind: null },
+    { prop: 'shelf_low', x: 0.85, lane: 'back', kind: null }] },
+  mt_lockers: { setting: 'int', interior: 'precinct', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'locker', x: 0.35, lane: 'wall', kind: null }, { prop: 'locker', x: 0.55, lane: 'wall', kind: null },
+    { prop: 'bench', x: 0.75, lane: 'back', kind: null }] },
+  mt_office: { setting: 'int', interior: 'precinct', mood: 'dim', noExtras: true, pieces: [
+    { prop: 'desk', x: 0.5, lane: 'back', kind: null }, { prop: 'filecab', x: 0.8, lane: 'wall', kind: null }] },
+  mt_platform: { setting: 'int', interior: 'bunker', mood: 'dark', noExtras: true, pieces: [
+    { prop: 'bench', x: 0.25, lane: 'back', kind: null }, { prop: 'noticeboard', x: 0.45, lane: 'wall', kind: null },
+    { prop: 'bench', x: 0.65, lane: 'back', kind: null }, { prop: 'debris', x: 0.85, lane: 'back', kind: null }] },
+  mt_machine: { setting: 'int', interior: 'bunker', mood: 'dark', noExtras: true, pieces: [
+    { prop: 'locker', x: 0.55, lane: 'wall', kind: null }, { prop: 'barrel', x: 0.8, lane: 'back', kind: null }] },
+
   // ── 會進戰鬥／潛入的事件 ──
   sleepers: {
     setting: 'int',
@@ -985,6 +1037,18 @@ export function barricadeFloors(map: OutpostMapDef): number[] {
 
 export function getOutpostMap(id: string | undefined): OutpostMapDef {
   return OUTPOST_MAPS.find((m) => m.id === id) ?? OUTPOST_MAPS[0];
+}
+
+/**
+ * 這個據點夜晚霧屍數量的總倍率（DefenseScene 交給 buildNight 計入整夜預算抵銷用；
+ * 算法要跟 DefenseScene 的 singleLaneNight／scaleNight 一致：單軸先乘 single.waves，
+ * 再乘 dual 或 floors 的 waves。單軸把一部分平民換成跑者的額外威脅用估計值一併計入：
+ * 平民約占整夜威脅四成、跑者威脅是平民 1.5 倍，換掉 runners 比例約多 runners×0.2。
+ * 面板揭露的有效強度是這個倍率的平方根（見 waves.ts outpostThreatMul）。
+ */
+export function outpostWaveMul(map: OutpostMapDef): number {
+  const single = map.single ? map.single.waves * (1 + map.single.runners * 0.2) : 1;
+  return single * (map.dual?.waves ?? map.floors?.waves ?? 1);
 }
 
 /** 互動道具的數值 */

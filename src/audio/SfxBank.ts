@@ -673,6 +673,45 @@ export const SFX: Record<string, SfxDef> = {
     },
   },
 
+  // ── 護甲 ──────────────────────────────────────────────
+  /** 子彈打在頭盔／防彈衣上：短促金屬「鏘」＋跳彈的尖嘯，和打肉的悶聲完全分開 */
+  armor_hit: {
+    variants: 4,
+    volume: 0.5,
+    pitch: 2,
+    maxVoices: 3,
+    minGapMs: 55,
+    recipe: (fs, r) => {
+      const b = new Buf(fs, 0.35);
+      metalClick(b, 0, 2100 + r() * 700, r, 1.1, 0.05);
+      metalClick(b, 0.004, 3400 + r() * 900, r, 0.55, 0.03);
+      // 跳彈：頻率往上滑的細嘯
+      const bp = new Biquad('bp', fs, 3800, 9);
+      b.add(0.01, 0.22, (t, i) => {
+        if (i % 16 === 0) bp.set(3800 + t * 9000);
+        return bp.run(noise(r)) * env(t, 0.07, 0.002) * 0.5;
+      });
+      thud(b, 0, 190, 0.02, r, 0.35, 900);
+      return b.saturate(1.3).normalize(0.85);
+    },
+  },
+  /** 護甲被打壞（頭盔飛走／背心破）：金屬撕裂＋碎片落地 */
+  armor_break: {
+    variants: 2,
+    volume: 0.65,
+    pitch: 1,
+    maxVoices: 2,
+    minGapMs: 250,
+    recipe: (fs, r) => {
+      const b = new Buf(fs, 0.7);
+      metalClick(b, 0, 1500 + r() * 400, r, 1.2, 0.09);
+      scrape(b, 0.01, 0.16, 2600, r, 0.7);
+      for (let k = 0; k < 4; k++) metalClick(b, 0.12 + k * 0.07 + r() * 0.04, 1800 + r() * 1600, r, 0.4, 0.025);
+      thud(b, 0, 130, 0.04, r, 0.7, 700);
+      return b.saturate(1.5).reverb(0.15, 1.2).normalize(0.9);
+    },
+  },
+
   // ── 據點 ──────────────────────────────────────────────
   barricade_hit: {
     variants: 4,

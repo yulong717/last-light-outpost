@@ -49,7 +49,7 @@ export interface GameEventMap {
   'player:heartbeat': { hp: number; maxHp: number };
   'player:death': { x: number; y: number };
   /** 子彈打中敵人（每顆彈丸各一次） */
-  'enemy:hit': { enemyId: string; x: number; y: number; damage: number; headshot: boolean; killed: boolean };
+  'enemy:hit': { enemyId: string; x: number; y: number; damage: number; headshot: boolean; killed: boolean; /** 這一下被護甲吸收的比例 0..1（≥0.25 準星閃灰、打肉聲壓低） */ armored?: number };
   'barricade:hit': { damage: number; y: number; hp: number; maxHp: number; x?: number };
   /** 路障被打爛 */
   'barricade:break': { x: number };
@@ -64,7 +64,7 @@ export interface GameEventMap {
   /** 手或腳被打斷 */
   'enemy:dismember': { enemyId: string; x: number; y: number; part: 'arm' | 'leg' };
   /** 子彈打在頭盔／防彈衣上；broke 代表這一下把它打壞（頭盔飛走） */
-  'enemy:armor': { enemyId: string; x: number; y: number; part: 'helmet' | 'vest'; broke: boolean };
+  'enemy:armor': { enemyId: string; x: number; y: number; part: 'helmet' | 'vest' | 'body'; broke: boolean; /** 這一下被吸收的比例 0..1 */ ratio?: number };
   /** 腫脹霧屍或「爆裂」變異死亡時爆開；場景負責結算範圍傷害 */
   'enemy:burst': { enemyId: string; x: number; y: number; radius: number; damage: number };
   /** 囚犯霧屍血量過半後暴走 */

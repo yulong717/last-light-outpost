@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadAssetPacks } from '../render/assetPacks';
 import { GAME_WIDTH } from '../config';
 import { ANIMALS, PROFESSIONS, type MutationId, MUTATIONS } from '../data/zombies';
 import { Zombie } from '../entities/Zombie';
@@ -17,6 +18,10 @@ export class BestiaryScene extends Phaser.Scene {
 
   constructor() {
     super('Bestiary');
+  }
+
+  preload(): void {
+    preloadAssetPacks(this, ['animal'], '翻開圖鑑…');
   }
 
   create(): void {

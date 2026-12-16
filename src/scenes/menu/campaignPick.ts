@@ -4,9 +4,10 @@ import { AudioManager } from '../../audio/AudioManager';
 import { ensureHeroTexture, heroBuild } from '../../art/HeroArt';
 import { HEROES, type HeroId } from '../../data/heroes';
 import { pixelText } from '../../utils/text';
+import type { CampaignId } from '../../state/GameState';
 
 /** 開新遊戲時選哪一篇（docs/CAMPAIGNS.md）：阿凱篇＝主線、好運姐篇＝同一夜在夜市的獨立大關 */
-export type CampaignId = 'akai' | 'lucky';
+export type { CampaignId };
 
 interface CampaignCard {
   id: CampaignId;
@@ -31,17 +32,25 @@ const CARDS: CampaignCard[] = [
     hero: 'lucky',
     name: '好運姐篇',
     sub: '同一夜・夜市',
-    desc: '同一晚，彩券攤的老闆娘空著手困在夜市裡。躲藏、引開霧屍、撞昏牠們，靠一點好運逃回彩券行。',
-    note: '單人潛行・室內關卡（目前開放序章、第一章）',
+    desc: '同一晚，彩券攤的老闆娘空著手困在夜市裡。躲藏、引開霧屍、撞昏牠們，穿過彩券行、地下賭場、神明廳、百貨與捷運站，和隊伍會合。',
+    note: '單人潛行・室內關卡（序章～第五章全開放）',
+  },
+  {
+    id: 'mark',
+    hero: 'soldier',
+    name: '馬克篇',
+    sub: '進攻・鬧區街區',
+    desc: '特種兵帶著兩名隊員，往霧最濃的街區推進。拔掉據點、穿過車陣，清剿霧巢，把街搶回來。',
+    note: '小隊進攻・骨架版一關三段（G 指令、C 戰術擊倒）',
   },
 ];
 
-const CARD_W = 220;
+const CARD_W = 196;
 const CARD_H = 250;
-const GAP = 24;
+const GAP = 16;
 
 /**
- * 標題畫面上的「選擇篇章」面板。←→／A D／1 2 選，空白鍵／Enter 或再點一次卡片開始，Esc 或「返回」關掉。
+ * 標題畫面上的「選擇篇章」面板。←→／A D／1 2 3 選，空白鍵／Enter 或再點一次卡片開始，Esc 或「返回」關掉。
  * onPick／onCancel 只會呼叫其中一個、一次。
  */
 export function openCampaignPick(scene: Phaser.Scene, onPick: (id: CampaignId) => void, onCancel: () => void): void {
@@ -57,7 +66,7 @@ export function openCampaignPick(scene: Phaser.Scene, onPick: (id: CampaignId) =
   add(scene.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05070a, 0.92).setOrigin(0).setDepth(200).setInteractive());
   add(pixelText(scene, GAME_WIDTH / 2, 34, '選擇篇章', 14, '#f5d76e').setOrigin(0.5).setDepth(201));
 
-  const x0 = (GAME_WIDTH - (CARD_W * 2 + GAP)) / 2;
+  const x0 = (GAME_WIDTH - (CARD_W * CARDS.length + GAP * (CARDS.length - 1))) / 2;
   const y0 = 58;
   const frames = new Map<CampaignId, Phaser.GameObjects.Rectangle>();
   CARDS.forEach((c, i) => {
@@ -107,16 +116,20 @@ export function openCampaignPick(scene: Phaser.Scene, onPick: (id: CampaignId) =
     pick = id;
     refresh();
   };
-  const move = () => select(pick === 'akai' ? 'lucky' : 'akai');
+  const move = (dir: 1 | -1) => {
+    const i = CARDS.findIndex((c) => c.id === pick);
+    select(CARDS[(i + dir + CARDS.length) % CARDS.length].id);
+  };
 
   const kb = scene.input.keyboard;
   const keys: [string, () => void][] = [
-    ['keydown-LEFT', move],
-    ['keydown-RIGHT', move],
-    ['keydown-A', move],
-    ['keydown-D', move],
+    ['keydown-LEFT', () => move(-1)],
+    ['keydown-RIGHT', () => move(1)],
+    ['keydown-A', () => move(-1)],
+    ['keydown-D', () => move(1)],
     ['keydown-ONE', () => select('akai')],
     ['keydown-TWO', () => select('lucky')],
+    ['keydown-THREE', () => select('mark')],
     ['keydown-SPACE', () => start()],
     ['keydown-ENTER', () => start()],
     ['keydown-ESC', () => cancel()],

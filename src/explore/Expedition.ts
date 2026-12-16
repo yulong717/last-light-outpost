@@ -93,6 +93,8 @@ export class Expedition {
     const st = GameState.data;
     st.dayTime = Math.max(0, st.dayTime - zone.time);
     st.exploredToday.push(zone.id);
+    // 探索中途關掉遊戲：繼續遊戲回大地圖（時段已扣、這趟作廢）
+    GameState.setResume({ scene: 'exploreMap' });
     GameState.save();
     Expedition.current = new Expedition(zone, squad);
     return Expedition.current;
@@ -275,6 +277,7 @@ export class Expedition {
     GameState.markExplored(this.zone.id, this.visited);
     const chapter = this.storyCleared ? GameState.completeChapter() : undefined;
     this.markInjuries();
+    GameState.setResume({ scene: 'exploreMap' });
     GameState.save();
     Expedition.current = null;
     return { ...res, chapter };
@@ -285,6 +288,7 @@ export class Expedition {
     // 主角倒下時，同行隊員為了拖人回來全都掛彩
     for (const m of this.squad) this.crewHp.set(m.id, 0);
     this.markInjuries();
+    GameState.setResume({ scene: 'exploreMap' });
     GameState.save();
     Expedition.current = null;
   }
