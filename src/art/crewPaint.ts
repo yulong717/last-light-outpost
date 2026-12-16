@@ -11,6 +11,7 @@ import {
 } from '../data/crewLooks';
 import { crewBase } from '../data/crewBases';
 import { CREW_BASE_ANCHORS, type BaseAnchors } from '../data/crewBaseAnchors';
+import { PALETTE, PALETTE_RESERVED } from './palette';
 
 /**
  * 紙娃娃換裝：把主角射擊圖依「部位遮罩」換色，再一層層疊上髮型、配件、帽子。
@@ -43,7 +44,7 @@ export const enum Part {
   Gear = 12,
 }
 
-const OUTLINE_RGB: RGB = [5, 1, 1];
+const OUTLINE_RGB: RGB = [(PALETTE.ink >> 16) & 255, (PALETTE.ink >> 8) & 255, PALETTE.ink & 255]; // selout 描邊與主調色盤 ink 同步，和底圖外框同色
 type RGB = [number, number, number];
 
 const hex = (c: number): RGB => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -74,17 +75,21 @@ interface Bitmap {
   rows: string[];
 }
 
-/** 點陣字元：'o' 外框、'1'~'4' 圖層色帶暗到亮，其餘是固定色 */
+/**
+ * 點陣字元：'o' 外框、'1'~'4' 圖層色帶暗到亮，其餘是固定色。
+ * 固定色已收斂到主調色盤（palette.ts；紅／橘用保留色，配件警示色不進一般素材）；
+ * 這些像素標 Part.Gear、不參與部位換色，改色不影響換裝。
+ */
 const FIXED: Record<string, RGB> = {
-  k: [22, 20, 22],
-  w: [232, 232, 226],
-  l: [168, 170, 176],
-  r: [196, 36, 36],
-  y: [214, 172, 64],
-  a: [232, 150, 44],
-  b: [92, 60, 36],
-  m: [112, 118, 128],
-  s: [60, 64, 72],
+  k: hex(PALETTE.ink),
+  w: hex(PALETTE.shirt_light),
+  l: hex(PALETTE.shirt_shadow),
+  r: hex(PALETTE_RESERVED.blood),
+  y: hex(PALETTE.amber),
+  a: hex(PALETTE_RESERVED.flame_orange),
+  b: hex(PALETTE.wood),
+  m: hex(PALETTE.steel),
+  s: hex(PALETTE.denim_dark),
 };
 
 class Canvas {

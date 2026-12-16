@@ -59,9 +59,12 @@ export interface ProfessionDef {
   speed: number;
   damage: number;
   attackInterval: number;
-  /** 整體大小；底圖已畫成對的尺寸，這裡只做小幅調整（巨屍有自己的 XL 底圖，不再放大） */
+  /**
+   * 等比顯示縮放 = 目標高／底圖原生高：一般霧屍 56/56 = 1、跑屍 54/56、巨屍 62/63。
+   * 職業不再用 scale 拉大小（消防員、士兵靠裝備與配色辨識）；個體只保留 ±4% 隨機高矮。
+   */
   scale: number;
-  /** 身形加寬（1 = 原圖） */
+  /** 身形加寬：已停用（一律 1，非等比拉伸會讓頭變形；胖瘦改靠底圖與變異） */
   widen: number;
   /** 人形底圖：'basic' 一般霧屍（M 人台，預設）、'brute' 巨屍（XL 壯人台） */
   base?: 'basic' | 'brute';
@@ -156,9 +159,9 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
     speed: 50,
     damage: 3,
     attackInterval: 0.6,
-    // 一般霧屍的瘦版：瘦弱體型（0.98）× 0.98 ≈ 54 高（規格 §2.1）
-    scale: 0.98,
-    widen: 0.92,
+    // 跑屍目標高 54：底圖原生高 56，等比縮 54/56（規格 §2.1）
+    scale: 54 / 56,
+    widen: 1,
     hats: { none: 5, cap: 2, bandana: 2 },
     look: {
       shirts: [0xe8e04a, 0xe0508a, 0x40c8d8, 0xf08a30, 0x70d050],
@@ -181,8 +184,8 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
     speed: 26,
     damage: 7,
     attackInterval: 0.8,
-    scale: 0.98,
-    widen: 0.94,
+    scale: 54 / 56,
+    widen: 1,
     ability: 'sprint',
     hats: { none: 6, beanie: 1, bandana: 1 },
     look: {
@@ -210,9 +213,9 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
     speed: 13,
     damage: 15,
     attackInterval: 1.6,
-    // XL 壯人台的底圖（約 62 高、寬 1.4 倍），不再把一般霧屍放大 1.3 倍
+    // XL 壯人台的底圖（原生高 63、軀幹寬約 1.4 倍），等比縮到目標高 62
     base: 'brute',
-    scale: 1,
+    scale: 62 / 63,
     widen: 1,
     structureMul: 1.5,
     knockbackResist: 0.6,
@@ -245,8 +248,8 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
     speed: 20,
     damage: 7,
     attackInterval: 1.2,
-    scale: 1.02,
-    widen: 1.06,
+    scale: 1,
+    widen: 1,
     structureMul: 2.5,
     hats: { hard_hat: 7, none: 2, beanie: 1 },
     look: { shirts: [0xf07a18, 0xe0d020], pants: [0x2f4a78, 0x3a3a3a], shirt: 'hivis', blood: [0, 2] },
@@ -266,7 +269,7 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
     damage: 6,
     attackInterval: 1.0,
     scale: 1,
-    widen: 1.04,
+    widen: 1,
     vest: { armor: 0.45, hp: 60 },
     hats: { police_cap: 6, riot_helmet: 3, none: 1 },
     look: { shirts: [0x4a6aa8, 0x5a7ab8], pants: [0x1c2438, 0x242c40], shirt: 'police', blood: [0, 2] },
@@ -284,8 +287,8 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
     speed: 25,
     damage: 4,
     attackInterval: 0.9,
-    scale: 0.96,
-    widen: 0.96,
+    scale: 1,
+    widen: 1,
     ability: 'heal_aura',
     hats: { nurse_cap: 5, none: 3 },
     look: { shirts: [0x6cc4c0, 0x8ab8e0, 0xe8a0c0], pants: [0x6cc4c0, 0x8ab8e0, 0xe8a0c0], shirt: 'scrubs', blood: [1, 3] },
@@ -304,8 +307,8 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
     speed: 17,
     damage: 8,
     attackInterval: 1.3,
-    scale: 1.08,
-    widen: 1.12,
+    scale: 1,
+    widen: 1,
     structureMul: 2,
     bodyArmor: 0.25,
     knockbackResist: 0.8,
@@ -328,8 +331,8 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
     speed: 23,
     damage: 8,
     attackInterval: 0.9,
-    scale: 1.02,
-    widen: 1.04,
+    scale: 1,
+    widen: 1,
     ability: 'enrage',
     hats: { none: 6, bandana: 2, beanie: 1 },
     look: { shirts: [0xe8701c, 0xd86018], pants: [0xe8701c, 0xd86018], shirt: 'jumpsuit', blood: [1, 3] },
@@ -347,8 +350,8 @@ export const PROFESSIONS: Record<string, ProfessionDef> = {
     speed: 19,
     damage: 10,
     attackInterval: 1.1,
-    scale: 1.05,
-    widen: 1.08,
+    scale: 1,
+    widen: 1,
     vest: { armor: 0.5, hp: 100 },
     knockbackResist: 0.4,
     staggerResist: 0.3,
@@ -469,26 +472,26 @@ export interface BuildDef {
   hpMul: number;
   speedMul: number;
   damageMul: number;
-  /** 橫向寬度倍率（畫面上變胖／變瘦，命中框跟著變） */
+  /** 橫向寬度倍率（已停用，恆為 1：非等比拉伸會讓頭變形） */
   widthMul: number;
-  /** 整體大小倍率（高大） */
+  /** 整體大小倍率（已停用，恆為 1：體型差異只剩數值與名稱前綴，個體高矮只保留 ±4% 隨機） */
   scaleMul: number;
   knockbackResist: number;
 }
 
 /** 體型會影響數值：瘦的快而脆、壯的慢而耐打、高大的打得痛 */
 export const BUILDS: Record<BuildId, BuildDef> = {
-  thin: { id: 'thin', prefix: '瘦弱', weight: 3, hpMul: 0.8, speedMul: 1.12, damageMul: 0.9, widthMul: 0.86, scaleMul: 0.98, knockbackResist: 0 },
+  thin: { id: 'thin', prefix: '瘦弱', weight: 3, hpMul: 0.8, speedMul: 1.12, damageMul: 0.9, widthMul: 1, scaleMul: 1, knockbackResist: 0 },
   average: { id: 'average', prefix: '', weight: 5, hpMul: 1, speedMul: 1, damageMul: 1, widthMul: 1, scaleMul: 1, knockbackResist: 0 },
-  stocky: { id: 'stocky', prefix: '壯碩', weight: 2, hpMul: 1.3, speedMul: 0.88, damageMul: 1.15, widthMul: 1.18, scaleMul: 1.02, knockbackResist: 0.15 },
-  tall: { id: 'tall', prefix: '高大', weight: 1.5, hpMul: 1.15, speedMul: 1, damageMul: 1.1, widthMul: 1.02, scaleMul: 1.1, knockbackResist: 0.05 },
+  stocky: { id: 'stocky', prefix: '壯碩', weight: 2, hpMul: 1.3, speedMul: 0.88, damageMul: 1.15, widthMul: 1, scaleMul: 1, knockbackResist: 0.15 },
+  tall: { id: 'tall', prefix: '高大', weight: 1.5, hpMul: 1.15, speedMul: 1, damageMul: 1.1, widthMul: 1, scaleMul: 1, knockbackResist: 0.05 },
 };
 
 /**
  * 女性霧屍：外觀差異（長髮／馬尾／短鮑伯、可能穿裙子、身形略纖細），數值和男性相同；
  * 能力差異交給職業與體型。
  */
-export const FEMALE = { widthMul: 0.92, scaleMul: 0.95 };
+export const FEMALE = { widthMul: 1, scaleMul: 1 }; // 女性差異只在髮型／裙子，不再縮小拉窄
 export const HAIR_COLORS = [0x2a2018, 0x4a3020, 0x6a4a28, 0xc8a050, 0x8a3018, 0x9a9a9a, 0x1a1a22];
 export const SKIRT_COLORS = [0x3a3a4a, 0x7a2a3a, 0x2a4a6a, 0x5a4a3a, 0x8a8a7a];
 

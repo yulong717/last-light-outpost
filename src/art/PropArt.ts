@@ -1,19 +1,22 @@
 import Phaser from 'phaser';
-import { OUTLINE, Painter, frameSheet, tone } from './Painter';
+import { OUTLINE, Painter, frameSheet, selout, tone } from './Painter';
 
 /**
  * 場景道具的像素圖（全部程式畫）。貼圖 key 是 `prop_<id>`，原點放在底部中央（腳底）。
  * 有多個影格的：0 完好／開著燈，1 損壞／熄燈，2 之後見各別說明。
  * 新增道具：在 PROPS 加一筆，場景資料（src/data/scenery.ts）就能用 id 擺放。
  *
- * 比例尺：角色圖 60px 高 = 175cm，所以 1 公尺 ≈ 34px（PX_PER_M）。
- * 每個道具註明真實尺寸，像素大小照這個換算：轎車 4.6m 長 → 156px，油桶 88cm 高 → 30px。
+ * 比例尺：標準成人 56px ≈ 175cm，所以 1 公尺 = 32px（PX_PER_M，ART_STYLE_SPEC §2）。
+ * 每個道具註明真實尺寸，像素大小照這個換算：轎車 4.6m 長 → 147px，油桶 88cm 高 → 28px。
+ * draw 內的座標是舊的 34px/m 座標系，createPropTextures 用 Painter 縮放（32/34）畫到新規格，
+ * 門、冰箱、轎車高度另外照規格表 §2.1 壓（見 SY_OVERRIDE）。光源左上、selout 外框由
+ * Painter.box 與後處理統一補齊；可互動物件保持飽和，其餘降到 0.85 引導視線。
  */
 
-export const PX_PER_M = 34;
+export const PX_PER_M = 32;
 
 /** 路燈燈頭相對腳底的位置（光暈、受擊框用） */
-export const LAMP_HEAD = { dx: 15, dy: -190 };
+export const LAMP_HEAD = { dx: 14, dy: -179 };
 
 interface PropArt {
   w: number;
@@ -48,6 +51,8 @@ function car(p: Painter, f: number, body: number, opt: { police?: boolean; taxi?
   p.rect(1, belt + 3, 2, 12, OUTLINE);
   p.rect(w - 3, belt + 3, 2, 12, OUTLINE);
   p.rect(3, belt - 1, w - 6, 2, tone(c, 0.3));
+  p.rect(3, belt - 1, 3, sill - belt, tone(c, 0.18)); // 左側受光
+  p.rect(w - 16, belt - 1, 13, sill - belt, tone(c, -0.16)); // 右側（車頭）背光暗一階
   p.rect(3, sill - 3, w - 6, 3, tone(c, -0.35));
   p.rect(3, belt + 8, w - 6, 1, tone(c, 0.15));
   // 車廂（梯形）：前擋風斜、後擋風斜
@@ -113,18 +118,30 @@ function car(p: Painter, f: number, body: number, opt: { police?: boolean; taxi?
   }
 }
 
-/** 一個沙包（約 60×12cm → 20×7） */
-function sandbag(p: Painter, x: number, y: number, w = 22, h = 8): void {
-  p.box(x, y, w, h, 0x8d7a54, { light: 0.2 });
-  p.rect(x + Math.floor(w / 2), y + 1, 1, h - 2, 0x6a5a3e);
+/** 沙包色票（與 BuildingArt 建造沙包共用同一套，同一種畫法） */
+export const SANDBAG_PAL = [0x5c5038, 0x7d6c4a, 0x9d8a5e, 0xb8a474];
+
+/** 一個沙包（約 60×25cm）：圓角、左上亮、右下暗、中央綁繩；建造與場景共用 */
+export function sandbag(p: Painter, x: number, y: number, w = 22, h = 8): void {
+  const [lo, mid, base, hi] = SANDBAG_PAL;
+  p.rect(x + 1, y, w - 2, 1, selout(base));
+  p.rect(x + 1, y + h - 1, w - 2, 1, selout(base, true));
+  p.rect(x, y + 1, 1, h - 2, selout(base));
+  p.rect(x + w - 1, y + 1, 1, h - 2, selout(base, true));
+  p.rect(x + 1, y + 1, w - 2, h - 2, base);
+  p.rect(x + 1, y + 1, w - 2, 1, hi); // 頂亮
+  p.rect(x + 1, y + 1, 2, h - 2, hi); // 左亮
+  p.rect(x + w - 3, y + 1, 2, h - 2, mid); // 右暗一欄
+  p.rect(x + 1, y + h - 2, w - 2, 1, lo); // 底暗
+  p.rect(x + Math.floor(w / 2), y + 1, 1, h - 2, mid);
 }
 
 export const PROPS: Record<string, PropArt> = {
   // ── 可互動 ──
   /** 200L 紅色油桶（88cm × 58cm → 20×30）：0 完好、1 凹陷漏油 */
   barrel: {
-    w: 20,
-    h: 30,
+    w: 19,
+    h: 28,
     frames: 2,
     draw: (p, f) => {
       const c = 0xa8281e;
@@ -147,8 +164,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 汽油桶（35cm → 12×12） */
   gascan: {
-    w: 13,
-    h: 13,
+    w: 12,
+    h: 12,
     draw: (p) => {
       p.box(0, 3, 13, 10, 0xc03020);
       p.rect(8, 0, 4, 4, OUTLINE);
@@ -159,8 +176,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 木箱（60cm → 22×20）：0 完好、1 被打爛 */
   crate: {
-    w: 22,
-    h: 20,
+    w: 21,
+    h: 19,
     frames: 2,
     draw: (p, f) => {
       if (f === 1) {
@@ -180,8 +197,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 軍用彈藥箱（70×35cm → 24×13）：0 完好、1 打開 */
   ammobox: {
-    w: 24,
-    h: 14,
+    w: 23,
+    h: 13,
     frames: 2,
     draw: (p, f) => {
       p.box(0, 2, 24, 12, 0x4a5a32);
@@ -196,8 +213,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 路燈（6m 高 → 200px，燈臂往右伸）：0 亮、1 被打壞 */
   lamppost: {
-    w: 52,
-    h: 202,
+    w: 49,
+    h: 190,
     frames: 2,
     draw: (p, f) => {
       const x = 12;
@@ -217,8 +234,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 天花板日光燈（1.2m → 40px，從上往下掛） */
   tubelight: {
-    w: 42,
-    h: 10,
+    w: 40,
+    h: 9,
     frames: 2,
     draw: (p, f) => {
       p.rect(7, 0, 1, 5, 0x2a2a2a);
@@ -229,8 +246,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 電箱（50×60cm → 18×22）：0 通電、1 斷電 */
   fusebox: {
-    w: 18,
-    h: 22,
+    w: 17,
+    h: 21,
     frames: 2,
     draw: (p, f) => {
       p.box(0, 0, 18, 22, 0x6a7078);
@@ -243,8 +260,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 室內門（90cm × 2.1m → 32×72）：0 關著、1 被撞開、2 用木板封住 */
   door: {
-    w: 36,
-    h: 74,
+    w: 34,
+    h: 67,
     frames: 3,
     draw: (p, f) => {
       p.box(0, 0, 36, 74, 0x3a3430);
@@ -275,23 +292,23 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 玻璃窗（1.2 × 1.0m → 40×34，嵌在牆上）：0 完好、1 打破 */
   glasswin: {
-    w: 42,
-    h: 36,
+    w: 40,
+    h: 34,
     frames: 2,
     draw: (p, f) => p.window(1, 1, 40, 33, { frame: 0x4a4e56, glass: 0x24323e, broken: f === 1 }),
   },
 
   // ── 車輛 ──
-  car_red: { w: 156, h: 50, frames: 2, draw: (p, f) => car(p, f, 0x9a2c26) },
-  car_blue: { w: 156, h: 50, frames: 2, draw: (p, f) => car(p, f, 0x2c4c8a) },
-  car_white: { w: 156, h: 50, frames: 2, draw: (p, f) => car(p, f, 0xb8bcc0) },
-  car_green: { w: 156, h: 50, frames: 2, draw: (p, f) => car(p, f, 0x3c5a3a) },
-  car_taxi: { w: 156, h: 50, frames: 2, draw: (p, f) => car(p, f, 0xd8a820, { taxi: true }) },
-  policecar: { w: 156, h: 50, frames: 2, draw: (p, f) => car(p, f, 0x22283a, { police: true }) },
+  car_red: { w: 147, h: 46, frames: 2, draw: (p, f) => car(p, f, 0x9a2c26) },
+  car_blue: { w: 147, h: 46, frames: 2, draw: (p, f) => car(p, f, 0x2c4c8a) },
+  car_white: { w: 147, h: 46, frames: 2, draw: (p, f) => car(p, f, 0xb8bcc0) },
+  car_green: { w: 147, h: 46, frames: 2, draw: (p, f) => car(p, f, 0x3c5a3a) },
+  car_taxi: { w: 147, h: 46, frames: 2, draw: (p, f) => car(p, f, 0xd8a820, { taxi: true }) },
+  policecar: { w: 147, h: 46, frames: 2, draw: (p, f) => car(p, f, 0x22283a, { police: true }) },
   /** 救護車（6m × 2.6m → 204×88） */
   ambulance: {
-    w: 204,
-    h: 90,
+    w: 192,
+    h: 85,
     frames: 2,
     draw: (p, f) => {
       const burnt = f === 1;
@@ -322,8 +339,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 公車（10.5m × 3.1m → 356×106） */
   bus: {
-    w: 356,
-    h: 108,
+    w: 335,
+    h: 102,
     frames: 2,
     draw: (p, f) => {
       const burnt = f === 1;
@@ -351,8 +368,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 軍用卡車（7m × 3m → 238×102） */
   truck: {
-    w: 238,
-    h: 104,
+    w: 224,
+    h: 98,
     frames: 2,
     draw: (p, f) => {
       const burnt = f === 1;
@@ -379,8 +396,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 機車（1.8m × 1.1m → 62×38） */
   scooter: {
-    w: 62,
-    h: 38,
+    w: 58,
+    h: 36,
     frames: 2,
     draw: (p, f) => {
       const burnt = f === 1;
@@ -406,8 +423,8 @@ export const PROPS: Record<string, PropArt> = {
   // ── 掩體與障礙 ──
   /** 紐澤西護欄（2m × 0.8m → 68×28） */
   jersey: {
-    w: 68,
-    h: 28,
+    w: 64,
+    h: 26,
     draw: (p) => {
       const c = 0x9a968c;
       for (let y = 0; y < 28; y++) {
@@ -415,14 +432,15 @@ export const PROPS: Record<string, PropArt> = {
         p.rect(inset, y, 68 - inset * 2, 1, OUTLINE);
         p.rect(inset + 1, y, 66 - inset * 2, 1, y < 3 ? tone(c, 0.2) : y > 24 ? tone(c, -0.25) : c);
       }
+      p.rect(52, 3, 12, 22, tone(c, -0.18)); // 右側背光
       for (let x = 4; x < 64; x += 10) p.rect(x, 18, 6, 4, x % 20 === 4 ? 0xd8b030 : 0x2a2a2a);
       p.dither(2, 4, 64, 20, tone(c, -0.15), 0.12);
     },
   },
   /** 沙包牆（80cm 高 → 64×28） */
   sandbags: {
-    w: 66,
-    h: 30,
+    w: 62,
+    h: 28,
     draw: (p) => {
       for (let i = 0; i < 3; i++) sandbag(p, i * 22, 22);
       for (let i = 0; i < 3; i++) sandbag(p, 4 + i * 20, 15, 20);
@@ -432,8 +450,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 一疊輪胎（直徑 65cm、疊 3 層 → 24×22） */
   tires: {
-    w: 24,
-    h: 22,
+    w: 23,
+    h: 21,
     draw: (p) => {
       for (let i = 0; i < 3; i++) {
         p.box(0, 14 - i * 7, 24, 8, 0x262626, { light: 0.15 });
@@ -443,8 +461,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 大型垃圾子車（1.8 × 1.2m → 62×42） */
   dumpster: {
-    w: 62,
-    h: 44,
+    w: 58,
+    h: 41,
     draw: (p) => {
       const c = 0x2f5a3a;
       p.box(0, 8, 62, 30, c);
@@ -461,35 +479,36 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 黑色垃圾袋堆（60cm → 30×20） */
   trashbags: {
-    w: 30,
-    h: 20,
+    w: 28,
+    h: 19,
     draw: (p) => {
-      p.ellipse(9, 13, 8, 6, 0x1a1c20);
-      p.ellipse(21, 14, 8, 5, 0x22252a);
-      p.ellipse(15, 8, 7, 6, 0x2a2d33);
+      p.blob(9, 13, 8, 6, 0x23262c);
+      p.blob(21, 14, 8, 5, 0x2a2d33);
+      p.blob(15, 8, 7, 6, 0x33373e);
       p.rect(14, 1, 3, 3, 0x2a2d33);
-      p.px(12, 5, 0x50545a);
-      p.px(6, 9, 0x40444a);
-      p.px(22, 10, 0x40444a);
+      p.px(12, 5, 0x6a7076);
+      p.px(6, 9, 0x50545a);
     },
   },
   /** 三角錐（70cm → 12×24） */
   cone: {
-    w: 14,
-    h: 24,
+    w: 13,
+    h: 23,
     draw: (p) => {
       p.rect(0, 21, 14, 3, OUTLINE);
       p.rect(1, 21, 12, 2, 0xc85018);
       for (let y = 1; y < 21; y++) {
         const hw = 1 + Math.round(y * 0.25);
-        p.rect(7 - hw, y, hw * 2, 1, y > 7 && y < 12 ? 0xf0f0f0 : 0xe86020);
+        const cc = y > 7 && y < 12 ? 0xf0f0f0 : 0xe86020;
+        p.rect(7 - hw, y, hw, 1, tone(cc, 0.15));
+        p.rect(7, y, hw, 1, tone(cc, -0.22));
       }
     },
   },
   /** 加油機（1.8m × 0.6m → 22×62）：0 完好、1 燒毀 */
   pump: {
-    w: 26,
-    h: 62,
+    w: 24,
+    h: 58,
     frames: 2,
     draw: (p, f) => {
       const c = f === 1 ? 0x2a2420 : 0xd8d4c8;
@@ -510,8 +529,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 收銀台（1.6m × 0.9m → 56×32） */
   counter: {
-    w: 56,
-    h: 40,
+    w: 53,
+    h: 38,
     draw: (p) => {
       const c = 0x6a6e72;
       p.box(0, 10, 56, 30, c);
@@ -526,8 +545,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 辦公桌＋螢幕（1.4m 長、75cm 高 → 48×40） */
   desk: {
-    w: 50,
-    h: 42,
+    w: 47,
+    h: 40,
     draw: (p) => {
       p.box(0, 16, 50, 6, 0x6a4a30);
       p.rect(2, 22, 4, 20, 0x3a2a1c);
@@ -542,8 +561,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 檔案櫃（50cm × 1.3m → 18×44） */
   filecab: {
-    w: 18,
-    h: 44,
+    w: 17,
+    h: 41,
     draw: (p) => {
       const c = 0x6a727a;
       p.box(0, 0, 18, 44, c);
@@ -556,8 +575,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 鐵製置物櫃（雙門 60cm × 1.8m → 22×62）：0 關著、1 打開 */
   locker: {
-    w: 22,
-    h: 62,
+    w: 21,
+    h: 58,
     frames: 2,
     draw: (p, f) => {
       const c = 0x4a5a6a;
@@ -575,8 +594,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 槍械櫃（80cm × 1.8m → 28×62）：0 鎖著、1 撬開 */
   gunlocker: {
-    w: 30,
-    h: 62,
+    w: 28,
+    h: 58,
     frames: 2,
     draw: (p, f) => {
       p.box(0, 0, 30, 62, 0x3a4048);
@@ -595,8 +614,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 超市貨架（1.2m 寬 × 1.8m 高 → 42×62） */
   shelf: {
-    w: 44,
-    h: 64,
+    w: 41,
+    h: 60,
     draw: (p) => {
       p.box(0, 0, 44, 64, 0x8a8e94);
       const colors = [0xc83a2a, 0x2a7ac8, 0xe8c040, 0x3aa050, 0xe8e0d0, 0x9a4ac0, 0xe07a30];
@@ -620,8 +639,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 倒在地上的貨架（1.8m → 62×22） */
   shelf_low: {
-    w: 62,
-    h: 22,
+    w: 58,
+    h: 21,
     draw: (p) => {
       p.box(0, 8, 62, 14, 0x7a7e84);
       for (let x = 4; x < 60; x += 12) p.rect(x, 9, 1, 12, 0x4a4e54);
@@ -632,8 +651,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 購物車（1m × 1m → 34×34） */
   cart: {
-    w: 36,
-    h: 34,
+    w: 34,
+    h: 32,
     draw: (p) => {
       const m = 0x9aa0a6;
       // 籃子（前窄後寬）
@@ -641,8 +660,8 @@ export const PROPS: Record<string, PropArt> = {
       p.rect(9, 20, 23, 1, m);
       p.line(6, 6, 9, 20, m);
       p.line(33, 6, 31, 20, m);
-      for (let x = 9; x < 33; x += 3) p.line(x, 7, x + 1, 19, 0x6a7076, 0.8);
-      for (let y = 10; y < 20; y += 3) p.rect(8, y, 24, 1, 0x6a7076, 0.8);
+      for (let x = 9; x < 33; x += 3) p.line(x, 7, x + 1, 19, 0x6a7076, 0.72);
+      for (let y = 10; y < 20; y += 3) p.rect(8, y, 24, 1, 0x6a7076, 0.72);
       // 把手
       p.line(33, 6, 35, 2, m);
       p.rect(33, 1, 3, 2, 0xc83a2a);
@@ -656,8 +675,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 冷藏櫃（80cm × 2m → 28×68） */
   fridge: {
-    w: 30,
-    h: 68,
+    w: 28,
+    h: 58,
     draw: (p) => {
       p.box(0, 0, 30, 68, 0xd8dce0);
       p.rect(3, 6, 24, 54, 0x9ad0e0);
@@ -672,8 +691,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 病床（2m × 0.9m → 68×30） */
   bed: {
-    w: 68,
-    h: 32,
+    w: 64,
+    h: 30,
     draw: (p) => {
       p.box(0, 12, 68, 7, 0xd8dce0);
       p.rect(1, 9, 66, 4, 0xa8c8d8);
@@ -690,8 +709,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 點滴架（1.8m → 14×62） */
   ivstand: {
-    w: 16,
-    h: 62,
+    w: 15,
+    h: 58,
     draw: (p) => {
       p.rect(7, 2, 2, 56, 0x9aa0a6);
       p.rect(1, 2, 14, 1, 0x9aa0a6);
@@ -704,8 +723,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 輪椅（90cm → 30×32） */
   wheelchair: {
-    w: 30,
-    h: 32,
+    w: 28,
+    h: 30,
     draw: (p) => {
       p.circle(11, 21, 10, OUTLINE);
       p.circle(11, 21, 9, 0x6a7076);
@@ -721,8 +740,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 長椅（1.5m、椅背 80cm → 52×28） */
   bench: {
-    w: 52,
-    h: 28,
+    w: 49,
+    h: 26,
     draw: (p) => {
       p.box(0, 0, 52, 5, 0x6a4a30);
       p.box(0, 7, 52, 5, 0x6a4a30);
@@ -734,8 +753,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 盆栽（80cm → 20×28） */
   plant: {
-    w: 20,
-    h: 28,
+    w: 19,
+    h: 26,
     draw: (p) => {
       p.box(5, 18, 10, 10, 0x8a4a2a);
       p.rect(5, 18, 10, 2, 0x6a3a1e);
@@ -749,8 +768,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 沙發（2m × 0.85m → 68×30） */
   sofa: {
-    w: 68,
-    h: 30,
+    w: 64,
+    h: 28,
     draw: (p) => {
       const c = 0x7a4444;
       p.box(4, 0, 60, 16, tone(c, -0.1));
@@ -766,8 +785,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 衣櫃（1m × 1.9m → 34×64）：0 關著、1 門打開 */
   wardrobe: {
-    w: 36,
-    h: 66,
+    w: 34,
+    h: 62,
     frames: 2,
     draw: (p, f) => {
       const c = 0x5a3e28;
@@ -788,8 +807,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 神明桌（高 1.6m 含神龕 → 50×56），紅色神明燈 */
   shrine: {
-    w: 52,
-    h: 56,
+    w: 49,
+    h: 53,
     draw: (p) => {
       const red = 0x7a2a1a;
       p.box(0, 26, 52, 5, red);
@@ -810,8 +829,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 電視櫃（1m 高 → 30×34） */
   tv: {
-    w: 34,
-    h: 36,
+    w: 32,
+    h: 34,
     draw: (p) => {
       p.box(2, 0, 30, 20, 0x2a2a2e);
       p.rect(4, 2, 26, 15, 0x14181c);
@@ -822,8 +841,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 紙箱堆（1m → 34×34） */
   boxes: {
-    w: 40,
-    h: 36,
+    w: 38,
+    h: 34,
     draw: (p) => {
       const b = (x: number, y: number, w: number, h: number) => {
         p.box(x, y, w, h, 0xa8804a);
@@ -836,8 +855,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 棧板＋整箱物資（1.2m → 42×42） */
   pallet: {
-    w: 42,
-    h: 44,
+    w: 40,
+    h: 41,
     draw: (p) => {
       p.box(0, 38, 42, 6, 0x9a7a4a);
       for (const x of [4, 19, 34]) p.rect(x, 40, 4, 4, 0x2a2018);
@@ -851,8 +870,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 堆高機（2.8m 長、2.1m 高 → 96×72） */
   forklift: {
-    w: 96,
-    h: 74,
+    w: 90,
+    h: 70,
     draw: (p) => {
       const y = 0xd8a020;
       // 車身
@@ -875,13 +894,15 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 軍用帳篷（4m × 2.2m → 136×76） */
   tent: {
-    w: 136,
-    h: 78,
+    w: 128,
+    h: 73,
     draw: (p) => {
       const c = 0x5a6a3a;
       for (let j = 0; j < 72; j++) {
         const hw = Math.floor(14 + j * 0.75);
-        p.rect(68 - hw, 6 + j, hw * 2, 1, j % 12 === 0 ? tone(c, -0.15) : c);
+        const seam = j % 12 === 0;
+        p.rect(68 - hw, 6 + j, hw, 1, seam ? tone(c, -0.05) : tone(c, 0.14)); // 左坡受光
+        p.rect(68, 6 + j, hw, 1, seam ? tone(c, -0.3) : tone(c, -0.16)); // 右坡背光
       }
       p.line(68, 5, 14, 77, OUTLINE);
       p.line(68, 5, 122, 77, OUTLINE);
@@ -896,8 +917,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 營火（50cm → 20×16） */
   campfire: {
-    w: 22,
-    h: 18,
+    w: 21,
+    h: 17,
     draw: (p) => {
       p.rect(1, 14, 20, 4, 0x3a2a1a);
       for (const x of [2, 18]) p.circle(x, 15, 2, 0x5a5a5a);
@@ -910,12 +931,14 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 蓋著防水布的物資（1.5m × 0.8m → 52×28） */
   tarp: {
-    w: 54,
-    h: 30,
+    w: 51,
+    h: 28,
     draw: (p) => {
       for (let j = 0; j < 27; j++) {
         const hw = Math.min(26, 10 + j * 2);
-        p.rect(27 - hw, 2 + j, hw * 2, 1, j % 6 === 0 ? 0x2a4a6a : 0x34587a);
+        const seam = j % 6 === 0;
+        p.rect(27 - hw, 2 + j, hw, 1, seam ? 0x2a4a6a : 0x3d6488);
+        p.rect(27, 2 + j, hw, 1, seam ? 0x1e364e : 0x2a4a66);
       }
       p.line(4, 28, 18, 5, 0x2a4a6a);
       p.line(34, 4, 48, 28, 0x2a4a6a);
@@ -925,8 +948,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 絆線＋掛著的鐵罐（走廊寬 1.8m → 62px；遊戲中沒有手榴彈） */
   tripwire: {
-    w: 62,
-    h: 10,
+    w: 58,
+    h: 9,
     draw: (p) => {
       p.rect(0, 2, 2, 8, 0x5a5a5a);
       p.rect(60, 2, 2, 8, 0x5a5a5a);
@@ -937,8 +960,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 樓板塌陷的破洞（2m → 70×18） */
   hole: {
-    w: 76,
-    h: 18,
+    w: 72,
+    h: 17,
     draw: (p) => {
       p.ellipse(38, 9, 36, 8, 0x05060a);
       p.ellipse(38, 8, 32, 6, 0x000000);
@@ -949,8 +972,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 拘留室鐵欄（2.4m 高 → 60×82） */
   cellbars: {
-    w: 60,
-    h: 82,
+    w: 56,
+    h: 77,
     draw: (p) => {
       p.rect(0, 0, 60, 82, 0x14161a);
       p.box(6, 56, 26, 8, 0x4a4a4a);
@@ -962,8 +985,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 瞭望塔（6m → 50×204） */
   watchtower: {
-    w: 56,
-    h: 204,
+    w: 53,
+    h: 192,
     draw: (p) => {
       p.rect(8, 60, 4, 144, 0x4a3e2e);
       p.rect(44, 60, 4, 144, 0x4a3e2e);
@@ -973,7 +996,7 @@ export const PROPS: Record<string, PropArt> = {
       }
       p.box(0, 30, 56, 32, 0x5a6a3a);
       p.rect(3, 34, 50, 10, 0x14181c);
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) p.box(2 + i * 13 + r * 6, 50 - r * 6, 14, 7, 0x8d7a54);
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) sandbag(p, 2 + i * 13 + r * 6, 50 - r * 6, 14, 7);
       p.rect(0, 20, 56, 4, OUTLINE);
       p.rect(2, 23, 2, 8, 0x3a3a3a);
       p.rect(52, 23, 2, 8, 0x3a3a3a);
@@ -983,8 +1006,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 消防栓（75cm → 16×26） */
   hydrant: {
-    w: 16,
-    h: 26,
+    w: 15,
+    h: 24,
     draw: (p) => {
       p.box(3, 5, 10, 19, 0xc83020);
       p.rect(0, 10, 16, 5, 0xc83020);
@@ -995,8 +1018,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 用家具堵住的門（2.2m → 66×78） */
   barricadedoor: {
-    w: 70,
-    h: 80,
+    w: 66,
+    h: 75,
     draw: (p) => {
       p.box(12, 0, 46, 80, 0x3a3430);
       p.rect(15, 3, 40, 77, 0x5a4a3a);
@@ -1013,8 +1036,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 半開的鐵捲門（3m 寬 × 2.5m → 102×86，牆上） */
   shutter: {
-    w: 104,
-    h: 88,
+    w: 98,
+    h: 83,
     draw: (p) => {
       p.box(0, 0, 104, 88, 0x3a3f46);
       p.rect(0, 0, 104, 10, 0x2a2e34);
@@ -1028,8 +1051,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 碎石瓦礫（1m → 34×12） */
   debris: {
-    w: 36,
-    h: 12,
+    w: 34,
+    h: 11,
     draw: (p) => {
       p.rect(2, 7, 12, 5, 0x5a5650);
       p.rect(12, 4, 10, 8, 0x6a665e);
@@ -1040,8 +1063,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 路邊廣告看板（立在 4m 高的柱子上 → 120×170） */
   billboard: {
-    w: 120,
-    h: 170,
+    w: 113,
+    h: 160,
     draw: (p) => {
       p.rect(28, 60, 5, 110, 0x3a3f46);
       p.rect(87, 60, 5, 110, 0x3a3f46);
@@ -1056,8 +1079,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 籃球架（籃框 3.05m、籃板頂 3.9m → 60×134） */
   hoop: {
-    w: 60,
-    h: 134,
+    w: 56,
+    h: 126,
     draw: (p) => {
       p.box(2, 20, 6, 114, 0x3a6a9a);
       p.rect(0, 126, 14, 8, 0x2a2a2a);
@@ -1071,20 +1094,24 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 旗桿（6m → 40×204） */
   flagpole: {
-    w: 40,
-    h: 204,
+    w: 38,
+    h: 192,
     draw: (p) => {
-      p.rect(3, 0, 3, 204, 0x9aa0a6);
-      p.rect(0, 196, 10, 8, 0x5a5a5a);
-      p.rect(6, 6, 32, 22, 0x8a2a22);
+      p.rect(3, 0, 1, 204, 0xc8ccd0); // 桿左亮
+      p.rect(4, 0, 1, 204, 0x9aa0a6);
+      p.rect(5, 0, 1, 204, 0x5a5e64); // 桿右暗
+      p.box(0, 196, 10, 8, 0x5a5a5a);
+      p.rect(6, 6, 16, 22, 0x9a3226); // 旗面左亮右暗
+      p.rect(22, 6, 16, 22, 0x6e2018);
+      p.rect(6, 6, 32, 2, 0xb04030);
       p.dither(6, 6, 32, 22, 0x3a1a12, 0.3);
       p.rect(28, 20, 10, 8, 0x14161a);
     },
   },
   /** 布告欄（1.2 × 0.9m → 42×32，牆上） */
   noticeboard: {
-    w: 42,
-    h: 32,
+    w: 40,
+    h: 30,
     draw: (p) => {
       p.box(0, 0, 42, 32, 0x7a5636);
       p.rect(2, 2, 38, 28, 0xa88a5a);
@@ -1097,8 +1124,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 軍用無線電（40cm → 16×18） */
   radio: {
-    w: 18,
-    h: 24,
+    w: 17,
+    h: 23,
     draw: (p) => {
       p.box(0, 10, 18, 14, 0x4a5232);
       p.rect(2, 13, 8, 6, 0x1a1e12);
@@ -1109,8 +1136,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 牆上的紅十字標誌（60cm → 22） */
   redcross: {
-    w: 22,
-    h: 22,
+    w: 21,
+    h: 21,
     draw: (p) => {
       p.box(0, 0, 22, 22, 0xe8e8e0);
       p.rect(8, 3, 6, 16, 0xc82828);
@@ -1119,8 +1146,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 傷者（靠牆坐著、腿伸直，約 1m 高 → 46×36） */
   wounded: {
-    w: 46,
-    h: 36,
+    w: 43,
+    h: 34,
     draw: (p) => {
       // 頭
       p.box(4, 0, 11, 12, 0xc89a78);
@@ -1140,8 +1167,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 戴防毒面具的拾荒者（175cm → 30×60，大背包） */
   trader: {
-    w: 34,
-    h: 60,
+    w: 32,
+    h: 56,
     draw: (p) => {
       // 背包
       p.box(0, 14, 13, 28, 0x6a5a3a);
@@ -1167,8 +1194,8 @@ export const PROPS: Record<string, PropArt> = {
   },
   /** 屍體（1.7m 長 → 58×12） */
   corpse: {
-    w: 60,
-    h: 12,
+    w: 56,
+    h: 11,
     draw: (p) => {
       p.ellipse(30, 10, 28, 2, 0x3a0a08, 0.8);
       p.box(12, 3, 28, 7, 0x4a4a3a);
@@ -1184,9 +1211,23 @@ export function propKey(id: string): string {
   return `prop_${id}`;
 }
 
+/** 高度照規格表 §2.1 另外壓的（舊座標高 → 新高）：門 2.1m、冰箱 1.8m、轎車 1.45m */
+const SY_OVERRIDE: Record<string, number> = { door: 67 / 74, fridge: 58 / 68 };
+const CAR_SY = 46 / 50;
+/** 可互動／危險物：保持飽和引導視線；其餘降飽和收進灰綠色票 */
+const KEEP_SAT = new Set(['barrel', 'gascan', 'crate', 'ammobox', 'fusebox', 'door', 'cone', 'hydrant', 'pump', 'campfire', 'redcross', 'radio', 'glasswin']);
+/** 不補外框的：地面破洞、整面鐵欄、細線絆線（描了會糊成一團） */
+const NO_OUTLINE = new Set(['hole', 'cellbars', 'tripwire']);
+
 export function createPropTextures(scene: Phaser.Scene): void {
+  const S = PX_PER_M / 34;
   for (const [id, art] of Object.entries(PROPS)) {
-    frameSheet(scene, propKey(id), art.w, art.h, art.frames ?? 1, art.draw);
+    const sy = SY_OVERRIDE[id] ?? (id.startsWith('car_') || id === 'policecar' ? CAR_SY : S);
+    frameSheet(scene, propKey(id), art.w, art.h, art.frames ?? 1, art.draw, {
+      scale: [S, sy],
+      outline: !NO_OUTLINE.has(id),
+      sat: KEEP_SAT.has(id) ? 1 : id.startsWith('car_') || id === 'policecar' ? 0.92 : 0.85,
+    });
   }
 }
 

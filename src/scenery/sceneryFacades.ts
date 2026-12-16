@@ -80,7 +80,7 @@ export function drawFacade(
       default:
         facadeStreet(p, W, t, rnd, signs);
     }
-  });
+  }, { sat: 0.88 }); // 近景立面：描邊＋左上光（Painter.box），顏色收進灰綠色票
 }
 
 /** 新風格店面圖（scenery_shopfront_1..6，高 208、招牌板在第 101–125 列）依序排滿；招牌字照舊由 signs 畫 */

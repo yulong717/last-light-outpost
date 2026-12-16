@@ -28,7 +28,7 @@ export interface BodyDef {
   recoil: number;
   /** 探索時多帶回的戰利品（每點 +8%） */
   carry: number;
-  /** 畫面：軀幹加寬幾格像素（負數變窄）、整體高矮 */
+  /** 畫面：軀幹加寬幾格像素（負數變窄，像素位移不拉伸頭）、整體高矮倍率（等比縮放：瘦小約 53、標準 56、巨漢約 62） */
   widen: number;
   height: number;
   /** 扛得動機槍 */

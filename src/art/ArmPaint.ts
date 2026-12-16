@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { PALETTE } from './palette';
 
 /**
  * 程式畫的手臂與手（WeaponRig 用）：以「貼圖像素」為格子畫，跟 128 人物、新槍同精度。
@@ -11,7 +12,7 @@ import Phaser from 'phaser';
  */
 
 export const CELL = 0.5;
-const OUTLINE = 0x140804;
+const OUTLINE = PALETTE.ink_warm; // 對齊主調色盤 ink 系（暖膚色描邊）
 
 export interface Seg {
   ax: number;

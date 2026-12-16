@@ -78,7 +78,7 @@ export interface CrewLook {
   body: BodyGearId[];
   /** 背心、背包、圍巾等配件的顏色 */
   gearColor: number;
-  /** 體型：寬、高的縮放（1 = 原圖） */
+  /** 體型：h = 個人高矮倍率（顯示時等比縮放，1 = M56）；w 已停用（非等比拉伸），保留欄位相容舊存檔 */
   build: { w: number; h: number };
   /** 體格：軀幹加寬幾格像素（負數變窄）；舊存檔沒有就是 0 */
   widen?: number;

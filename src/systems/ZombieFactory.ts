@@ -103,7 +103,7 @@ function rollLook(scene: Phaser.Scene, p: ProfessionDef, female = false): string
     pantsPattern: p.look.pantsPattern ?? 'plain',
     backpack: Math.random() < (p.look.backpack ?? 0) ? pick(BACKPACK_COLORS) : null,
     blood: Phaser.Math.Between(b0, b1),
-    widen: +(p.widen * Phaser.Math.FloatBetween(0.95, 1.06)).toFixed(2),
+    widen: 1, // 已停用：非等比拉伸會讓頭變形，胖瘦靠底圖（職業 widen 亦恆為 1）
     seed: Phaser.Math.Between(1, 9999),
     base: p.base,
     hair: female ? { style: pick(['long', 'long', 'ponytail', 'bob'] as const), color: pick(HAIR_COLORS) } : null,
@@ -189,7 +189,7 @@ export function rollZombie(scene: Phaser.Scene, professionId: string, day: numbe
     build.scaleMul *
     (female ? FEMALE.scaleMul : 1) *
     prod((m) => m.scaleMul) *
-    Phaser.Math.FloatBetween(0.96, 1.05)
+    Phaser.Math.FloatBetween(0.96, 1.04) // 個體隨機高矮 ±4%（規格 §3）
   ).toFixed(3);
   const widthMul = +(build.widthMul * (female ? FEMALE.widthMul : 1)).toFixed(3);
   const texture = animal

@@ -5,11 +5,12 @@ import { addHiResCanvas, canvasOf, liftK, logicalSource, nativePixels, texK } fr
 import { HIRES, HIRES_K } from '../render/HiResAssets';
 import { ZOMBIE_NECK_ROW } from './sprites';
 import { zombieAppendedSource, zombieSeqs } from './frameAnim';
+import { PALETTE } from './palette';
 
 /**
  * 霧屍外觀的「執行期合成」：以 zombie_basic 或 zombie_brute（H3 生成的 26 格，3.5 頭身）為底，
  * 依原圖的區域（皮膚／上衣／褲子）重新上色、畫上制服圖樣（警用背心、反光條、迷彩…）、
- * 背包與血跡，再水平加寬做出體型差異。頭飾不烤進圖裡，而是另一張小圖疊在頭上
+ * 背包與血跡。頭飾不烤進圖裡，而是另一張小圖疊在頭上
  * （見 ZOMBIE_BASES 的 anchors），這樣頭盔能被打飛、而且頭飾種類不會讓貼圖數量翻倍。
  *
  * 完全不需要外部工具；同一組外觀只會合成一次（以 key 快取）。
@@ -21,7 +22,7 @@ import { zombieAppendedSource, zombieSeqs } from './frameAnim';
  */
 const MIN_FRAMES = 26;
 const MAX_FRAMES = 80; // 原 36 格 + 尾端逐格補幀（frameAnim.zombieSeqs）
-const OUTLINE = 0x120d0a;
+const OUTLINE = PALETTE.ink_warm; // 與主調色盤同步（src/art/palette.ts）
 
 export interface BodyLook {
   skin: HsvShift;
@@ -117,7 +118,7 @@ export const ZOMBIE_BASES = {
     foot: 69,
     // 駝背、頭往前伸，頭和上背重疊；切在下巴附近（約第 16 列）
     neck: 17,
-    hit: { w: 40, h: 58 },
+    hit: { w: 40, h: 63 }, // 寬約一般霧屍 1.33 倍、高 = 原生高 63（縮放後 62）
     anchors: pts([
       [40, 6], [38, 3], [42, 7], [38, 5], [29, 4], [28, 4], [32, 3], [33, 4], [18, 15], [20, 16], [14, 22],
       N, N, N, N, [39, 3], [14, 2], [39, 3], N, N, N, N, N, N, [34, 6], [35, 4],
@@ -564,20 +565,22 @@ export function composeZombie(scene: Phaser.Scene, look: BodyLook): string {
   const FK = F * K;
   const rawK = K === 1 ? raw : canvasOf(liftK(img, { width: W, height: F, data: base.rgba }, base.hi!, K));
 
-  // 加寬：每格以身體中心為軸水平縮放（最近鄰，保持像素硬邊）
+  // 加寬已停用：水平拉伸是非等比變形（頭會跟著變寬），一律原圖寬度；
+  // look.widen 欄位保留給呼叫端相容，但不作用。胖瘦改靠底圖（巨屍 XL）與變異等比放大。
+  const widen = 1;
   const cv = document.createElement('canvas');
   cv.width = W * K;
   cv.height = FK;
   const cc = cv.getContext('2d')!;
   cc.imageSmoothingEnabled = false;
   for (let f = 0; f < base.n; f++) {
-    if (Math.abs(look.widen - 1) < 0.01) {
+    if (Math.abs(widen - 1) < 0.01) {
       cc.drawImage(rawK, f * FK, 0, FK, FK, f * FK, 0, FK, FK);
       continue;
     }
     const cxm = frameCenter(base, f);
-    const w = Math.round(F * look.widen) * K;
-    const dx = Math.round(cxm - cxm * look.widen) * K;
+    const w = Math.round(F * widen) * K;
+    const dx = Math.round(cxm - cxm * widen) * K;
     cc.save();
     cc.beginPath();
     cc.rect(f * FK, 0, FK, FK);
@@ -595,7 +598,7 @@ export function composeZombie(scene: Phaser.Scene, look: BodyLook): string {
   }
   registerAnims(scene, key, base.n);
   registerHeadFrames(scene, key, spec.neck, F);
-  widenByKey.set(key, look.widen);
+  widenByKey.set(key, widen);
   baseByKey.set(key, spec);
   return key;
 }

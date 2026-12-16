@@ -7,6 +7,7 @@ import type { Zombie } from '../entities/Zombie';
 import { describeLoot } from '../explore/Expedition';
 import { Fx } from '../fx/Fx';
 import { GameState } from '../state/GameState';
+import { iconGrid, renderIcon } from '../art/Painter';
 
 /**
  * 職業霧屍的掉落物（夜晚防守）。數值在 src/data/drops.ts。
@@ -33,43 +34,46 @@ interface GroundDrop {
   flying: boolean;
 }
 
-/** 7×7 的小像素圖：每個字元一格，'.' 透明 */
+/**
+ * 掉落圖示：10×10 字元圖置中在統一的 12×12 格子，selout 外框＋左上光
+ * 由 Painter.renderIcon 統一處理（同 UI／事件卡圖示規格，ART_STYLE_SPEC §2）。
+ */
 const ICONS: Record<DropIcon, { rows: string[]; colors: Record<string, number> }> = {
   ammo: {
-    rows: ['.y.y.y.', '.y.y.y.', 'ooooooo', 'oKKKKKo', 'oKKKKKo', 'ooooooo', '.......'],
-    colors: { y: 0xf5d76e, o: 0x6b5a2a, K: 0x8a7a3a },
+    rows: ['.y..y..y..', '.y..y..y..', '.o..o..o..', 'oooooooooo', 'oKKKKKKKKo', 'oKKKKKKKKo', 'oKKKKKKKKo', 'oooooooooo', '..........', '..........'],
+    colors: { y: 0xf0d060, o: 0x6b5a2a, K: 0x8a7a3a },
   },
   shells: {
-    rows: ['.r.r.r.', '.r.r.r.', '.r.r.r.', '.y.y.y.', 'ooooooo', 'oKKKKKo', 'ooooooo'],
-    colors: { r: 0xd84a3a, y: 0xe0b040, o: 0x5a4a2a, K: 0x7a6a3a },
+    rows: ['.r..r..r..', '.r..r..r..', '.r..r..r..', '.y..y..y..', 'oooooooooo', 'oKKKKKKKKo', 'oKKKKKKKKo', 'oooooooooo', '..........', '..........'],
+    colors: { r: 0xc8402e, y: 0xd8a838, o: 0x5a4a2a, K: 0x7a6a3a },
   },
   rifle: {
-    rows: ['..y.y..', '..y.y..', '..y.y..', 'ggggggg', 'gGGGGGg', 'gGGGGGg', 'ggggggg'],
-    colors: { y: 0xe8c860, g: 0x3a4a2a, G: 0x5a6a3a },
+    rows: ['..y..y....', '..y..y....', '..y..y....', '..y..y....', 'gggggggggg', 'gGGGGGGGGg', 'gGGGGGGGGg', 'gggggggggg', '..........', '..........'],
+    colors: { y: 0xe0c058, g: 0x3a4a2a, G: 0x55663a },
   },
   med: {
-    rows: ['wwwwwww', 'wwwrwww', 'wwwrwww', 'wrrrrrw', 'wwwrwww', 'wwwrwww', 'wwwwwww'],
-    colors: { w: 0xeeeeee, r: 0xd83a3a },
+    rows: ['wwwwwwwwww', 'wwwwrrwwww', 'wwwwrrwwww', 'wwwwrrwwww', 'wrrrrrrrrw', 'wrrrrrrrrw', 'wwwwrrwwww', 'wwwwrrwwww', 'wwwwrrwwww', 'wwwwwwwwww'],
+    colors: { w: 0xe8e6da, r: 0xc83028 },
   },
   heal: {
-    rows: ['.......', '..ggg..', '..ggg..', 'ggggggg', '..ggg..', '..ggg..', '.......'],
-    colors: { g: 0x7ee08a },
+    rows: ['...gggg...', '...gggg...', '...gggg...', 'gggggggggg', 'gggggggggg', 'gggggggggg', '...gggg...', '...gggg...', '...gggg...', '..........'],
+    colors: { g: 0x6ec878 },
   },
   tool: {
-    rows: ['ssss...', 'ssss...', '..bb...', '..bb...', '..bb...', '..bb...', '..bb...'],
-    colors: { s: 0xb0b8c0, b: 0x9a6a3a },
+    rows: ['sssss.....', 'ssssss....', 'ssss......', '..bb......', '..bb......', '..bb......', '..bb......', '..bb......', '..bb......', '..bb......'],
+    colors: { s: 0xaab2aa, b: 0x8a6234 },
   },
   pick: {
-    rows: ['.....s.', '....s..', '...s...', '..s....', '.yy....', 'yyy....', '.y.....'],
-    colors: { s: 0xc8d0d8, y: 0xd0a040 },
+    rows: ['.......ss.', '......ss..', '.....ss...', '....ss....', '...ss.....', '..yy......', '.yyy......', 'yyy.......', 'yy........', '..........'],
+    colors: { s: 0xc2cbc2, y: 0xc09c3c },
   },
   gun: {
-    rows: ['.......', 'kkkkkkk', 'kkkkkkk', 'kkk....', 'kk.....', 'kk.....', '.......'],
-    colors: { k: 0x2a2a2a },
+    rows: ['..........', 'kkkkkkkkkk', 'kkkkkkkkkk', 'kkkk......', 'kkk.......', 'kkk.......', 'kk........', 'kk........', '..........', '..........'],
+    colors: { k: 0x33383a },
   },
   scrap: {
-    rows: ['..s.s..', '.sssss.', 'ssdddss', '.sd.ds.', 'ssdddss', '.sssss.', '..s.s..'],
-    colors: { s: 0xa8a090, d: 0x6a6458 },
+    rows: ['...s..s...', '.ssssssss.', 'ssddddddss', 'sd......ds', 'sd..ss..ds', 'sd..ss..ds', 'sd......ds', 'ssddddddss', '.ssssssss.', '...s..s...'],
+    colors: { s: 0xa8a894, d: 0x6a6a5c },
   },
 };
 
@@ -77,27 +81,14 @@ function iconKey(icon: DropIcon): string {
   return `drop_${icon}`;
 }
 
-/** 第一次用到時把圖示畫成貼圖（外圍描一圈黑邊，暗處也看得到） */
+/** 第一次用到時把圖示畫成 12×12 貼圖（統一規格：selout 外框、左上光） */
 function ensureIcon(scene: Phaser.Scene, icon: DropIcon): string {
   const key = iconKey(icon);
   if (scene.textures.exists(key)) return key;
   const { rows, colors } = ICONS[icon];
-  const n = rows.length;
-  const tex = scene.textures.createCanvas(key, n + 2, n + 2);
+  const tex = scene.textures.createCanvas(key, 12, 12);
   if (!tex) return key;
-  const ctx = tex.getContext();
-  const at = (x: number, y: number) => (y >= 0 && y < n && x >= 0 && x < n ? rows[y][x] : '.');
-  for (let y = -1; y <= n; y++) {
-    for (let x = -1; x <= n; x++) {
-      const c = at(x, y);
-      if (c !== '.') {
-        ctx.fillStyle = `#${colors[c].toString(16).padStart(6, '0')}`;
-      } else if (at(x - 1, y) !== '.' || at(x + 1, y) !== '.' || at(x, y - 1) !== '.' || at(x, y + 1) !== '.') {
-        ctx.fillStyle = '#111111';
-      } else continue;
-      ctx.fillRect(x + 1, y + 1, 1, 1);
-    }
-  }
+  renderIcon(tex.getContext(), iconGrid(rows, colors, ''));
   tex.refresh();
   return key;
 }

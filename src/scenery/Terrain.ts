@@ -136,19 +136,19 @@ export class Terrain {
       }
       case 'mud': {
         g.fillStyle(0x3a2a1c, 0.8).fillEllipse(cx, cy, w, h);
-        for (let i = 0; i < 18; i++) g.fillStyle(rnd.pick([0x4a3622, 0x2a1e14]), 0.9).fillEllipse(d.x0 + rnd.between(8, w - 8), d.y0 + rnd.between(4, h - 4), rnd.between(4, 10), rnd.between(2, 4));
+        for (let i = 0; i < 9; i++) g.fillStyle(rnd.pick([0x4a3622, 0x2a1e14]), 0.85).fillEllipse(d.x0 + rnd.between(8, w - 8), d.y0 + rnd.between(4, h - 4), rnd.between(8, 16), rnd.between(3, 5));
         break;
       }
       case 'sand': {
         // 沙坑：水泥邊框＋沙
         g.fillStyle(0x8a8a86, 1).fillRect(d.x0 - 3, d.y0 - 2, w + 6, h + 4);
         g.fillStyle(0xc8a868, 1).fillRect(d.x0, d.y0, w, h);
-        for (let i = 0; i < 40; i++) g.fillStyle(rnd.pick([0xb89858, 0xd8b878]), 1).fillRect(d.x0 + rnd.between(1, w - 3), d.y0 + rnd.between(1, h - 2), 2, 1);
+        for (let i = 0; i < 12; i++) g.fillStyle(rnd.pick([0xb89858, 0xd8b878]), 0.8).fillEllipse(d.x0 + rnd.between(4, w - 4), d.y0 + rnd.between(2, h - 2), rnd.between(8, 18), 3);
         break;
       }
       case 'oil': {
         g.fillStyle(0x0c0c10, 0.8).fillEllipse(cx, cy, w, h);
-        g.fillStyle(0x1a1a24, 0.9).fillEllipse(cx + w * 0.1, cy - h * 0.1, w * 0.6, h * 0.5);
+        g.fillStyle(0x1a1a24, 0.9).fillEllipse(cx - w * 0.08, cy - h * 0.1, w * 0.6, h * 0.5); // 反光偏左上
         // 油膜的彩虹反光
         for (const [c, k] of [[0x6a3ac0, 0.2], [0x2a9a8a, 0.35], [0xc8a030, 0.5]] as const) g.fillStyle(c, 0.35).fillRect(cx - w * 0.3 + w * k, cy - h * 0.15 + h * k * 0.3, w * 0.18, 1);
         break;
@@ -174,13 +174,17 @@ export class Terrain {
     const c = pal[style];
     // 地上的影子
     g.fillStyle(0x000000, 0.3).fillRect(d.x0 + 3, d.y0 + 2, w, depth);
-    // 頂面（腳底範圍往上 h）
+    // 頂面（腳底範圍往上 h）：左上受光、右側壓暗
     g.fillStyle(c.top, 1).fillRect(d.x0, d.y0 - h, w, depth);
     g.fillStyle(tone(c.top, 0.2), 1).fillRect(d.x0, d.y0 - h, w, 1);
-    // 正面
+    g.fillStyle(tone(c.top, 0.12), 1).fillRect(d.x0, d.y0 - h, 2, depth);
+    g.fillStyle(tone(c.top, -0.22), 1).fillRect(d.x1 - 2, d.y0 - h, 2, depth);
+    // 正面：左亮欄、右暗欄、底更暗（左上 45° 光 4 階）
     g.fillStyle(c.front, 1).fillRect(d.x0, d.y1 - h, w, h);
     g.fillStyle(tone(c.front, -0.25), 1).fillRect(d.x0, d.y1 - 2, w, 2);
     g.fillStyle(tone(c.front, 0.15), 1).fillRect(d.x0, d.y1 - h, w, 1);
+    g.fillStyle(tone(c.front, 0.18), 1).fillRect(d.x0, d.y1 - h, 2, h);
+    g.fillStyle(tone(c.front, -0.3), 1).fillRect(d.x1 - 2, d.y1 - h, 2, h);
     switch (style) {
       case 'brick':
         for (let y = d.y1 - h + 4; y < d.y1; y += 5) {

@@ -35,7 +35,7 @@ export const MELEE_IDS = ['knife', 'machete', 'bat', 'axe', 'katana'];
 
 /** 好運姐篇室內房間背景的房間名（彩券行、夜市、地下賭場），每間開燈／沒電兩張 */
 const LT_ROOMS = ['shop', 'back', 'living', 'bath', 'bedroom', 'stall', 'food', 'gate', 'kiosk', 'cage', 'slots', 'hall', 'office', 'cctv', 'kitchen'];
-/** 好運姐篇彩券行互動物件：[id, 每格寬, 每格高]（同 BootScene NEW_PROPS） */
+/** 好運姐篇彩券行互動物件：[id, 每格寬, 每格高]（同 BootScene NEW_PROPS；lt_* 不在 PropArt，尺寸維持室內第 2 批原規格） */
 const LT_PROPS: [string, number, number][] = [
   ['lt_wardrobe', 35, 66], ['lt_counter', 47, 40], ['lt_safe', 23, 32], ['lt_fusebox', 21, 29], ['lt_radio', 13, 22],
   ['lt_calendar', 18, 20], ['lt_switch', 5, 9],

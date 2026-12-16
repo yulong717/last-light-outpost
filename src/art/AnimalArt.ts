@@ -2,15 +2,16 @@ import Phaser from 'phaser';
 import { ANIMAL_SEQS } from './frameAnim';
 
 /**
- * 動物霧屍的程式化像素圖：屍犬、屍鴉、屍熊。
- * 先用簡單幾何（陰影分三階的橢圓、粗線條四肢）畫在格子上，再自動描 1px 深色外框，
- * 風格和 PixelLab 的人形霧屍對齊（整數像素、固定調色盤、深色外框）。完全不需要外部工具。
+ * 動物霧屍的程式化像素圖（fallback，hires PNG 存在時不用）：屍犬、屍鴉、屍熊。
+ * 精細像素畫法（ART_STYLE_SPEC §2）：左上 45° 光、每體積 4 階、1px selout 外框
+ * （鄰近色最暗階、右下更深）、毛髮斑點與肌肉分界線。影格順序不變。
+ * 本體尺寸照規格 §2.1：屍犬約 38×27、屍熊約 64×48（人立更高）、屍鴉 24×18 邏輯 px；
+ * 畫格（canvas）維持原尺寸留邊距，Grid 用座標縮放把本體畫到規格大小。
  *
  * 每種動物的影格（朝右繪製）：
  *   屍犬 48×32：0–3 奔跑、4 蓄勢、5 撲咬、6–8 倒地
  *   屍鴉 32×24：0–3 拍翅、4 俯衝、5–6 墜落
  *   屍熊 80×56：0–3 行走、4 人立、5 揮掌、6–8 倒地
- * 之後若換成 PixelLab 圖，只要用同樣的 key、影格順序載入即可。
  */
 
 export type AnimalKind = 'dog' | 'crow' | 'bear';
@@ -51,7 +52,14 @@ export const ANIMAL_PALETTES: Record<AnimalKind, [number, number, number][]> = {
   ],
 };
 
-const OUTLINE = 0x120d0a;
+/** selout：鄰近色最暗階往灰綠收，右下更深（同 Painter.selout） */
+function seloutOf(c: number, deep: boolean): number {
+  const k = deep ? 0.2 : 0.34;
+  const r = Math.round(((c >> 16) & 255) * k * 0.65 + 0x14 * 0.35);
+  const g = Math.round(((c >> 8) & 255) * k * 0.65 + 0x1a * 0.35);
+  const b = Math.round((c & 255) * k * 0.65 + 0x16 * 0.35);
+  return (r << 16) | (g << 8) | b;
+}
 const FLESH = [0x6a1a1a, 0x9a3a3a, 0xc06a6a];
 const BONE = 0xd8d0b8;
 const EYE = 0xff3a2a;
@@ -59,15 +67,26 @@ const EYE = 0xff3a2a;
 /** 一格畫布：顏色格子（0 = 透明） */
 class Grid {
   readonly px: Int32Array;
+  /** 座標縮放：繞錨點 (ax, ay) 把本體畫到規格尺寸（外框仍 1px） */
+  sx = 1;
+  sy = 1;
+  ax = 0;
+  ay = 0;
   constructor(
     readonly w: number,
     readonly h: number,
   ) {
     this.px = new Int32Array(w * h).fill(-1);
   }
+  private tx(x: number): number {
+    return Math.round(this.ax + (x - this.ax) * this.sx);
+  }
+  private ty(y: number): number {
+    return Math.round(this.ay + (y - this.ay) * this.sy);
+  }
   set(x: number, y: number, c: number): void {
-    x = Math.round(x);
-    y = Math.round(y);
+    x = this.tx(x);
+    y = this.ty(y);
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     this.px[y * this.w + x] = c;
   }
@@ -75,15 +94,21 @@ class Grid {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return -1;
     return this.px[y * this.w + x];
   }
-  /** 三階陰影橢圓：上亮、中、下暗 */
+  /** 四階陰影橢圓：左上 45° 光（左上最亮、右下最暗），含毛髮斑點 */
   ellipse(cx: number, cy: number, rx: number, ry: number, pal: readonly number[], tilt = 0): void {
+    const deep = darken(pal[0], 0.72);
     for (let y = Math.floor(cy - ry - Math.abs(tilt) * rx); y <= Math.ceil(cy + ry + Math.abs(tilt) * rx); y++) {
       for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
         const dx = (x - cx) / rx;
         const yy = y - tilt * (x - cx);
         const dy = (yy - cy) / ry;
         if (dx * dx + dy * dy > 1) continue;
-        this.set(x, y, dy < -0.4 ? pal[2] : dy > 0.35 ? pal[0] : pal[1]);
+        const v = -(dx + dy) / 2; // 左上 +、右下 -
+        let c = v > 0.42 ? pal[2] : v > 0.1 ? pal[1] : v > -0.32 ? pal[0] : deep;
+        // 毛髮：確定性斑點，亮區加深一階、暗區提亮一階，避免平塗
+        const n = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+        if (n % 11 === 0) c = c === pal[2] ? pal[1] : c === pal[1] ? pal[0] : c === pal[0] ? pal[1] : pal[0];
+        this.set(x, y, c);
       }
     }
   }
@@ -120,18 +145,30 @@ class Grid {
   }
   /** 只畫在已經有顏色的地方（傷口、肋骨） */
   paint(x: number, y: number, c: number): void {
-    if (this.get(Math.round(x), Math.round(y)) >= 0) this.set(x, y, c);
+    if (this.get(this.tx(x), this.ty(y)) >= 0) this.set(x, y, c);
   }
-  /** 自動外框：透明格子只要上下左右有顏色就描成深色 */
+  /** 自動 selout 外框：取鄰近色的最暗階，右下背光側更深（同 Painter.selout） */
   outline(): void {
-    const add: number[] = [];
+    const add: [number, number][] = [];
     for (let y = 0; y < this.h; y++) {
       for (let x = 0; x < this.w; x++) {
         if (this.get(x, y) >= 0) continue;
-        if (this.get(x - 1, y) >= 0 || this.get(x + 1, y) >= 0 || this.get(x, y - 1) >= 0 || this.get(x, y + 1) >= 0) add.push(y * this.w + x);
+        const nb: [number, number, boolean][] = [
+          [x - 1, y, true],
+          [x, y - 1, true],
+          [x + 1, y, false],
+          [x, y + 1, false],
+        ];
+        for (const [nx, ny, deep] of nb) {
+          const c = this.get(nx, ny);
+          if (c >= 0) {
+            add.push([y * this.w + x, seloutOf(c, deep)]);
+            break;
+          }
+        }
       }
     }
-    for (const i of add) this.px[i] = OUTLINE;
+    for (const [i, c] of add) this.px[i] = c;
   }
 }
 
@@ -226,6 +263,9 @@ function drawDog(g: Grid, f: number, pal: [number, number, number], seed: number
     const x = 14 + Math.floor(r() * 18);
     g.paint(x, Y(x, 12 + Math.floor(r() * 3)), FLESH[Math.floor(r() * 3)]);
   }
+  // 肌肉分界：肩與臀的暗線、背線高光
+  g.line(31, Y(31, 11), 33, Y(33, 18), 1, pal[0]);
+  g.line(16, Y(16, 11), 14, Y(14, 18), 1, pal[0]);
   g.outline();
   // 眼睛與牙齒畫在外框之後，不會被描邊吃掉
   g.set(40, Y(40, 8), EYE);
@@ -271,6 +311,10 @@ function drawCrow(g: Grid, f: number, pal: [number, number, number], seed: numbe
   // 近側翅膀
   g.tri(11, Y(11, 11), 18, Y(18, 11), tx, ty, wingHi);
   if (!dive && !fallen) for (let i = 0; i < 3; i++) g.paint(tx + 1 + i, ty + (f === 2 ? -1 : 1) * i * 0.5, wing);
+  // 羽毛分層：近側翅膀兩道暗線、背部左上高光
+  g.line(12, Y(12, 12), 17, Y(17, 12), 1, wing);
+  g.paint(13, Y(13, 10), pal[2]);
+  g.paint(14, Y(14, 10), pal[2]);
   // 腐爛：翅膀破洞、露骨
   const r = rng(seed);
   g.paint(13, Y(13, 13), FLESH[1]);
@@ -360,6 +404,9 @@ function drawBear(g: Grid, f: number, pal: [number, number, number], seed: numbe
     const x = 20 + Math.floor(r() * 36);
     g.paint(x, Y(x, 22 + Math.floor(r() * 14)), FLESH[Math.floor(r() * 3)]);
   }
+  // 肌肉分界與背部鬃毛高光
+  g.line(48, Y(48, 24), 50, Y(50, 36), 1, pal[0]);
+  g.line(24, Y(24, 24), 22, Y(22, 36), 1, pal[0]);
   g.outline();
   g.set(63, Y(63, 20), EYE);
   g.set(64, Y(64, 20), EYE);
@@ -404,6 +451,18 @@ export function composeAnimal(scene: Phaser.Scene, kind: AnimalKind, variant: nu
   const img = cx.createImageData(cv.width, cv.height);
   for (let f = 0; f < info.frames; f++) {
     const g = new Grid(info.w, info.h);
+    // 本體尺寸校正到規格 §2.1（畫格不變）：屍犬 40×27→38×27、屍熊寬 56→64、高 41→45
+    // （規格 48 高會讓人立影格超出 56 高畫格被裁，先到 45；屍鴉本體約 22×16、翼展已達規格，維持）
+    if (kind === 'dog') {
+      g.sx = 38 / 40;
+      g.ax = 24;
+      g.ay = info.footRow;
+    } else if (kind === 'bear') {
+      g.sx = 64 / 56;
+      g.sy = 45 / 41;
+      g.ax = 44;
+      g.ay = info.footRow;
+    }
     DRAW[kind](g, f, pals[v], 7 + v * 31);
     for (let y = 0; y < info.h; y++) {
       for (let x = 0; x < info.w; x++) {

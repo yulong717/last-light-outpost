@@ -1,7 +1,10 @@
 /**
  * 每把武器的像素圖（純資料，不依賴 Phaser）。槍口朝右、y 往下。
  *
- * 只畫「填色」，1px 深色外框由 WeaponArt 自動加上，改圖時不用管外框。
+ * 只畫「填色」，1px selout 外框（鄰近色最暗階、右下更深）與左上 45° 光由 WeaponArt 自動加上。
+ * 尺寸（ART_STYLE_SPEC §2.1）：長槍約實物 1:1（32px/m）；手槍、刀總長（含外框）12–13px，
+ * 誇張倍率 ≤1.5；球棒加長到實物比例（0.86m → 27px 填色）。握點/槍口座標跟著圖走，
+ * WeaponRig 直接讀這裡的錨點，不用另外同步。
  * 一把槍拆成好幾個部件，換彈與上膛的動作都是在動部件：
  * - body：不會動的主體
  * - action：滑套、泵動護木、槍栓、拉柄，開槍／上膛時沿 travel 方向後退再回來
@@ -15,23 +18,26 @@
  * - eject：拋殼口
  */
 
+import { PALETTE as MASTER_PALETTE } from './palette';
+
+/** 灰綠末日色票：對齊主調色盤 palette.ts（k=olive_deep、o=vegetation 系、y=amber 系、r=brick_red 系） */
 export const PALETTE: Record<string, number> = {
-  k: 0x24262c, // 黑色聚合物／烤藍
-  g: 0x474c56, // 槍鋼
-  l: 0x6f7682, // 淺金屬
-  s: 0xa9b0bc, // 銀色亮面
-  e: 0xdfe4ea, // 刀刃反光
-  w: 0x7b4a28, // 木頭
-  W: 0x563219, // 深木頭
-  b: 0xa0703f, // 淺木頭
+  k: 0x262d21, // 黑色聚合物／烤藍
+  g: 0x4a504c, // 槍鋼
+  l: 0x727a74, // 淺金屬
+  s: 0xaab2aa, // 銀色亮面
+  e: 0xdfe6da, // 刀刃反光
+  w: 0x74502e, // 木頭
+  W: 0x51361e, // 深木頭
+  b: 0x9a7444, // 淺木頭
   o: 0x55603d, // 橄欖綠
-  t: 0x9a8a62, // 沙色
-  r: 0x9b2b22, // 紅
-  y: 0xc9a43a, // 黃銅
-  h: 0x3a3328, // 握把膠布
-  m: 0x8d9097, // 鋁
+  t: 0x96865e, // 沙色
+  r: 0x90322c, // 紅
+  y: 0xc09c3c, // 黃銅
+  h: 0x3a3428, // 握把膠布
+  m: 0x8c918a, // 鋁
 };
-export const OUTLINE = 0x121318;
+export const OUTLINE = MASTER_PALETTE.ink_green; // 對齊主調色盤 ink 系（灰綠描邊）
 
 export interface PartMap {
   map: string[];
@@ -66,36 +72,36 @@ export const WEAPON_MAPS: Record<string, WeaponMap> = {
   // ── 手槍 ─────────────────────────────────────────────
   m1911: {
     body: [
-      '             ',
-      '             ',
-      'kkkkkkkkkkkk ',
-      ' Wwwk  k     ',
-      ' wwwkkk      ',
-      ' wwwk        ',
-      ' www         ',
+      '           ',
+      '           ',
+      'kkkkkkkkkk ',
+      ' Wwwk  k   ',
+      ' wwwkkk    ',
+      ' wwwk      ',
+      ' www       ',
     ],
-    action: { map: ['slllllllllll', 'ggggggggggggg'], x: 0, y: 0, travel: [-3, 0] },
+    action: { map: ['slllllllll', 'ggggggggggg'], x: 0, y: 0, travel: [-3, 0] },
     mag: { map: ['gg'], x: 1, y: 7 },
     grip: [2, 4],
-    muzzle: [13, 1],
-    eject: [7, 0],
+    muzzle: [11, 1],
+    eject: [6, 0],
     reach: 13,
     drop: 0,
   },
   python: {
     body: [
-      '    kkkkkkkkkkk ',
-      '  lggggggggggggg',
-      '  g     gggggggg',
-      '  gk  k         ',
-      ' Wwwk k         ',
-      ' wwww           ',
-      'wwww            ',
-      'www             ',
+      '    kkkkkkk ',
+      '  lggggggggg',
+      '  g    ggggg',
+      '  gk  k     ',
+      ' Wwwk k     ',
+      ' wwww       ',
+      'wwww        ',
+      'www         ',
     ],
     mag: { map: ['lsll', 'gggg', 'llgl'], x: 3, y: 2 },
     grip: [2, 5],
-    muzzle: [16, 1],
+    muzzle: [12, 1],
     eject: [4, 2],
     reach: 13,
     drop: 0,
@@ -266,9 +272,9 @@ export const WEAPON_MAPS: Record<string, WeaponMap> = {
   },
   // ── 近戰（握柄底端在左，刃朝右） ─────────────────────
   knife: {
-    body: ['hhhh lseeeeee', 'hhhhkggggggg ', '     g       '],
+    body: ['hhhh lseeee', 'hhhhkggggg ', '     g     '],
     grip: [1, 1],
-    muzzle: [12, 0],
+    muzzle: [10, 0],
     eject: [0, 0],
     reach: 11,
     drop: 0,
@@ -282,9 +288,9 @@ export const WEAPON_MAPS: Record<string, WeaponMap> = {
     drop: 0,
   },
   bat: {
-    body: ['                  mmmm ', 'hhhhhkmmmmmmmmmmmmmmmmm', 'hhhhhkmmmmmmmmmmmmmmmmm', '                  ssss '],
+    body: ['                      mmmm ', 'hhhhhkmmmmmmmmmmmmmmmmmmmmm', 'hhhhhkmmmmmmmmmmmmmmmmmmmmm', '                      ssss '],
     grip: [1, 1],
-    muzzle: [22, 1],
+    muzzle: [26, 1],
     eject: [0, 0],
     reach: 10,
     drop: 0,

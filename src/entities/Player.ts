@@ -137,10 +137,10 @@ export class Player {
     return this.newLook ? { sleeve: 0xb8baad, sleeveHi: 0xe2e4db, skin: 0xd69e82 } : undefined;
   }
 
-  /** 前肩離腳底多高（WeaponRig 從這裡畫手臂）：新風格阿凱比舊圖高 */
+  /** 前肩離腳底多高（WeaponRig 從這裡畫手臂）：新風格阿凱比舊圖高；跟著等比顯示縮放走 */
   get shoulderLift(): number {
-    if (this.luckyLook) return 41;
-    return this.newLook || this.armlessBody ? 44 : 35;
+    if (this.luckyLook) return 41 * this.build.h;
+    return (this.newLook || this.armlessBody ? 44 : 35) * this.build.h;
   }
 
   /** 武器收起來（好運姐蹲低潛行、被打後仰時手臂畫在影格裡，WeaponRig 不畫） */
@@ -267,7 +267,7 @@ export class Player {
   speedMul = 1;
   /** 近戰揮擊的身體角度（度），由 MeleeSystem 設定 */
   swingLean = 0;
-  /** 主角體型縮放（阿凱瘦小、馬克壯） */
+  /** 主角等比顯示縮放（w = h，目標高／原生高，見 HeroArt.HERO_DISPLAY_H） */
   private readonly build: { w: number; h: number };
 
   constructor(private scene: Phaser.Scene, x: number, y: number, maxHp: number) {
@@ -286,7 +286,8 @@ export class Player {
     const heroBody = this.aiAnim ? 'akai_ai_idle' : this.luckyLook ? 'lucky_idle' : heroBodyTexture(scene, hero);
     this.armlessBody = !this.framed && heroBody !== null && isArmless(heroBody);
     this.crewFramed = !this.framed && hasCrewFrames(scene, heroBody);
-    this.build = heroBody && !this.framed ? heroBuild(hero) : { w: 1, h: 1 };
+    // 等比縮放到體型表目標高（阿凱／好運姐 M56、馬克 L60），逐格影格也一樣，不再非等比拉伸
+    this.build = heroBody ? heroBuild(hero) : { w: 1, h: 1 };
     const body = heroBody !== null || scene.textures.exists('player_body');
     this.sprite = scene.add.sprite(x, this.footY, heroBody ?? (body ? 'player_body' : 'player'), 0);
     // 影格腳底在 64 格中的第 63 列（AI 影格在第 61 列）
@@ -323,7 +324,7 @@ export class Player {
   get meleeLeanX(): number {
     if (this.crewMeleeBody < 0 || this.crewMeleePhase === 'ready') return 0;
     const m = CREW_MELEE_POSES[this.crewMeleeBody];
-    return m.shift + m.lean * 0.75;
+    return (m.shift + m.lean * 0.75) * this.build.h;
   }
 
   get bob(): number {

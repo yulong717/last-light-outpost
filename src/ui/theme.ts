@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { iconGrid, renderIcon } from '../art/Painter';
 
 /**
  * 末日像素 UI 的共用外觀：鏽鐵框面板、像素圖示、分格血條。
@@ -377,23 +378,16 @@ export function iconKey(name: IconName): string {
 }
 
 /** 建立所有 UI 圖示貼圖（重複呼叫沒關係，已存在就跳過） */
+/** 圖示統一規格：全部 12×12（字元圖置中）、selout 外框、左上光（Painter.renderIcon） */
+export const ICON_SIZE = 12;
+
 export function ensureUiTextures(scene: Phaser.Scene): void {
   for (const [name, rows] of Object.entries(ICONS)) {
     const key = `ui_ic_${name}`;
     if (scene.textures.exists(key)) continue;
-    const w = Math.max(...rows.map((r) => r.length));
-    const h = rows.length;
-    const tex = scene.textures.createCanvas(key, w, h);
+    const tex = scene.textures.createCanvas(key, ICON_SIZE, ICON_SIZE);
     if (!tex) continue;
-    const ctx = tex.getContext();
-    rows.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        const c = ICON_COLORS[row[x]];
-        if (c === undefined) continue;
-        ctx.fillStyle = `#${c.toString(16).padStart(6, '0')}`;
-        ctx.fillRect(x, y, 1, 1);
-      }
-    });
+    renderIcon(tex.getContext(), iconGrid(rows, ICON_COLORS));
     tex.refresh();
   }
 }

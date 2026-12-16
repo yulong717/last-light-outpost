@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { THEMES } from '../data/scenery';
-import { canvasTexture, mix, OUTLINE, tone, type Painter } from './Painter';
+import { canvasTexture, iconGrid, mix, OUTLINE, renderIcon, tone, type Painter } from './Painter';
 import { addHiResCanvas, texK } from '../render/HiResPixels';
 
 /**
@@ -111,10 +111,11 @@ export function ensureEventArt(scene: Phaser.Scene, eventId: string, zone: strin
   if (fromComic) return fromComic;
   const l = lookFor(zone);
   const draw = PAINTERS[eventId] ?? paintStash;
+  // 插圖收進灰綠色票（降飽和），光源/外框由 Painter.box 統一（左上光、selout）
   canvasTexture(scene, key, W, H, (p) => {
     draw(p, l);
     vignette(p);
-  });
+  }, key, { sat: 0.88 });
   return key;
 }
 
@@ -137,7 +138,7 @@ function floor(p: Painter, c: number): void {
   p.gradient(0, FY, W, H - FY, tone(c, 0.05), tone(c, -0.5), 3);
   p.rect(0, FY, W, 1, OUTLINE);
   for (let x = 0; x < W; x += 22) p.line(x, FY + 1, x - 10, H, tone(c, -0.25), 0.5);
-  for (let i = 0; i < 26; i++) p.px(p.rnd.between(0, W), p.rnd.between(FY + 2, H - 1), tone(c, p.rnd.frac() < 0.5 ? -0.35 : 0.2));
+  for (let i = 0; i < 8; i++) p.rect(p.rnd.between(0, W), p.rnd.between(FY + 2, H - 1), 3, 1, tone(c, -0.3), 0.6);
 }
 
 /** 室外：天空、遠方樓群剪影、路面 */
@@ -161,7 +162,7 @@ function exterior(p: Painter, l: Look, o: { red?: boolean } = {}): void {
   p.gradient(0, FY, W, H - FY, tone(road, 0.05), tone(road, -0.5), 3);
   p.rect(0, FY, W, 1, tone(road, 0.3));
   for (let x2 = 10; x2 < W; x2 += 36) p.rect(x2, FY + 7, 14, 1, 0x8a7a40, 0.7);
-  for (let i = 0; i < 24; i++) p.px(p.rnd.between(0, W), p.rnd.between(FY + 2, H - 1), tone(road, -0.4));
+  for (let i = 0; i < 6; i++) p.rect(p.rnd.between(0, W), p.rnd.between(FY + 2, H - 1), 4, 1, tone(road, -0.35), 0.6);
 }
 
 /** 四周壓暗，像一格分鏡 */
@@ -830,16 +831,11 @@ export function ensureIcons(scene: Phaser.Scene): string {
   const key = 'evicons';
   if (scene.textures.exists(key)) return key;
   const ids = Object.keys(ICONS) as Exclude<IconId, 'none'>[];
+  // 統一圖示規格：12×12、selout 外框、左上光（同 UI／掉落圖示，Painter.renderIcon）
   const tex = canvasTexture(scene, key, ids.length * 12, 12, (p) => {
     ids.forEach((id, n) => {
       const { rows, pal } = ICONS[id];
-      rows.forEach((row, j) => {
-        for (let i = 0; i < 12; i++) {
-          const ch = row[i];
-          if (!ch || ch === '.') continue;
-          p.px(n * 12 + i, j, ch === '#' ? OUTLINE : pal[ch] ?? 0xffffff);
-        }
-      });
+      renderIcon(p.ctx, iconGrid(rows, { ...pal, '#': OUTLINE }, '#'), n * 12, 0);
     });
   });
   ids.forEach((id, n) => tex.add(id, 0, n * 12, 0, 12, 12));

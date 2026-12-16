@@ -215,8 +215,15 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     }
     // 美術素材朝右繪製，霧屍預設往左走所以水平翻轉
     this.setFlipX(true);
-    // 體型：胖瘦只改橫向寬度（spec.widthMul），高矮改整體大小（def.scale）
-    this.setScale((def.scale ?? 1) * (spec.widthMul ?? 1), def.scale ?? 1);
+    // 顯示一律等比縮放，不做非等比拉伸：一般霧屍高 56、跑屍 54、巨屍 62（職業 scale = 目標高／原生高）。
+    // 個體隨機高矮夾在 ±4%（ZombieFactory 擲的隨機倍率超出就收回）；巨型變異的等比放大保留。
+    if (spec.body === 'human') {
+      const baseScale = spec.profession.scale;
+      const mutScale = spec.mutations.reduce((k, m) => k * (m.scaleMul ?? 1), 1);
+      const jitter = Phaser.Math.Clamp((def.scale ?? 1) / (baseScale * mutScale), 0.96, 1.04);
+      def.scale = baseScale * mutScale * jitter;
+    }
+    this.setScale(def.scale ?? 1);
     if (spec.hat !== 'none' && scene.textures.exists(GEAR_TEXTURE)) {
       const art = HAT_ART[spec.hat];
       this.hat = scene.add.image(x, y, GEAR_TEXTURE, spec.hat);
@@ -244,7 +251,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
     scene.add.existing(this);
     sync(this, 0);
     const shadowW = { human: 22, dog: 30, bear: 56, crow: 0 }[spec.body];
-    if (shadowW) Fx.of(scene)?.attachShadow(this, shadowW * this.s * (spec.widthMul ?? 1));
+    if (shadowW) Fx.of(scene)?.attachShadow(this, shadowW * this.s);
     GameEvents.of(scene).emit('enemy:spawn', { enemyId: def.id, x, y: this.footY });
     this.once(Phaser.GameObjects.Events.DESTROY, () => {
       this.hat?.destroy();
@@ -305,7 +312,7 @@ export class Zombie extends Phaser.GameObjects.Sprite {
           // 趴在地上爬：又寬又矮
           return new Phaser.Geom.Rectangle(this.footX - 18 * s, this.footY - 24 * s, 36 * s, 24 * s);
         }
-        const w = this.base.hit.w * s * (this.spec.widthMul ?? 1);
+        const w = this.base.hit.w * s;
         const h = this.base.hit.h * s;
         return new Phaser.Geom.Rectangle(this.footX - w / 2, this.footY - h, w, h);
       }

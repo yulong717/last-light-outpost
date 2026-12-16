@@ -1,6 +1,6 @@
 // 各種建築正面的程式繪圖（街道、住宅、加油站、醫院、學校…）。
 import Phaser from 'phaser';
-import { OUTLINE, Painter, mix, tone } from '../art/Painter';
+import { OUTLINE, Painter, desat, mix, tone } from '../art/Painter';
 import type { LocationTheme } from '../data/scenery';
 import {
   B,
@@ -13,14 +13,14 @@ import {
   sidewalkTrim,
 } from './sceneryCommon';
 
-/** 二樓窗（1.2 × 1.4m → 41×48） */
+/** 二樓窗（1.2 × 1.4m → 38×45，32px/m） */
 export function upperWindows(p: Painter, x: number, w: number, top: number, rnd: Phaser.Math.RandomDataGenerator, bars = false): void {
-  const n = Math.max(1, Math.floor((w - 20) / 60));
-  const gap = (w - n * 41) / (n + 1);
+  const n = Math.max(1, Math.floor((w - 20) / 56));
+  const gap = (w - n * 38) / (n + 1);
   for (let i = 0; i < n; i++) {
-    const wx = Math.round(x + gap + i * (41 + gap));
-    p.window(wx, top, 41, 48, { lit: rnd.frac() < 0.07, broken: rnd.frac() < 0.25, bars: bars || rnd.frac() < 0.35, blinds: rnd.frac() < 0.2 });
-    if (rnd.frac() < 0.4) acUnit(p, wx + 6, top + 52);
+    const wx = Math.round(x + gap + i * (38 + gap));
+    p.window(wx, top, 38, 45, { lit: rnd.frac() < 0.07, broken: rnd.frac() < 0.25, bars: bars || rnd.frac() < 0.35, blinds: rnd.frac() < 0.2 });
+    if (rnd.frac() < 0.4) acUnit(p, wx + 6, top + 49);
   }
 }
 
@@ -29,7 +29,7 @@ export function facadeStreet(p: Painter, W: number, t: LocationTheme, rnd: Phase
   const names = ['五金行', '小吃', '藥局', '當舖', '網咖', '早餐', '機車行', '眼鏡', '自助餐', '理髮'];
   rnd.shuffle(names);
   let shop = 0;
-  const signCols = [0xc83a2a, 0x2a6ac8, 0x3a9a50, 0xd8a020, 0x8a3ac0];
+  const signCols = [0xc83a2a, 0x2a6ac8, 0x3a9a50, 0xd8a020, 0x8a3ac0].map((c) => desat(c, 0.38)); // 招牌非互動物件，降飽和
   for (let x = 0; x < W; ) {
     const w = rnd.between(4, 6) * M;
     if (rnd.frac() < 0.12) {
@@ -51,7 +51,7 @@ export function facadeStreet(p: Painter, W: number, t: LocationTheme, rnd: Phase
     signs.push({ x: x + w / 2, y: B - FLOOR_H + 16, text: names[shop++ % names.length], color: '#f4ecd8', size: 11 });
     // 一樓：2.6m 高的鐵捲門
     const open = rnd.frac();
-    shutter(p, x + 10, B - 88, w - 20, 88, open < 0.25 ? 0.35 : open < 0.4 ? 0.15 : 0);
+    shutter(p, x + 10, B - 83, w - 20, 83, open < 0.25 ? 0.35 : open < 0.4 ? 0.15 : 0);
     // 塗鴉
     if (rnd.frac() < 0.4) p.dither(x + 20, B - 60, rnd.between(30, 60), 16, rnd.pick([0xc83a2a, 0x3a9ae0, 0xe8e040]), 0.4, 0.7);
     x += w;
@@ -80,12 +80,12 @@ export function facadeHomes(p: Painter, W: number, _t: LocationTheme, rnd: Phase
     // 一樓騎樓：前面兩根柱子，裡面暗暗的鐵捲門
     p.rect(x, B - FLOOR_H + 4, w, FLOOR_H - 4, tone(c, -0.55));
     const open = rnd.frac() < 0.25 ? 0.3 : 0;
-    shutter(p, x + 18, B - 84, w - 36, 84, open);
+    shutter(p, x + 18, B - 80, w - 36, 80, open);
     p.box(x, B - FLOOR_H + 4, 12, FLOOR_H - 4, tone(c, 0.05));
     p.box(x + w - 12, B - FLOOR_H + 4, 12, FLOOR_H - 4, tone(c, 0.05));
     // 直立招牌
     if (rnd.frac() < 0.35) {
-      const sc = rnd.pick([0xc83a2a, 0x2a6ac8, 0x3a9a50]);
+      const sc = desat(rnd.pick([0xc83a2a, 0x2a6ac8, 0x3a9a50]), 0.38);
       p.box(x + w - 22, by - 150, 18, 90, sc);
       signs.push({ x: x + w - 13, y: by - 105, text: rnd.pick(['診所', '補習', '小吃', '茶']), color: '#ffffff', size: 9 });
     }

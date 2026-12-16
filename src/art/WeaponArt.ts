@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { OUTLINE, PALETTE, WEAPON_MAPS, type PartMap, type WeaponMap } from './weaponMaps';
+import { PALETTE, WEAPON_MAPS, type PartMap, type WeaponMap } from './weaponMaps';
 import { addHiResCanvas, texK } from '../render/HiResPixels';
 import { HIRES, HIRES_K } from '../render/HiResAssets';
 
@@ -42,19 +42,28 @@ function paint(ctx: CanvasRenderingContext2D, m: string[], ox: number, oy: numbe
       has.add(`${x + ox},${y + oy}`);
     }),
   );
-  ctx.fillStyle = hex(OUTLINE);
-  for (const [x, y] of pts) {
+  // selout 外框：取鄰近填色的最暗階，右下背光側更深（不用純黑）
+  for (const [x, y, c] of pts) {
     for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) if (!has.has(`${x + dx},${y + dy}`)) ctx.fillRect(x + dx, y + dy, 1, 1);
+      for (let dx = -1; dx <= 1; dx++) {
+        if (has.has(`${x + dx},${y + dy}`)) continue;
+        const deep = dx > 0 || dy > 0;
+        ctx.fillStyle = hex(shade(c, deep ? -0.8 : -0.66));
+        ctx.fillRect(x + dx, y + dy, 1, 1);
+      }
   }
-  // 立體感：上緣亮一階、下緣暗一階（只有一列厚的細桿保持原色），金屬上緣再點一顆反光
+  // 左上 45° 光：上緣/左緣亮、右緣/下緣暗（只有一列厚的細桿保持原色），金屬上緣再點反光
   const metal = new Set([PALETTE.k, PALETTE.g, PALETTE.l, PALETTE.s, PALETTE.m, PALETTE.o, PALETTE.t]);
   for (const [x, y, c] of pts) {
     const up = has.has(`${x},${y - 1}`);
     const down = has.has(`${x},${y + 1}`);
+    const left = has.has(`${x - 1},${y}`);
+    const right = has.has(`${x + 1},${y}`);
     let col = c;
-    if (!up && down) col = shade(c, (x + y) % 5 === 0 && metal.has(c) ? 0.42 : 0.2);
-    else if (up && !down) col = shade(c, -0.28);
+    if (!up && down) col = shade(c, (x + y) % 5 === 0 && metal.has(c) ? 0.42 : 0.22);
+    else if (!left && right) col = shade(c, 0.14);
+    else if (up && !down) col = shade(c, -0.3);
+    else if (left && !right) col = shade(c, -0.2);
     ctx.fillStyle = hex(col);
     ctx.fillRect(x, y, 1, 1);
   }

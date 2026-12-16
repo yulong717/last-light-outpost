@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, GROUND_Y, LANE_BOTTOM, LANE_TOP, depthForY } from '../config';
-import { canvasTexture, mix, tone } from '../art/Painter';
+import { canvasTexture, desat, mix, tone } from '../art/Painter';
 import { LAMP_HEAD, PROPS, propKey } from '../art/PropArt';
 import {
   PROP_KIND,
@@ -186,6 +186,7 @@ export function placeStaticProps(scene: Phaser.Scene, res: SceneryResult): void 
     const img = scene.add.image(p.x, p.y, propKey(p.id), p.frame).setFlipX(p.flip).setScale(p.scale);
     img.setOrigin(0.5, p.id === 'tubelight' ? 0 : 1);
     img.setDepth(p.wall ? 5 + p.x / 10000 : depthForY(p.y));
+    img.setTint(0xe2e7de); // 靜態背景道具壓一層灰綠，讓可互動物件跳出來
     if (p.id === 'tubelight' || p.id === 'lamppost') addLightGlow(scene, p, res.light);
   }
 }
@@ -262,7 +263,7 @@ function drawFar(scene: Phaser.Scene, style: FarStyle, t: LocationTheme, W: numb
     tileLayer(scene, img, fw, GROUND_Y - scene.textures.getFrame(img).height, 0.2, -90);
     return;
   }
-  const col = mix(t.sky[1], 0x0c0e14, 0.55);
+  const col = desat(mix(t.sky[1], 0x141a16, 0.55), 0.55); // 遠景：低飽和、低對比、不描邊
   layer(scene, `far-${uid}`, fw, GROUND_Y, 0, 0.2, -90, (p) => {
     if (style === 'hills') {
       for (let x = 0; x < fw; x++) {
@@ -287,7 +288,7 @@ function drawFar(scene: Phaser.Scene, style: FarStyle, t: LocationTheme, W: numb
         if (rnd.frac() < 0.3) p.rect(x + Math.floor(w / 2), GROUND_Y - h - 10, 1, 10, col);
         for (let wy = GROUND_Y - h + 5; wy < GROUND_Y - 6; wy += 6) {
           for (let wx = x + 3; wx < x + w - 3; wx += 5) {
-            if (rnd.frac() < 0.035) p.rect(wx, wy, 2, 2, 0xd8b060, 0.7);
+            if (rnd.frac() < 0.03) p.rect(wx, wy, 2, 2, 0xc8a860, 0.5);
           }
         }
         x += w + rnd.between(-4, 6);
@@ -306,7 +307,7 @@ function drawMid(scene: Phaser.Scene, t: LocationTheme, W: number, uid: string, 
     tileLayer(scene, img, mw, GROUND_Y - scene.textures.getFrame(img).height, 0.5, -80);
     return;
   }
-  const col = mix(t.sky[1], 0x0c0e14, 0.72);
+  const col = desat(mix(t.sky[1], 0x141a16, 0.72), 0.45); // 中景：低飽和、低對比、不描邊
   layer(scene, `mid-${uid}`, mw, GROUND_Y, 0, 0.5, -80, (p) => {
     let last = -1;
     for (let x = 20; x < mw; x += rnd.between(90, 150)) {
@@ -387,16 +388,17 @@ function drawGround(scene: Phaser.Scene, style: FloorStyle, t: LocationTheme, W:
       p.rect(0, top + 70, W, 1, 0xe8e8e0, 0.4);
       for (let x = 120; x < W; x += 420) p.ellipse(x, top + 45, 40, 12, 0xe8e8e0, 0.15);
     } else if (style === 'dirt') {
-      for (let n = 0; n < W / 6; n++) p.rect(rnd.between(0, W), rnd.between(top, H - 2), rnd.between(1, 3), 1, rnd.pick([0x2a261e, 0x4a4436]));
+      // 前景路面不放細雜點：只用大塊色斑分層，讓角色剪影清楚
+      for (let n = 0; n < W / 90; n++) p.ellipse(rnd.between(0, W), rnd.between(top + 6, H - 6), rnd.between(18, 42), rnd.between(3, 6), rnd.pick([0x332f26, 0x423c30]), 0.55);
       // 車轍
       p.rect(0, top + 30, W, 2, tone(base, -0.2));
       p.rect(0, top + 46, W, 2, tone(base, -0.2));
     }
-    // 裂縫、油漬、水窪
-    for (let n = 0; n < W / 22; n++) {
+    // 裂縫（少量大形狀，不放細雜點）、油漬、水窪
+    for (let n = 0; n < W / 140; n++) {
       const x = rnd.between(0, W);
-      const y = rnd.between(top + 2, H - 2);
-      p.rect(x, y, rnd.between(3, 10), 1, tone(base, -0.35), 0.8);
+      const y = rnd.between(top + 8, H - 8);
+      p.line(x, y, x + rnd.between(14, 34), y + rnd.between(-3, 3), tone(base, -0.3), 0.55);
     }
     for (let n = 0; n < W / 160; n++) p.ellipse(rnd.between(20, W - 20), rnd.between(top + 10, H - 10), rnd.between(8, 18), rnd.between(2, 4), 0x0e1014, 0.5);
     for (let n = 0; n < W / 240; n++) {

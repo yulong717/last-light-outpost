@@ -1,13 +1,17 @@
 import Phaser from 'phaser';
 import { isHiRes } from '../render/HiResAssets';
+import { SANDBAG_PAL } from './PropArt';
+import { postProcess, selout } from './Painter';
 
 /**
- * 據點建築的像素圖，全部用程式畫（規則同 ProceduralArt：整數像素、固定調色盤、1px 深色外框）。
+ * 據點建築的像素圖，全部用程式畫（ART_STYLE_SPEC §2：左上 45° 光、1px selout 外框、
+ * 每體積 3–4 階；落地影子不畫在圖裡，由 Fx.attachShadow 統一加）。
  * 每張圖的原點都設在底部中央（腳底），影格 0 完好、影格 1 破損（有的話）。
+ * 沙包色票與畫法和場景沙包（PropArt.sandbag）共用同一套。
  */
 
 const OUTLINE = 0x120d0a;
-const BAG = [0x5c5038, 0x7d6c4a, 0x9d8a5e, 0xb8a474];
+const BAG = SANDBAG_PAL;
 const WOOD = [0x4a3324, 0x6d4c33, 0x8d6e4a];
 const METAL = [0x2f343c, 0x4b525c, 0x6c7480, 0x9aa3ad];
 
@@ -36,19 +40,22 @@ function sheet(
       ctx.fillRect(ox + x, y, pw, ph);
     };
     draw(px, f, rnd);
+    postProcess(ctx, ox, 0, w, h, { outline: true, sat: 0.9 });
     t.add(f, 0, ox, 0, w, h);
   }
   t.refresh();
 }
 
-/** 一個沙包：圓角長方形，上亮下暗，中間一條綁繩 */
+/** 一個沙包：圓角長方形，左上亮、右下暗，中間一條綁繩（同 PropArt.sandbag） */
 function bag(px: Px, x: number, y: number, w: number, h: number, torn: boolean): void {
-  px(x + 1, y, OUTLINE, w - 2, 1);
-  px(x + 1, y + h - 1, OUTLINE, w - 2, 1);
-  px(x, y + 1, OUTLINE, 1, h - 2);
-  px(x + w - 1, y + 1, OUTLINE, 1, h - 2);
+  px(x + 1, y, selout(BAG[2]), w - 2, 1);
+  px(x + 1, y + h - 1, selout(BAG[2], true), w - 2, 1);
+  px(x, y + 1, selout(BAG[2]), 1, h - 2);
+  px(x + w - 1, y + 1, selout(BAG[2], true), 1, h - 2);
   px(x + 1, y + 1, BAG[2], w - 2, h - 2);
   px(x + 1, y + 1, BAG[3], w - 2, 1);
+  px(x + 1, y + 1, BAG[3], 2, h - 2);
+  px(x + w - 3, y + 1, BAG[1], 2, h - 2);
   px(x + 1, y + h - 2, BAG[0], w - 2, 1);
   px(x + Math.floor(w / 2), y + 1, BAG[1], 1, h - 2);
   if (torn) {
@@ -69,15 +76,15 @@ export function createBuildingTextures(scene: Phaser.Scene): void {
       px(18, 10, BAG[1], 6, 2);
       px(20, 9, BAG[2], 3, 1);
     }
-    // 影子
-    px(1, 21, 0x000000, 30, 1);
   });
 
   // 尖刺陷阱 32×12：一片木板上釘滿鐵刺；破損時刺被踩彎
   sheet(scene, 'bld_spikes', 32, 12, 2, (px, f, rnd) => {
-    px(0, 8, OUTLINE, 32, 4);
+    px(0, 8, selout(WOOD[1]), 32, 4);
     px(1, 9, WOOD[1], 30, 2);
     px(1, 9, WOOD[2], 30, 1);
+    px(1, 9, WOOD[2], 2, 2);
+    px(29, 9, WOOD[0], 2, 2);
     for (let k = 0; k < 4; k++) px(rnd.between(2, 28), 10, WOOD[0], rnd.between(2, 4), 1);
     for (let i = 0; i < 7; i++) {
       const x = 2 + i * 4 + (i % 2);
@@ -99,13 +106,18 @@ export function createBuildingTextures(scene: Phaser.Scene): void {
     // 底座
     px(3, 42, OUTLINE, 10, 4);
     px(4, 43, METAL[1], 8, 2);
+    px(4, 43, METAL[2], 2, 2);
+    px(10, 43, METAL[0], 2, 2);
     // 桿
     px(7, 8, OUTLINE, 3, 35);
-    px(8, 9, METAL[2], 1, 33);
+    px(8, 9, METAL[3], 1, 33);
+    px(9, 9, METAL[0], 1, 33);
     // 燈罩
     px(2, 3, OUTLINE, 12, 6);
     px(3, 4, METAL[1], 10, 3);
     px(3, 4, METAL[2], 10, 1);
+    px(3, 4, METAL[3], 2, 3);
+    px(11, 4, METAL[0], 2, 3);
     // 燈泡
     px(4, 7, 0xffd27a, 8, 2);
     px(6, 7, 0xfff3c0, 4, 1);
@@ -124,13 +136,16 @@ export function createBuildingTextures(scene: Phaser.Scene): void {
     px(5, 7, OUTLINE, 18, 10);
     px(6, 8, METAL[1], 16, 8);
     px(6, 8, METAL[2], 16, 1);
+    px(6, 8, METAL[3], 2, 8);
+    px(20, 8, METAL[0], 2, 8);
     px(6, 15, METAL[0], 16, 1);
     // 綠色指示燈
     px(8, 10, 0x6fdc6f, 2, 2);
     // 槍管
     px(22, 9, OUTLINE, 8, 4);
     px(22, 10, METAL[2], 7, 1);
-    px(22, 11, METAL[0], 7, 1);
+    px(22, 11, METAL[1], 7, 1);
+    px(28, 10, METAL[0], 1, 2);
     // 彈藥箱
     px(9, 13, OUTLINE, 8, 6);
     px(10, 14, 0x4f5a34, 6, 4);

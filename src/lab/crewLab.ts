@@ -54,8 +54,10 @@ async function main(): Promise<void> {
       tmp.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(out.data), out.width, out.height), 0, 0);
       const ctx = cv.getContext('2d')!;
       ctx.imageSmoothingEnabled = false;
-      const w = 64 * S * m.look.build.w;
-      const h = 64 * S * m.look.build.h;
+      // 等比預覽（同遊戲內 Companion：56/61 × build.h，build.w 已停用）
+      const scale = (56 / 61) * Math.min(1.12, Math.max(0.9, m.look.build.h));
+      const w = 64 * S * scale;
+      const h = 64 * S * scale;
       ctx.drawImage(tmp, Math.min(frame, out.width / 64 - 1) * 64, 0, 64, 64, (64 * S - w) / 2, 64 * S - h, w, h);
       card.appendChild(cv);
       const st = resolveCrewStats(COMPANION_ROLES[role], m);

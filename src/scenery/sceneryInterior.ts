@@ -205,7 +205,7 @@ export function drawInterior(
     // 踢腳板
     p.rect(0, B - 4, W, 4, 0x2a2a2a);
     p.rect(0, B - 4, W, 1, 0x4a4a4a);
-  });
+  }, { sat: 0.88 }); // 室內近景：描邊＋左上光（Painter.box），顏色收進灰綠色票
 }
 
 export function wallTwoTone(p: Painter, W: number, top: number, upper: number, lower: number, split: number): void {
@@ -245,11 +245,11 @@ export function drawFloor(scene: Phaser.Scene, style: FloorStyle, _t: LocationTh
       size = Math.min(26, Math.round(size * 1.18));
       row++;
     }
-    if (style === 'concrete') for (let n = 0; n < W / 20; n++) p.rect(rnd.between(0, W), rnd.between(0, H), rnd.between(2, 8), 1, tone(base, -0.3));
+    if (style === 'concrete') for (let n = 0; n < W / 160; n++) p.ellipse(rnd.between(0, W), rnd.between(0, H), rnd.between(14, 30), 3, tone(base, -0.22), 0.5); // 前景不放細雜點
     // 散落的紙張、玻璃、血跡
-    for (let n = 0; n < W / 50; n++) p.rect(rnd.between(0, W), rnd.between(8, H - 4), rnd.between(3, 6), rnd.between(2, 4), rnd.pick([0xd8d4c8, 0xb8b4a8]), 0.6);
+    for (let n = 0; n < W / 130; n++) p.rect(rnd.between(0, W), rnd.between(8, H - 4), rnd.between(4, 7), rnd.between(2, 4), rnd.pick([0xd8d4c8, 0xb8b4a8]), 0.45);
     for (let n = 0; n < W / 200; n++) p.ellipse(rnd.between(20, W - 20), rnd.between(20, H - 10), rnd.between(8, 16), rnd.between(2, 4), 0x4a0a08, 0.55);
     // 牆角陰影
     p.dither(0, 0, W, 8, 0x000000, 0.4);
-  });
+  }, { sat: 0.9 });
 }

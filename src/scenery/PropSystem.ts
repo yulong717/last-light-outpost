@@ -136,6 +136,8 @@ export class PropSystem {
     const img = this.scene.add.image(d.x, d.y, propKey(d.id), d.frame).setOrigin(0.5, tube ? 0 : 1).setFlipX(d.flip).setScale(d.scale);
     img.setDepth(d.wall ? 5 + d.x / 10000 : depthForY(d.y));
     const kind = interactive ? d.kind : null;
+    // 飽和度引導視線：可互動物件保持原色，其餘壓一層灰綠（PNG 道具也適用）
+    if (!kind) img.setTint(0xe2e7de);
     const hpBase = kind === 'barrel' ? (d.id === 'pump' ? PROP_TUNING.pump.hp : PROP_TUNING.barrel.hp) : kind === 'car' ? PROP_TUNING.car.hp : kind === 'crate' ? PROP_TUNING.crate.hp : 1;
     const o: PropObj = {
       def: d,

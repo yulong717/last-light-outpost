@@ -20,11 +20,12 @@ import { AKAI_DEATH_SEQ, AKAI_HIT_SEQ, AKAI_IDLE_SEQ, AKAI_WALK_SEQ, PLAYER_RELO
 
 /** 新風格物件：[id, 每格寬, 每格高]（尺寸同 PropArt） */
 const NEW_PROPS: [string, number, number][] = [
-  ['barrel', 20, 30], ['crate', 22, 20], ['ammobox', 24, 14], ['gascan', 13, 13], ['jersey', 68, 28],
-  ['sandbags', 66, 30], ['tires', 24, 22], ['dumpster', 62, 44], ['trashbags', 30, 20], ['cone', 14, 24],
-  ['boxes', 40, 36], ['pallet', 42, 44], ['debris', 36, 12], ['hydrant', 16, 26], ['lamppost', 52, 202],
-  ['car_white', 156, 50], ['car_red', 156, 50], ['car_blue', 156, 50], ['car_green', 156, 50], ['car_taxi', 156, 50],
-  ['policecar', 156, 50], ['scooter', 62, 38], ['ambulance', 204, 90], ['truck', 238, 104], ['bus', 356, 108],
+  // 32px/m 新規格（同 PropArt PROPS，PNG 已逐格 NN 縮放同步）
+  ['barrel', 19, 28], ['crate', 21, 19], ['ammobox', 23, 13], ['gascan', 12, 12], ['jersey', 64, 26],
+  ['sandbags', 62, 28], ['tires', 23, 21], ['dumpster', 58, 41], ['trashbags', 28, 19], ['cone', 13, 23],
+  ['boxes', 38, 34], ['pallet', 40, 41], ['debris', 34, 11], ['hydrant', 15, 24], ['lamppost', 49, 190],
+  ['car_white', 147, 46], ['car_red', 147, 46], ['car_blue', 147, 46], ['car_green', 147, 46], ['car_taxi', 147, 46],
+  ['policecar', 147, 46], ['scooter', 58, 36], ['ambulance', 192, 85], ['truck', 224, 98], ['bus', 335, 102],
   // 好運姐篇室內第 2 批（tools/art/ai/build_interior02.py）：彩券行的互動物件
   ['lt_wardrobe', 35, 66], ['lt_counter', 47, 40], ['lt_safe', 23, 32], ['lt_fusebox', 21, 29], ['lt_radio', 13, 22],
   ['lt_calendar', 18, 20], ['lt_switch', 5, 9],
@@ -33,7 +34,7 @@ const NEW_PROPS: [string, number, number][] = [
 const SCENERY_IMAGES = ['sky_night', 'far_city', 'mid_street', 'ground_street', ...[1, 2, 3, 4, 5, 6].map((i) => `shopfront_${i}`)];
 /** 新風格背景第 2 批（art/ai/out/bg02）：其他遠景、中景、地面、各據點建築模組（見 FacadeModules.ts） */
 const SCENERY_IMAGES_2: string[] = ['far_hills', 'far_industrial', 'mid_suburb', 'ground_dirt', 'ground_concrete', 'ground_court', 'ground_asphalt', 'siege_street', 'siege_bus', 'siege_store', ...facModuleFiles()];
-/** 新風格在地化路障（28×56、3 格）：載入後 createBarricadeStyles 就不再畫那幾種 */
+/** 新風格在地化路障（28×56、3 格，程式版同尺寸未縮）：載入後 createBarricadeStyles 就不再畫那幾種 */
 const NEW_BARRICADES = ['bins', 'shelves', 'desks', 'tires', 'crates', 'scaffold', 'furniture'];
 /** 街道招牌底板樣式 */
 const INTERIOR_IMAGES = [

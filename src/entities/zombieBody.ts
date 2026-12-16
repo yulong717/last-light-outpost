@@ -412,7 +412,7 @@ export function takeDamage(self: Zombie, amount: number, knockback: number, info
   self.setTint(0xff7a6a);
   self.hat?.setTint(0xff7a6a);
   self.scene.time.delayedCall(140, () => self.active && !self.dead && restoreTint(self));
-  fx?.squash(self, self.s, info.headshot ? 1.4 : 1, self.s * (self.spec.widthMul ?? 1));
+  fx?.squash(self, self.s, info.headshot ? 1.4 : 1, self.s); // 受擊 squash 是短暫演出，基準寬 = 等比縮放
   if (self.hasReact && !self.airborne && !self.downed) self.hitT = REACT.hit;
   if (!self.airborne && !self.downed) self.hitLean = (info.headshot ? 12 : 7) * Math.sign(info.dirX ?? 1) * (1 - self.spec.knockbackResist * 0.5) * (self.hasReact ? 0 : 1);
   return false;

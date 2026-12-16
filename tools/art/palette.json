@@ -1,0 +1,392 @@
+{
+ "version": 1,
+ "note": "48 色主調色盤＋8 色保留色；tools/art/build_palette.py 產生，勿手改",
+ "main": [
+  {
+   "name": "ink_warm",
+   "hex": "#120d0a",
+   "family": "ink",
+   "source": "動物／程式 OUTLINE 常數原色",
+   "pixel_share_pct": 9.24
+  },
+  {
+   "name": "ink",
+   "hex": "#121110",
+   "family": "ink",
+   "source": "霧屍／隊員／物件最主導色（全素材第一名）",
+   "pixel_share_pct": 5.16
+  },
+  {
+   "name": "ink_blue",
+   "hex": "#0d1219",
+   "family": "ink",
+   "source": "夜色群中心 #0c111b 收斂",
+   "pixel_share_pct": 14.24
+  },
+  {
+   "name": "ink_green",
+   "hex": "#0e130e",
+   "family": "ink",
+   "source": "灰綠陰影收斂",
+   "pixel_share_pct": 0.43
+  },
+  {
+   "name": "charcoal",
+   "hex": "#2a2929",
+   "family": "concrete",
+   "source": "群中心",
+   "pixel_share_pct": 4.49
+  },
+  {
+   "name": "slate_dark",
+   "hex": "#1b2028",
+   "family": "concrete",
+   "source": "場景主導色（藍灰陰影）",
+   "pixel_share_pct": 6.38
+  },
+  {
+   "name": "concrete_dark",
+   "hex": "#433c34",
+   "family": "concrete",
+   "source": "群中心（暖暗）",
+   "pixel_share_pct": 3.57
+  },
+  {
+   "name": "concrete",
+   "hex": "#52524f",
+   "family": "concrete",
+   "source": "群中心",
+   "pixel_share_pct": 3.47
+  },
+  {
+   "name": "concrete_light",
+   "hex": "#66665c",
+   "family": "concrete",
+   "source": "群中心",
+   "pixel_share_pct": 2.52
+  },
+  {
+   "name": "stone",
+   "hex": "#7e7e75",
+   "family": "concrete",
+   "source": "群中心",
+   "pixel_share_pct": 1.6
+  },
+  {
+   "name": "shirt_shadow",
+   "hex": "#9c9b94",
+   "family": "shirt",
+   "source": "霧屍上衣暗階原色",
+   "pixel_share_pct": 1.05
+  },
+  {
+   "name": "shirt_mid",
+   "hex": "#bfbeb6",
+   "family": "shirt",
+   "source": "霧屍上衣中階原色",
+   "pixel_share_pct": 1.44
+  },
+  {
+   "name": "shirt_light",
+   "hex": "#e0dfd7",
+   "family": "shirt",
+   "source": "霧屍上衣亮階原色",
+   "pixel_share_pct": 0.92
+  },
+  {
+   "name": "night_deep",
+   "hex": "#0f1c2e",
+   "family": "night",
+   "source": "群中心（夜空深）",
+   "pixel_share_pct": 8.53
+  },
+  {
+   "name": "night",
+   "hex": "#162d48",
+   "family": "night",
+   "source": "群中心（夜空）",
+   "pixel_share_pct": 6.28
+  },
+  {
+   "name": "slate_mid",
+   "hex": "#46566f",
+   "family": "metal",
+   "source": "場景最主導藍灰（天空雲層／立面陰影，避免吸進丹寧藍）",
+   "pixel_share_pct": 2.28
+  },
+  {
+   "name": "denim_dark",
+   "hex": "#233c4d",
+   "family": "denim",
+   "source": "霧屍褲子暗階原色",
+   "pixel_share_pct": 5.8
+  },
+  {
+   "name": "denim",
+   "hex": "#375463",
+   "family": "denim",
+   "source": "霧屍褲子中階原色",
+   "pixel_share_pct": 2.31
+  },
+  {
+   "name": "denim_light",
+   "hex": "#4d7186",
+   "family": "denim",
+   "source": "霧屍褲子亮階原色",
+   "pixel_share_pct": 1.59
+  },
+  {
+   "name": "steel",
+   "hex": "#5c6975",
+   "family": "metal",
+   "source": "群中心（金屬／藍灰）",
+   "pixel_share_pct": 1.86
+  },
+  {
+   "name": "sky_pale",
+   "hex": "#7c9aab",
+   "family": "night",
+   "source": "群中心（霧藍高光）",
+   "pixel_share_pct": 0.99
+  },
+  {
+   "name": "olive_deep",
+   "hex": "#262d21",
+   "family": "vegetation",
+   "source": "群中心",
+   "pixel_share_pct": 0.76
+  },
+  {
+   "name": "olive_dark",
+   "hex": "#3a5039",
+   "family": "vegetation",
+   "source": "群中心",
+   "pixel_share_pct": 0.4
+  },
+  {
+   "name": "zombie_skin_dark",
+   "hex": "#56694e",
+   "family": "zombie_skin",
+   "source": "霧屍皮膚暗階原色",
+   "pixel_share_pct": 0.56
+  },
+  {
+   "name": "zombie_skin",
+   "hex": "#7f9370",
+   "family": "zombie_skin",
+   "source": "巨屍皮膚中階原色",
+   "pixel_share_pct": 0.29
+  },
+  {
+   "name": "zombie_skin_light",
+   "hex": "#a9ba98",
+   "family": "zombie_skin",
+   "source": "霧屍皮膚亮階原色",
+   "pixel_share_pct": 0.31
+  },
+  {
+   "name": "vegetation",
+   "hex": "#436a42",
+   "family": "vegetation",
+   "source": "群中心",
+   "pixel_share_pct": 0.25
+  },
+  {
+   "name": "vegetation_light",
+   "hex": "#74a772",
+   "family": "vegetation",
+   "source": "群中心",
+   "pixel_share_pct": 0.15
+  },
+  {
+   "name": "prop_green",
+   "hex": "#40883c",
+   "family": "vegetation",
+   "source": "物件主導綠（綠車／植栽，可互動物件飽和）",
+   "pixel_share_pct": 0.11
+  },
+  {
+   "name": "khaki_olive",
+   "hex": "#818c60",
+   "family": "vegetation",
+   "source": "群中心（卡其橄欖）",
+   "pixel_share_pct": 0.22
+  },
+  {
+   "name": "wood_dark",
+   "hex": "#342720",
+   "family": "wood",
+   "source": "群中心",
+   "pixel_share_pct": 1.62
+  },
+  {
+   "name": "skin_shadow",
+   "hex": "#503728",
+   "family": "skin",
+   "source": "群中心",
+   "pixel_share_pct": 1.13
+  },
+  {
+   "name": "wood_mid",
+   "hex": "#664f40",
+   "family": "wood",
+   "source": "群中心",
+   "pixel_share_pct": 1.36
+  },
+  {
+   "name": "wood",
+   "hex": "#774f35",
+   "family": "wood",
+   "source": "群中心",
+   "pixel_share_pct": 0.88
+  },
+  {
+   "name": "skin_mid",
+   "hex": "#aa7051",
+   "family": "skin",
+   "source": "群中心（隊員膚色 #b47959 收斂）",
+   "pixel_share_pct": 0.73
+  },
+  {
+   "name": "skin_light",
+   "hex": "#dea880",
+   "family": "skin",
+   "source": "群中心（隊員膚色 #ecb78f 收斂）",
+   "pixel_share_pct": 0.53
+  },
+  {
+   "name": "wood_light",
+   "hex": "#9d773d",
+   "family": "wood",
+   "source": "群中心（舊木／黃銅）",
+   "pixel_share_pct": 0.67
+  },
+  {
+   "name": "sand",
+   "hex": "#a59e85",
+   "family": "sand",
+   "source": "群中心",
+   "pixel_share_pct": 1.25
+  },
+  {
+   "name": "sand_light",
+   "hex": "#d2bb8f",
+   "family": "sand",
+   "source": "群中心",
+   "pixel_share_pct": 0.78
+  },
+  {
+   "name": "wine_dark",
+   "hex": "#341a1f",
+   "family": "rust",
+   "source": "群中心（酒紅暗）",
+   "pixel_share_pct": 0.77
+  },
+  {
+   "name": "rust_dark",
+   "hex": "#4f2022",
+   "family": "rust",
+   "source": "群中心",
+   "pixel_share_pct": 0.43
+  },
+  {
+   "name": "rust",
+   "hex": "#6e2a27",
+   "family": "rust",
+   "source": "群中心",
+   "pixel_share_pct": 0.42
+  },
+  {
+   "name": "brick_red",
+   "hex": "#7e3530",
+   "family": "rust",
+   "source": "群中心（主色票最紅，危險物）",
+   "pixel_share_pct": 0.61
+  },
+  {
+   "name": "mauve",
+   "hex": "#946f70",
+   "family": "rust",
+   "source": "場景主導灰粉（招牌／牆面）",
+   "pixel_share_pct": 0.4
+  },
+  {
+   "name": "amber",
+   "hex": "#daa339",
+   "family": "warm_light",
+   "source": "群中心（燈箱／路燈）",
+   "pixel_share_pct": 0.23
+  },
+  {
+   "name": "warm_light",
+   "hex": "#efcd7e",
+   "family": "warm_light",
+   "source": "群中心（暖光高光）",
+   "pixel_share_pct": 0.72
+  },
+  {
+   "name": "dusk_purple",
+   "hex": "#602e78",
+   "family": "dusk",
+   "source": "場景主導紫（招牌）",
+   "pixel_share_pct": 0.09
+  },
+  {
+   "name": "glass_teal",
+   "hex": "#3f6f5e",
+   "family": "glass",
+   "source": "場景青綠收斂（hue 162，不跨霧屍褲子分區）",
+   "pixel_share_pct": 0.17
+  }
+ ],
+ "reserved": [
+  {
+   "name": "blood_dark",
+   "hex": "#7a1016",
+   "family": "fx",
+   "source": "插圖血色暗階收斂"
+  },
+  {
+   "name": "blood",
+   "hex": "#c1272d",
+   "family": "fx",
+   "source": "血紅（插圖 #fe3534 壓到規格飽和內）"
+  },
+  {
+   "name": "flame_orange",
+   "hex": "#f47a10",
+   "family": "fx",
+   "source": "火光橘（crewLooks 反光橘同值）"
+  },
+  {
+   "name": "flame_yellow",
+   "hex": "#ffd24a",
+   "family": "fx",
+   "source": "火光黃"
+  },
+  {
+   "name": "fog_white",
+   "hex": "#f4f6f6",
+   "family": "fx",
+   "source": "霧白"
+  },
+  {
+   "name": "hint_yellow",
+   "hex": "#e8d850",
+   "family": "ui",
+   "source": "提示黃（ZombieComposer 反光條同值）"
+  },
+  {
+   "name": "hp_green",
+   "hex": "#58c472",
+   "family": "ui",
+   "source": "UI 血量綠"
+  },
+  {
+   "name": "ui_cyan",
+   "hex": "#57c8dc",
+   "family": "ui",
+   "source": "UI 提示青"
+  }
+ ]
+}

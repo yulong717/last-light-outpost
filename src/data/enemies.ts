@@ -45,7 +45,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     height: 40,
     color: PLACEHOLDER_COLORS.zombieRunner,
     texture: 'zombie_runner',
-    scale: 0.9,
+    scale: 54 / 56, // 跑屍目標高 54（底圖原生高 56）
   },
   brute: {
     id: 'brute',
@@ -58,6 +58,6 @@ export const ENEMIES: Record<string, EnemyDef> = {
     height: 56,
     color: PLACEHOLDER_COLORS.zombieBrute,
     texture: 'zombie_brute',
-    scale: 1,
+    scale: 62 / 63, // 巨屍目標高 62（底圖原生高 63）
   },
 };

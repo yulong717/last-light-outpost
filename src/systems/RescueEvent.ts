@@ -166,8 +166,10 @@ export class RescueEvent {
     if (colors) this.armColor = { sleeve: colors.sleeve, skin: colors.skin };
     this.sprite = this.scene.add.sprite(this.x, this.y, body ?? key ?? 'player', 0).setOrigin(0.5, 63 / 64);
     if (!key) this.sprite.setTint(COMPANION_ROLES[m.role].tint);
+    // 等比縮放到 M56（同 Companion：底圖原生高約 61，56/61 再乘個人高矮 build.h），不再非等比拉伸
     const build = m.look?.build ?? { w: 1, h: 1 };
-    this.sprite.setScale(0.94 * build.w, 0.94 * build.h);
+    const hMul = Math.min(1.12, Math.max(0.9, build.h));
+    this.sprite.setScale((56 / 61) * hMul);
     Fx.of(this.scene)?.attachShadow(this.sprite, 20);
     this.arms = this.scene.add.graphics();
     this.nameTag = pixelText(this.scene, this.x, this.y - 70, '救命！', 8, '#9fe6a0').setOrigin(0.5, 1).setStroke('#000000', 3);

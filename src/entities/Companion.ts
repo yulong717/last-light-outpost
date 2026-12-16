@@ -11,6 +11,7 @@ import { TRAIT_TUNING, resolveCrewStats, type CrewStats } from '../data/crewTrai
 import { Fx } from '../fx/Fx';
 import { isArmless, stripArms } from '../art/WeaponArt';
 import { CLOTH, SKIN_TONES } from '../data/crewLooks';
+import { CREW_BASE_ANCHORS } from '../data/crewBaseAnchors';
 import { WeaponRig } from './WeaponRig';
 import { GameEvents } from '../systems/GameEvents';
 import type { Zombie } from './Zombie';
@@ -83,7 +84,9 @@ export class Companion {
   /** 前肩離腳底多高：新風格底圖（無手臂、6.5 頭身）44，舊圖 35 */
   private shoulder = 35;
   private visualWeapon: string;
-  private baseScaleX: number;
+  private baseScale: number;
+  /** 顯示高（邏輯 px，腳底到頭頂）：頭上標記／血條依它定位 */
+  private displayH: number;
   /** 「命硬」這晚用掉了沒 */
   private secondWindUsed = false;
   /** 「膽小」或膽識低：這一幀被霧屍貼身 */
@@ -128,10 +131,15 @@ export class Companion {
     this.sprite = scene.add.sprite(x, this.footY, body ?? key ?? 'player', 0);
     if (this.tint !== null) this.sprite.setTint(this.tint);
     this.sprite.setOrigin(0.5, scene.anims.exists('player_shoot') || key ? 63 / 64 : 1);
-    // 體型：寬高略有不同
+    // 體型：一律等比縮放。隊員底圖原生高約 61（tinyold 54 是 S 體型），
+    // 以 56/61 縮到 M56，再乘個人高矮 build.h（體格＋隨機，0.9–1.12：
+    // 瘦小約 53、標準 56、精實約 58、巨漢約 62 = XL）；胖瘦靠底圖像素加寬（widen），不再非等比拉伸
     const build = member.look?.build ?? { w: 1, h: 1 };
-    this.baseScaleX = 0.94 * build.w;
-    this.sprite.setScale(this.baseScaleX, 0.94 * build.h);
+    const hMul = Math.min(1.12, Math.max(0.9, build.h));
+    this.baseScale = (56 / 61) * hMul;
+    const nativeH = member.look?.base ? 63 - (CREW_BASE_ANCHORS[member.look.base]?.top ?? 2) : 61;
+    this.displayH = nativeH * this.baseScale;
+    this.sprite.setScale(this.baseScale);
     // 頭上的職業標記與小血條
     this.mark = scene.add.rectangle(x, 0, 5, 5, def.markColor).setStrokeStyle(1, 0x000000);
     this.hpBack = scene.add.rectangle(x, 0, 16, 3, 0x000000, 0.7);
@@ -594,7 +602,7 @@ export class Companion {
     this.sprite.setFlipX(this.facing < 0);
     const depth = depthForY(this.footY);
     this.sprite.setDepth(depth);
-    const top = this.footY - (this.shoulder > 35 ? 60 : 56) - bob;
+    const top = this.footY - this.displayH - bob;
     this.mark.setPosition(this.footX, top - 4).setDepth(depth);
     const ratio = this.hp / this.stats.maxHp;
     // 滿血時隱藏血條，畫面比較乾淨

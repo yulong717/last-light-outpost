@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { addLogicalFrame, texK } from '../render/HiResPixels';
+import { postProcess, selout } from './Painter';
 
 /**
  * 用程式畫的像素圖（不用任何外部工具）。
- * 規則：整數像素、固定調色盤、1px 深色外框，和 PixelLab 的角色風格對齊。
+ * 規則（ART_STYLE_SPEC §2）：整數像素、左上 45° 光、1px selout 外框（右下更深）、
+ * 每體積 3–4 階，色階與場景物件一致（後處理降飽和 0.9）。
  */
 
 /** 路障：3 格 28×56（0 完好、1 破損、2 快垮），木板 + 鐵皮 + 釘子 */
@@ -48,6 +50,9 @@ export function createBarricadeTexture(scene: Phaser.Scene, key = 'barricade'): 
         px(ox + x, y + 3, WOOD[0]);
         px(ox + x, y + 4, OUTLINE);
       }
+      // 左端受光、右端背光
+      px(ox, py, WOOD[3], 2, 4);
+      px(ox + W - 2, py, WOOD[0], 2, 4);
       // 木紋
       for (let k = 0; k < 3; k++) px(ox + rnd.between(1, W - 4), py + rnd.between(1, 2), WOOD[0], rnd.between(2, 4), 1);
       // 釘子
@@ -66,6 +71,7 @@ export function createBarricadeTexture(scene: Phaser.Scene, key = 'barricade'): 
     if (f >= 1) {
       for (let k = 0; k < 4 + f * 4; k++) px(ox + rnd.between(2, W - 3), rnd.between(6, H - 6), OUTLINE, 1, rnd.between(1, 3));
     }
+    postProcess(ctx, ox, 0, W, H, { outline: true, sat: 0.9 });
     t.add(f, 0, ox, 0, W, H);
   }
   t.refresh();
@@ -108,12 +114,15 @@ export function barricadeKey(style?: BarricadeStyle): string {
 
 type Px = (x: number, y: number, c: number, w?: number, h?: number) => void;
 
-/** 外框＋底色＋左邊亮線＋下緣暗線 */
+/** selout 外框（右下更深）＋底色＋左上亮線＋右欄暗＋下緣更暗（左上 45° 光） */
 function boxPx(px: Px, x: number, y: number, w: number, h: number, fill: number, hi: number, lo: number): void {
-  px(x - 1, y - 1, OUTLINE, w + 2, h + 2);
+  px(x - 1, y - 1, selout(fill), w + 2, h + 2);
+  px(x + w, y - 1, selout(fill, true), 1, h + 2);
+  px(x - 1, y + h, selout(fill, true), w + 2, 1);
   px(x, y, fill, w, h);
   px(x, y, hi, 1, h);
   px(x, y, hi, w, 1);
+  if (w > 2) px(x + w - 1, y, lo, 1, h);
   px(x, y + h - 1, lo, w, 1);
 }
 
@@ -344,6 +353,7 @@ export function createBarricadeStyles(scene: Phaser.Scene): void {
         ctx.fillRect(ox + x0, y0, Math.min(W, x + w) - x0, Math.min(H, y + h) - y0);
       };
       BARRICADE_DRAW[style](px, f, new Phaser.Math.RandomDataGenerator([`${style}${f}`]));
+      postProcess(ctx, ox, 0, W, H, { outline: true, sat: 0.9 });
       t.add(f, 0, ox, 0, W, H);
     }
     t.refresh();

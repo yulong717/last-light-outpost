@@ -8,6 +8,7 @@ import { CREW_BASE_ANCHORS } from '../data/crewBaseAnchors';
 import { isArmless, markArmless } from './WeaponArt';
 import { addHiResCanvas, canvasOf, downK, liftK, nativePixels, texK } from '../render/HiResPixels';
 import { CREW_FRAMES, CREW_MELEE_POSES } from './frameAnim';
+import { PALETTE } from './palette';
 
 /** 新風格隊員底圖（無手臂）：WeaponRig 前肩離腳底的高度，同新風格阿凱 */
 export const CREW_SHOULDER = 44;
@@ -117,7 +118,7 @@ export function civilianTexture(scene: Phaser.Scene, tag: string, role: Companio
   return key;
 }
 
-const ARM_OUTLINE = 0x1b1512;
+const ARM_OUTLINE = PALETTE.ink_warm; // 對齊主調色盤 ink 系（同 ArmPaint）
 const css = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 const shade = (c: number, k: number): number => {
   const ch = (v: number) => Math.min(255, Math.round(v * k));

@@ -69,7 +69,8 @@ export const HERO_LOOKS: Record<HeroId, HeroLook> = {
       head: 'cap',
       headColor: 2,
       widen: -1,
-      build: { w: 0.96, h: 0.97 },
+      // 等比縮放：原生高 61 → M 56（見 HERO_DISPLAY_H）
+      build: { w: 56 / 61, h: 56 / 61 },
     }),
     decorate: (d) => {
       // 球衣深藍細條紋
@@ -96,7 +97,8 @@ export const HERO_LOOKS: Record<HeroId, HeroLook> = {
       gearColor: 5,
       face: ['stubble'],
       widen: 1,
-      build: { w: 1.04, h: 1.04 },
+      // 等比縮放：原生高 61 → L 60（見 HERO_DISPLAY_H）
+      build: { w: 60 / 61, h: 60 / 61 },
     }),
     decorate: (d) => {
       const A = d.anchors;
@@ -126,8 +128,8 @@ export const HERO_LOOKS: Record<HeroId, HeroLook> = {
       jacket: 11, // 芥末黃，再印豹紋
       pants: 5,
       widen: -1,
-      // 128 動作圖本身已經比阿凱矮一點：不再縮放，像素才不會糊
-      build: { w: 1, h: 1 },
+      // 等比縮放：原生高 58 → M 56（見 HERO_DISPLAY_H）
+      build: { w: 56 / 58, h: 56 / 58 },
     }),
     extraHair: true,
     decorate: (d) => {
@@ -185,6 +187,13 @@ function ensurePaintedHero(scene: Phaser.Scene, id: HeroId): string | null {
   if (!h) return null;
   return paintLookTexture(scene, key, h.look, { extraHair: h.extraHair, decorate: h.decorate }) ? key : null;
 }
+
+/** 主角顯示高（邏輯 px，腳底到頭頂）：原生高量自影格第 0 格，目標依體型表 S48／M56／L60／XL62 */
+export const HERO_DISPLAY_H: Record<HeroId, { native: number; target: number }> = {
+  student: { native: 61, target: 56 }, // 阿凱 M
+  soldier: { native: 61, target: 60 }, // 馬克 L
+  lucky: { native: 58, target: 56 }, // 好運姐 M
+};
 
 /**
  * 阿凱的新風格立繪：遊戲內實際用的 128 備戰待機第 1 格＋手上的球棒（和圍困、夜晚畫面同一套圖）。
@@ -253,11 +262,58 @@ export function ensureHeroTexture(scene: Phaser.Scene, id: HeroId): string | nul
     const key = ensureAkaiPortrait(scene);
     if (key) return key;
   }
+  if (id === 'soldier') {
+    const key = ensureSoldierPortrait(scene);
+    if (key) return key;
+  }
   if (id === 'lucky') {
     const key = ensureLuckyPortrait(scene);
     if (key) return key;
   }
   return ensurePaintedHero(scene, id);
+}
+
+/**
+ * 馬克的立繪：和阿凱、好運姐同法——取遊戲內實際用的身體圖（hero_soldier，逐格影格的第 0 格站姿）
+ * 裁成單張，選角卡、主選單、劇情登場格與遊戲內同一套圖；舊的整張隊員底圖只在缺圖時退回。
+ * 保留 64 邏輯格的底邊（腳底位置不變），上緣與左右裁到內容。
+ */
+function ensureSoldierPortrait(scene: Phaser.Scene): string | null {
+  const key = 'hero_soldier_new';
+  if (scene.textures.exists(key)) return key;
+  const base = heroBodyTexture(scene, 'soldier');
+  if (!base || !scene.textures.exists(base)) return null;
+  const K = texK(scene, base);
+  const f0 = scene.textures.get(base).get(0);
+  const S = 64 * K;
+  const tmp = document.createElement('canvas');
+  tmp.width = S;
+  tmp.height = S;
+  const ctx = tmp.getContext('2d', { willReadFrequently: true })!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(scene.textures.get(base).getSourceImage() as CanvasImageSource, f0.cutX, f0.cutY, S, S, 0, 0, S, S);
+  const px = ctx.getImageData(0, 0, S, S).data;
+  let top = S;
+  let ext = 0;
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      if (px[(y * S + x) * 4 + 3] === 0) continue;
+      if (y < top) top = y;
+      ext = Math.max(ext, Math.abs(x + 0.5 - S / 2));
+    }
+  if (top >= S) return null;
+  const half = Math.min(32, Math.ceil(ext / K) + 1);
+  const ty = Math.max(0, Math.floor(top / K) - 1);
+  const w = half * 2;
+  const h = 64 - ty;
+  const cv = document.createElement('canvas');
+  cv.width = w * K;
+  cv.height = h * K;
+  const out = cv.getContext('2d')!;
+  out.imageSmoothingEnabled = false;
+  out.drawImage(tmp, S / 2 - half * K, ty * K, w * K, h * K, 0, 0, w * K, h * K);
+  addHiResCanvas(scene, key, cv, K, [[0, 0, 0, w, h]]);
+  return key;
 }
 
 /** 主角的身體圖（新風格底圖本來就沒手臂；舊圖擦掉手臂），手與武器由 WeaponRig 畫 */
@@ -271,7 +327,13 @@ export function heroRigColors(id: HeroId): RigColors | undefined {
   return paintedArmColors(heroTextureKey(id));
 }
 
-/** 主角的體型縮放 */
+/**
+ * 主角的顯示縮放：一律等比（w = h），把原生高縮到體型表目標高。
+ * 遊戲內、選角卡、主選單、劇情登場格共用同一個倍率，立繪與遊戲內同高。
+ */
 export function heroBuild(id: HeroId): { w: number; h: number } {
-  return HERO_LOOKS[id]?.look.build ?? { w: 1, h: 1 };
+  const d = HERO_DISPLAY_H[id];
+  if (!d) return { w: 1, h: 1 };
+  const s = d.target / d.native;
+  return { w: s, h: s };
 }
